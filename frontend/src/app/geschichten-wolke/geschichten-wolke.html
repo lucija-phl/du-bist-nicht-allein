@@ -1,0 +1,92 @@
+<div class="leiste">
+  <div class="leiste-links">
+    @if (filter(); as f) {
+      <button type="button" class="zurueck" (click)="alleZeigen()">← Alle Kategorien</button>
+      <span class="aktuell">{{ f }}</span>
+    } @else {
+      <span class="hinweis">Jeder Punkt ist eine Geschichte. Wähle einen Punkt oder eine Kategorie.</span>
+    }
+  </div>
+  <div class="ansicht" role="group" aria-label="Ansicht wechseln">
+    <button type="button" [attr.aria-pressed]="!listenAnsicht()" (click)="listenAnsicht.set(false)">Wolke</button>
+    <button type="button" [attr.aria-pressed]="listenAnsicht()" (click)="listenAnsicht.set(true)">Liste</button>
+  </div>
+</div>
+
+<div class="buehne" #buehne [hidden]="listenAnsicht()">
+  <canvas #canvas aria-hidden="true"></canvas>
+
+  @for (k of kategorien; track k.name) {
+    <button
+      #label
+      type="button"
+      class="label"
+      [class.aktiv]="filter() === k.name"
+      [attr.aria-pressed]="filter() === k.name"
+      [attr.aria-label]="filter() === k.name ? 'Alle Kategorien zeigen' : 'Nur ' + k.name + ' zeigen'"
+      (click)="kategorieWaehlen(k.name)">
+      <span class="punkt" [style.background]="farbe(k.name)"></span>{{ k.name }}
+    </button>
+  }
+</div>
+
+@if (listenAnsicht()) {
+  <div class="liste-wrap">
+    <div class="chips" role="group" aria-label="Nach Kategorie filtern">
+      <button type="button" class="chip" [attr.aria-pressed]="!filter()" (click)="alleZeigen()">Alle</button>
+      @for (k of kategorien; track k.name) {
+        <button type="button" class="chip" [attr.aria-pressed]="filter() === k.name" (click)="kategorieWaehlen(k.name)">
+          <span class="punkt" [style.background]="farbe(k.name)"></span>{{ k.name }}
+        </button>
+      }
+    </div>
+    <ul class="liste">
+      @for (g of gefiltert().slice(0, listenLimit()); track g.id) {
+        <li>
+          <button type="button" (click)="oeffnen(g)">
+            <span class="punkt" [style.background]="farbe(g.kategorie)"></span>
+            <span class="liste-kategorie">{{ g.kategorie }}</span>
+            <span class="liste-kontext">{{ g.kontext }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+    @if (gefiltert().length > listenLimit()) {
+      <button type="button" class="mehr" (click)="listenLimit.set(listenLimit() + 20)">Weitere Geschichten anzeigen</button>
+    }
+  </div>
+}
+
+@if (auswahl(); as g) {
+  <div class="popup" role="dialog" aria-modal="false" aria-labelledby="popup-titel">
+    <div class="popup-kopf">
+      <p class="popup-meta" id="popup-titel">
+        <span class="punkt" [style.background]="farbe(g.kategorie)"></span>
+        <strong>{{ g.kategorie }}</strong>
+        <span>·&nbsp; {{ g.kontext }}</span>
+      </p>
+      <button #popupSchliessen type="button" class="popup-zu" aria-label="Geschichte schließen" (click)="schliessen()">×</button>
+    </div>
+
+    @if (g.warnung && !aufgedeckt()) {
+      <button type="button" class="aufdecken" (click)="aufgedeckt.set(true)">
+        Inhaltswarnung: {{ g.warnung }} · Aufdecken
+      </button>
+    } @else {
+      <p class="popup-text">{{ g.text }}</p>
+    }
+    <p class="popup-fuss">Anonymes Beispiel · Platzhaltertext</p>
+
+    @if (filter() !== g.kategorie) {
+      <button type="button" class="popup-link" (click)="kategorieWaehlen(g.kategorie)">
+        Alle Geschichten zu {{ g.kategorie }} →
+      </button>
+    }
+  </div>
+}
+
+<ul class="legende" aria-label="Farbcode">
+  @for (k of kategorien; track k.name) {
+    <li><span class="punkt" [style.background]="farbe(k.name)"></span>{{ k.name }}</li>
+  }
+</ul>
