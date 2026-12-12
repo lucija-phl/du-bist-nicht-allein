@@ -246,6 +246,7 @@ celerybeat.pid
 
 # Environments
 .env
+.pgpass
 .venv
 env/
 venv/
