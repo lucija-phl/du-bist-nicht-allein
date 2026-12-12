@@ -58,6 +58,16 @@ python -m scripts.init_db
 Das Skript lässt sich gefahrlos mehrfach ausführen: Vorhandene Tabellen und Einträge bleiben unverändert.
 Neue Keywords oder Kategorien also einfach in `seed.sql` ergänzen und das Skript erneut ausführen.
 
+**Geändertes Schema oder geänderte Antworten?** `init_db` ändert keine bestehenden Tabellen und löscht keine alten Werte. Dann die Datenbank neu aufsetzen:
+
+```bash
+python -m scripts.reset_db              # löscht alle Projekt-Tabellen und legt sie neu an
+python -m scripts.reset_db --mockdaten  # dazu 125 erfundene Geschichten aus db/mockdaten.sql laden
+```
+
+Sind Geschichten gespeichert, bricht `reset_db` ab. Nur mit `--mit-geschichten` werden sie bewusst mitgelöscht.
+Achtung: Die Datenbank auf dem HTW-Server teilt sich das ganze Team.
+
 **Tipp für Keywords:** Postgres kürzt Wörter auf ihren Stamm, „verfolgen“ und „Verfolgung“ werden beide zu `verfolg`.
 Partizipien wie „verfolgt“ bleiben unverändert. Die Vorschläge vergleichen einzelne Wörter deshalb zusätzlich über den Wortanfang (ab 5 Zeichen), so trifft „verfolgt“ auch „Verfolgung“.
 In diesen Fällen trotzdem beide Formen eintragen:
@@ -73,18 +83,27 @@ Alle Details (Felder, Beispiele, Ausprobieren) unter http://127.0.0.1:8000/docs.
 
 | Endpunkt | Wofür |
 |---|---|
-| `GET /options` | Alle Auswahlwerte für das Formular |
+| `GET /options` | Alle Antworten für das Formular, Kategorien mit Glossartext (`description`) |
 | `GET /help-offers?category_id=..` | Hilfsangebote zu Kategorien. Passt keins (z. B. nur „Sonstige“), kommen alle |
 | `POST /stories/check` | Geschichte oder nur eigene Kategorie prüfen (Hinweise + Kategorie-Vorschläge), speichert nichts |
 | `POST /stories/anonymize` | Text automatisch anonymisieren (alle Funde außer denen in `keep`), speichert nichts |
-| `POST /stories` | Geschichte speichern und veröffentlichen (Mail/Telefon werden immer ersetzt), liefert passende Hilfsangebote |
+| `POST /stories` | Geschichte speichern und veröffentlichen (Mail/Telefon werden immer ersetzt), liefert passende Hilfsangebote und den Lösch-Code |
+| `POST /stories/delete` | Geschichte mit `{"delete_code": "..."}` endgültig löschen (404 bei falschem Code) |
 | `GET /stories` | Liste mit Vorschau, Filtern und Seiten (`limit`, `offset`), neueste zuerst |
 | `GET /stories/{id}` | Eine vollständige Geschichte mit allen Angaben |
 | `GET /stats?group_by=..` | Zahlen für die Grafiken, mit denselben Filtern wie `GET /stories` |
 
-Filter für `GET /stories` und `GET /stats`: `category_id`, `platform_id`, `gender_id`, `age_group_id`, `perpetrator_relation_id`, `time_since_id`, `only_digital`.
+Filter für `GET /stories` und `GET /stats`: `category_id`, `platform_id`, `gender_id`, `age_group_id`, `perpetrator_relation_id`, `time_since_id`, `frequency_id`, `only_digital`, `ongoing`, `help_source_id` (Stelle wurde genutzt, also nicht „nicht in Anspruch genommen“).
 Mehrere Werte desselben Filters sind ODER-verknüpft (`platform_id=1&platform_id=3`), verschiedene Filter UND-verknüpft.
 Selbst eingetragene Kategorien erscheinen öffentlich als „Sonstige“.
+
+`group_by` für `GET /stats`: `category`, `platform`, `gender`, `age_group`, `perpetrator_relation`, `time_since`, `frequency`, `only_digital`, `ongoing`, `help_source` (wie oft genutzt), `help_rating` (Bewertungen; mit `help_source_id` nur für diese Stelle, z. B. „Was hat die Polizei gebracht?“).
+
+Regeln beim Absenden (sonst 422):
+- höchstens 3 Plattformen
+- höchstens 3 Kategorien, eine eigene zählt mit
+- bei `ongoing: true` kein `time_since_id`
+- in `help` jede Stelle nur einmal, als `[{"help_source_id": 6, "help_rating_id": 2}]`
 
 ## Ablauf im Frontend (Geschichte teilen)
 
@@ -98,6 +117,8 @@ Selbst eingetragene Kategorien erscheinen öffentlich als „Sonstige“.
 | 3b. Eigene Kategorie → „Weiter“ | `POST /stories/check` mit nur `{"custom_category": "..."}`. Steht darin z. B. ein Name, kommt der Hinweis `custom_category_pii`. |
 | 4. Hilfsangebote | `GET /help-offers?category_id=1&category_id=4`. Bei nur eigener Kategorie ohne Parameter aufrufen, dann kommen alle. |
 | 5. „Absenden“ | `POST /stories` mit Text, Antworten, `category_ids` und `custom_category`. Die Geschichte ist sofort veröffentlicht. |
+| 6. Danke-Seite | Den `delete_code` aus der Antwort **deutlich anzeigen** (z. B. mit „Kopieren“-Knopf). Er kommt nur dieses eine Mal, die Datenbank kennt nur seinen Hash. |
+| Später: Geschichte löschen | `POST /stories/delete` mit `{"delete_code": "K7QX-M2PA-9RTE-HW4C"}`. Groß-/Kleinschreibung und Bindestriche sind egal. |
 
 ## Prüfmodul (Anonymisierung) und Tests
 

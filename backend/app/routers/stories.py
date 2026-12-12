@@ -1,17 +1,19 @@
 # Endpunkte rund um Geschichten: Pruefen (POST /stories/check), automatisch anonymisieren
-# (POST /stories/anonymize), Speichern (POST /stories), Lesen (GET /stories, GET /stories/{id}).
-# WICHTIG Datenschutz: Texte werden hier nie geloggt.
+# (POST /stories/anonymize), Speichern (POST /stories), Loeschen per Code (POST /stories/delete),
+# Lesen (GET /stories, GET /stories/{id}).
+# WICHTIG Datenschutz: Texte und Loesch-Codes werden hier nie geloggt.
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg2 import errors
 from psycopg2.extensions import connection, cursor
 
 from app.db import get_conn
 from app.models import (
-    AnonymizeRequest, AnonymizeResponse, CheckRequest, CheckResponse, CheckWarning, FindingOut,
-    StoryCreate, StoryCreated, StoryDetail, StoryList, StorySummary, SuggestedCategory,
+    AnonymizeRequest, AnonymizeResponse, CheckRequest, CheckResponse, CheckWarning,
+    DeleteRequest, DeleteResponse, FindingOut, HelpAnswerOut, StoryCreate, StoryCreated,
+    StoryDetail, StoryList, StorySummary, SuggestedCategory,
 )
 from app.routers.options import help_offers_for
-from app.services import anonymize
+from app.services import anonymize, delete_code
 from app.services.categorize import suggest_categories
 from app.services.story_filters import StoryFilters
 
@@ -158,10 +160,12 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn)):
     """Speichert eine Geschichte (alles in EINER Transaktion, siehe get_conn).
 
     Sicherheitsnetz: Mailadressen und Telefonnummern werden automatisch ersetzt.
+    Antwortet mit einem Loesch-Code, den nur die Person kennt (in der DB steht nur der Hash).
     """
     # 1) Sicherheitsnetz auf Text und eigene Kategorie anwenden
     text = anonymize.mask_hard_pii(story.text)
     custom = anonymize.mask_hard_pii(story.custom_category) if story.custom_category else None
+    code = delete_code.generate()
 
     try:
         with conn.cursor() as cur:
@@ -176,12 +180,14 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn)):
             cur.execute(
                 """
                 INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id,
-                                   only_digital, time_since_id)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                                   only_digital, ongoing, time_since_id, frequency_id,
+                                   delete_code_hash)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (text, story.gender_id, story.age_group_id, story.perpetrator_relation_id,
-                 story.only_digital, story.time_since_id),
+                 story.only_digital, story.ongoing, story.time_since_id, story.frequency_id,
+                 delete_code.hash_code(code)),
             )
             story_id = cur.fetchone()[0]
 
@@ -193,7 +199,13 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn)):
                     "INSERT INTO story_category (story_id, category_id, suggested) VALUES (%s, %s, %s)",
                     (story_id, cid, cid in suggested_ids),
                 )
-            _link(cur, "story_help_source", "help_source_id", story_id, story.help_source_ids)
+            # Hilfe-Tabelle: pro Stelle eine Bewertung
+            for h in story.help:
+                cur.execute(
+                    "INSERT INTO story_help_source (story_id, help_source_id, help_rating_id) "
+                    "VALUES (%s, %s, %s)",
+                    (story_id, h.help_source_id, h.help_rating_id),
+                )
             _link(cur, "story_platform", "platform_id", story_id, story.platform_ids)
 
             # 5) oeffentliche Kategorie-Namen (nicht freigegebene -> "Sonstige")
@@ -216,8 +228,23 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn)):
 
     return StoryCreated(
         id=story_id, text=text, masked=text != story.text,
-        categories=public_names, help_offers=offers,
+        categories=public_names, help_offers=offers, delete_code=code,
     )
+
+
+@router.post("/delete", response_model=DeleteResponse)
+def delete_story(req: DeleteRequest, conn: connection = Depends(get_conn)):
+    """Loescht eine Geschichte endgueltig mit dem Loesch-Code (inkl. aller Verknuepfungen).
+
+    Gesucht wird ueber den Hash; der Code selbst wird nie gespeichert oder geloggt.
+    """
+    with conn.cursor() as cur:
+        # ON DELETE CASCADE entfernt Kategorien-, Plattform- und Hilfe-Verknuepfungen mit
+        cur.execute("DELETE FROM story WHERE delete_code_hash = %s RETURNING id",
+                    (delete_code.hash_code(req.delete_code),))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=404, detail="Zu diesem Loesch-Code gibt es keine Geschichte.")
+    return DeleteResponse(deleted=True)
 
 
 # ---------------------------------------------------------------------------
@@ -233,9 +260,13 @@ CATEGORIES_SQL = """ARRAY(
 PLATFORMS_SQL = """ARRAY(
     SELECT p.name FROM story_platform sp JOIN platform p ON p.id = sp.platform_id
     WHERE sp.story_id = s.id ORDER BY p.name)"""
-HELP_SOURCES_SQL = """ARRAY(
-    SELECT h.name FROM story_help_source sh JOIN help_source h ON h.id = sh.help_source_id
-    WHERE sh.story_id = s.id ORDER BY h.id)"""
+# Hilfe-Tabelle als JSON-Liste [{"source": ..., "rating": ...}], Reihenfolge wie im Formular
+HELP_SQL = """COALESCE((
+    SELECT json_agg(json_build_object('source', h.name, 'rating', r.name) ORDER BY h.id)
+    FROM story_help_source sh
+    JOIN help_source h ON h.id = sh.help_source_id
+    JOIN help_rating r ON r.id = sh.help_rating_id
+    WHERE sh.story_id = s.id), '[]'::json)"""
 
 
 def _preview(text: str) -> str:
@@ -285,13 +316,15 @@ def get_story(story_id: int, conn: connection = Depends(get_conn)):
         # LEFT JOIN: Geschichten ohne z. B. Altersangabe trotzdem finden
         cur.execute(
             f"""
-            SELECT s.id, s.text, s.created_on, g.name, a.name, r.name, t.name, s.only_digital,
-                   {CATEGORIES_SQL}, {PLATFORMS_SQL}, {HELP_SOURCES_SQL}
+            SELECT s.id, s.text, s.created_on, g.name, a.name, r.name, s.only_digital,
+                   s.ongoing, t.name, fr.name,
+                   {CATEGORIES_SQL}, {PLATFORMS_SQL}, {HELP_SQL}
             FROM story s
             LEFT JOIN gender g               ON g.id = s.gender_id
             LEFT JOIN age_group a            ON a.id = s.age_group_id
             LEFT JOIN perpetrator_relation r ON r.id = s.perpetrator_relation_id
             LEFT JOIN time_since t           ON t.id = s.time_since_id
+            LEFT JOIN frequency fr           ON fr.id = s.frequency_id
             WHERE s.id = %s AND s.status = 'published'
             """,
             (story_id,),
@@ -301,6 +334,7 @@ def get_story(story_id: int, conn: connection = Depends(get_conn)):
         raise HTTPException(status_code=404, detail="Diese Geschichte gibt es nicht.")
     return StoryDetail(
         id=row[0], text=row[1], created_on=row[2], gender=row[3], age_group=row[4],
-        perpetrator_relation=row[5], time_since=row[6], only_digital=row[7],
-        categories=row[8], platforms=row[9], help_sources=row[10],
+        perpetrator_relation=row[5], only_digital=row[6], ongoing=row[7],
+        time_since=row[8], frequency=row[9], categories=row[10], platforms=row[11],
+        help=[HelpAnswerOut(**h) for h in row[12]],
     )

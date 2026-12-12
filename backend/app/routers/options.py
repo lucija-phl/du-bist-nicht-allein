@@ -4,20 +4,18 @@ from psycopg2 import sql
 from psycopg2.extensions import connection, cursor
 
 from app.db import get_conn
-from app.models import HelpOffer, Option, OptionsResponse
+from app.models import CategoryOption, HelpOffer, Option, OptionsResponse
 
 router = APIRouter(tags=["options"])
 
 
-def _fetch_options(cur: cursor, table: str, where: str = "") -> list[Option]:
+def _fetch_options(cur: cursor, table: str) -> list[Option]:
     """Liest alle Eintraege (id, name) einer Lookup-Tabelle, sortiert nach id.
 
-    Die id-Reihenfolge entspricht der Reihenfolge in seed.sql (z. B. Altersgruppen aufsteigend).
+    Die id-Reihenfolge entspricht der Reihenfolge in seed.sql (= Reihenfolge im Formular).
     """
     # sql.Identifier setzt den Tabellennamen sicher ein (Schutz vor SQL-Injection)
-    query = sql.SQL("SELECT id, name FROM {} {} ORDER BY id").format(
-        sql.Identifier(table), sql.SQL(where)
-    )
+    query = sql.SQL("SELECT id, name FROM {} ORDER BY id").format(sql.Identifier(table))
     cur.execute(query)
     return [Option(id=row[0], name=row[1]) for row in cur.fetchall()]
 
@@ -26,15 +24,19 @@ def _fetch_options(cur: cursor, table: str, where: str = "") -> list[Option]:
 def get_options(conn: connection = Depends(get_conn)):
     """Alle Auswahlwerte fuer das Formular in EINER Antwort."""
     with conn.cursor() as cur:
+        # Kategorien mit Glossartext; selbst angelegte erst nach Freigabe anzeigen
+        cur.execute("SELECT id, name, description FROM category WHERE approved ORDER BY id")
+        categories = [CategoryOption(id=r[0], name=r[1], description=r[2]) for r in cur.fetchall()]
         return OptionsResponse(
             genders=_fetch_options(cur, "gender"),
             age_groups=_fetch_options(cur, "age_group"),
             perpetrator_relations=_fetch_options(cur, "perpetrator_relation"),
             time_since=_fetch_options(cur, "time_since"),
+            frequencies=_fetch_options(cur, "frequency"),
             help_sources=_fetch_options(cur, "help_source"),
+            help_ratings=_fetch_options(cur, "help_rating"),
             platforms=_fetch_options(cur, "platform"),
-            # selbst angelegte Kategorien erst nach Freigabe anzeigen
-            categories=_fetch_options(cur, "category", "WHERE approved"),
+            categories=categories,
         )
 
 

@@ -16,6 +16,11 @@ PUBLIC_CATEGORY_ID = (
     "ELSE (SELECT id FROM category WHERE name = 'Sonstige') END"
 )
 
+# Bewertung in der Hilfe-Tabelle, die "Stelle nicht genutzt" bedeutet
+NOT_USED_RATING = "nicht in Anspruch genommen"
+# Bedingung fuer eine Zeile sh in story_help_source: Stelle wurde wirklich genutzt
+HELP_USED = f"sh.help_rating_id <> (SELECT id FROM help_rating WHERE name = '{NOT_USED_RATING}')"
+
 
 class StoryFilters:
     """Filter-Parameter aus der URL. Wird per Depends() in die Endpunkte gegeben."""
@@ -28,7 +33,11 @@ class StoryFilters:
         age_group_id: list[int] | None = Query(default=None),
         perpetrator_relation_id: list[int] | None = Query(default=None),
         time_since_id: list[int] | None = Query(default=None),
+        frequency_id: list[int] | None = Query(default=None),
         only_digital: bool | None = Query(default=None),
+        ongoing: bool | None = Query(default=None, description="true = dauert noch an"),
+        help_source_id: list[int] | None = Query(
+            default=None, description="Hilfe-Stelle(n), die genutzt wurden (nicht 'nicht in Anspruch genommen')"),
     ):
         self.category_id = category_id
         self.platform_id = platform_id
@@ -36,7 +45,10 @@ class StoryFilters:
         self.age_group_id = age_group_id
         self.perpetrator_relation_id = perpetrator_relation_id
         self.time_since_id = time_since_id
+        self.frequency_id = frequency_id
         self.only_digital = only_digital
+        self.ongoing = ongoing
+        self.help_source_id = help_source_id
 
     def where(self) -> tuple[str, list]:
         """Baut die WHERE-Bedingung fuer die Tabelle story (Alias s) und die Parameter dazu.
@@ -52,14 +64,17 @@ class StoryFilters:
             ("age_group_id", self.age_group_id),
             ("perpetrator_relation_id", self.perpetrator_relation_id),
             ("time_since_id", self.time_since_id),
+            ("frequency_id", self.frequency_id),
         ]:
             if values:
                 parts.append(f"s.{column} = ANY(%s)")
                 params.append(values)
 
-        if self.only_digital is not None:
-            parts.append("s.only_digital = %s")
-            params.append(self.only_digital)
+        # ja/nein-Spalten
+        for column, value in [("only_digital", self.only_digital), ("ongoing", self.ongoing)]:
+            if value is not None:
+                parts.append(f"s.{column} = %s")
+                params.append(value)
 
         # Mehrfachauswahl ueber Verknuepfungstabellen: "gibt es eine passende Verknuepfung?"
         if self.category_id:
@@ -74,5 +89,11 @@ class StoryFilters:
                 "WHERE sp.story_id = s.id AND sp.platform_id = ANY(%s))"
             )
             params.append(self.platform_id)
+        if self.help_source_id:
+            parts.append(
+                "EXISTS (SELECT 1 FROM story_help_source sh "
+                f"WHERE sh.story_id = s.id AND sh.help_source_id = ANY(%s) AND {HELP_USED})"
+            )
+            params.append(self.help_source_id)
 
         return " AND ".join(parts), params

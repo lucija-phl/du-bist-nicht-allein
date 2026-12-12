@@ -1,48 +1,86 @@
--- Startdaten fuer "du bist nicht allein".
+-- Startdaten fuer "du bist nicht allein". Antworten wie im Formular (Stand Dezember 2026).
 -- Mehrfach ausfuehrbar: ON CONFLICT DO NOTHING ueberspringt vorhandene Eintraege.
--- ACHTUNG: Alle Werte sind Vorschlaege und muessen vom Team geprueft/ergaenzt werden.
+-- ACHTUNG: Glossartexte, Keywords und Hilfsangebote muessen vom Team geprueft werden.
 
 -- ---------------------------------------------------------------------------
--- Lookup-Werte (Reihenfolge = Reihenfolge im Formular bzw. in den Grafiken)
+-- Antworten der Fragen (Reihenfolge = Reihenfolge im Formular bzw. in den Grafiken)
 -- ---------------------------------------------------------------------------
 INSERT INTO gender (name) VALUES
-    ('weiblich'), ('männlich'), ('nicht-binär'), ('anderes'), ('keine Angabe')
+    ('divers'), ('nicht-binär'), ('weiblich'), ('männlich'), ('andere')
 ON CONFLICT DO NOTHING;
 
+-- ohne Ueberschneidungen (im Formular standen 18-30, 30-40, 40-50)
 INSERT INTO age_group (name) VALUES
-    ('unter 18'), ('18–24'), ('25–34'), ('35–44'), ('45–54'), ('55+'), ('keine Angabe')
+    ('Unter 14'), ('14-17'), ('18-29'), ('30-39'), ('40-49'), ('Ab 50')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO perpetrator_relation (name) VALUES
-    ('Ex-Partner:in'), ('Partner:in'), ('Familienmitglied'), ('Freund:in / Bekannte:r'),
-    ('Kolleg:in / Mitschüler:in'), ('unbekannte Person'), ('mehrere Personen'), ('keine Angabe')
+    ('Die Person ist mein*e (Ex-)Partner*in'),
+    ('Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    ('Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    ('Die Person/en ist/sind für mich fremd.')
 ON CONFLICT DO NOTHING;
 
+-- nur gefragt, wenn die Erfahrung in der Vergangenheit liegt
 INSERT INTO time_since (name) VALUES
-    ('weniger als 1 Monat'), ('1–6 Monate'), ('6–12 Monate'), ('1–3 Jahre'), ('mehr als 3 Jahre')
+    ('<1 Woche'), ('<1 Monat'), ('<6 Monate'), ('<1 Jahr'), ('<2 Jahre'), ('>2 Jahre')
 ON CONFLICT DO NOTHING;
 
+INSERT INTO frequency (name) VALUES
+    ('täglich'), ('mehrmals pro Woche'), ('etwa 1x/Woche'), ('mehrmals pro Monat'),
+    ('seltener'), ('einmaliges Erlebnis')
+ON CONFLICT DO NOTHING;
+
+-- Hilfe-Tabelle: Zeilen (Stellen) und Spalten (Bewertungen)
 INSERT INTO help_source (name) VALUES
-    ('Freund:innen / Familie'), ('Beratungsstelle'), ('Polizei'), ('Anwalt / Anwältin'),
-    ('Meldung bei der Plattform'), ('Therapie'), ('keine Hilfe geholt')
+    ('Familie'), ('Freund*innen'),
+    ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen'),
+    ('Hilfsorganisation'), ('Jugendamt'), ('Polizei'), ('Andere')
 ON CONFLICT DO NOTHING;
 
--- Plattformen (Mehrfachauswahl); Sammelwerte statt jeder einzelnen App
+INSERT INTO help_rating (name) VALUES
+    ('nicht in Anspruch genommen'), ('hat geholfen'), ('hat nicht geholfen'),
+    ('hat es noch schlimmer gemacht')
+ON CONFLICT DO NOTHING;
+
+-- max. 3 pro Geschichte
 INSERT INTO platform (name) VALUES
-    ('Instagram'), ('TikTok'), ('WhatsApp'), ('Snapchat'), ('Facebook'), ('X (Twitter)'),
-    ('YouTube'), ('Telegram'), ('Discord'), ('Reddit'), ('Dating-App'), ('Online-Gaming'),
-    ('E-Mail'), ('SMS / Anrufe'), ('andere')
+    ('TikTok'), ('Instagram'), ('Snapchat'), ('WhatsApp'), ('Facebook'), ('YouTube'),
+    ('Reddit'), ('LinkedIn'), ('X (ehem. Twitter)'), ('Discord'),
+    ('Pornographische Websites'), ('Only Fans'), ('Online Spiele')
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- Kategorien (Arten digitaler Gewalt)
+-- Kategorien (Arten digitaler Gewalt) mit Glossar-Erklaerung
 -- ---------------------------------------------------------------------------
-INSERT INTO category (name) VALUES
-    ('Cyberstalking'), ('Cybermobbing'), ('Doxxing'), ('Bildbasierte Gewalt'),
-    ('Hassrede & Drohungen'), ('Identitätsdiebstahl'), ('Sextortion'), ('Überwachung & Spyware'),
+INSERT INTO category (name, description) VALUES
+    ('Cybermobbing',
+     'Wenn dich jemand online immer wieder beleidigt, bloßstellt, Gerüchte über dich verbreitet '
+     'oder dich bewusst ausschließt, zum Beispiel in Gruppenchats.'),
+    ('Hassrede & Bedrohung',
+     'Hasserfüllte, abwertende oder hetzende Inhalte gegen dich, oft wegen Herkunft, Geschlecht, '
+     'Religion, Sexualität oder Meinung, bis hin zu Gewalt- oder Morddrohungen.'),
+    ('Cyberstalking & Überwachung',
+     'Wenn dich jemand online verfolgt, dir ständig schreibt oder mit immer neuen Konten auftaucht. '
+     'Auch, wenn jemand dein Handy kontrolliert, deine Nachrichten mitliest oder dich heimlich ortet, '
+     'zum Beispiel mit Spyware oder AirTags.'),
+    ('Bildbasierte sexualisierte Gewalt',
+     'Wenn intime Bilder oder Videos von dir ohne dein Einverständnis gemacht, geteilt oder gefälscht '
+     'werden (Deepfakes). Auch ungewollt zugeschickte sexuelle Bilder oder Nachrichten, zum Beispiel Dickpics.'),
+    ('Sextortion',
+     'Wenn dich jemand mit intimen Bildern oder Videos erpresst, zum Beispiel um Geld oder weitere '
+     'Bilder zu bekommen.'),
+    ('Cybergrooming',
+     'Wenn Erwachsene online gezielt Kontakt zu Kindern oder Jugendlichen aufnehmen, Vertrauen aufbauen '
+     'und sie sexuell manipulieren oder missbrauchen wollen.'),
+    ('Doxxing & Identitätsmissbrauch',
+     'Wenn private Daten wie Adresse, Telefonnummer oder dein echter Name ohne dein Einverständnis '
+     'veröffentlicht werden. Auch, wenn sich jemand als dich ausgibt, zum Beispiel mit einem Fake-Profil '
+     'oder über dein gehacktes Konto.'),
     -- Sammelkategorie: hierunter erscheinen oeffentlich alle selbst eingetragenen,
     -- noch nicht freigegebenen Kategorien
-    ('Sonstige')
+    ('Sonstige',
+     'Alles, was in keine der anderen Kategorien passt. Hier erscheinen auch selbst eingetragene Kategorien.')
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -53,49 +91,73 @@ ON CONFLICT DO NOTHING;
 -- Richtungen ab 5 Zeichen: "verfolgt" trifft dadurch auch "Verfolgung".
 -- Beide Formen trotzdem eintragen bei Partizipien mit "ge-" ("gemobbt" und "mobben")
 -- und bei kurzen Staemmen unter 5 Zeichen ("Hass" und "Hasskommentare").
+-- Phrasen mit Fuellwoertern ("in meinem Namen") muessen wortgenau im Text stehen.
 -- Pruefen mit: SELECT to_tsvector('german', 'Wort');
 -- Zuordnung ueber den Kategorie-Namen statt ueber feste IDs.
 -- ---------------------------------------------------------------------------
 INSERT INTO keyword (category_id, word)
 SELECT c.id, k.word
 FROM (VALUES
-    ('Cyberstalking', 'verfolgt'), ('Cyberstalking', 'Standort'), ('Cyberstalking', 'beobachtet'),
-    ('Cyberstalking', 'auflauern'), ('Cyberstalking', 'ständig Nachrichten'), ('Cyberstalking', 'Tracker'),
-    ('Cyberstalking', 'AirTag'), ('Cyberstalking', 'Stalking'),
-    ('Cyberstalking', 'verfolgen'), ('Cyberstalking', 'beobachten'), ('Cyberstalking', 'Stalker'),
+    ('Cybermobbing', 'gemobbt'), ('Cybermobbing', 'mobben'), ('Cybermobbing', 'Mobbing'),
+    ('Cybermobbing', 'ausgelacht'), ('Cybermobbing', 'auslachen'),
+    ('Cybermobbing', 'bloßgestellt'), ('Cybermobbing', 'bloßstellen'),
+    ('Cybermobbing', 'Gerüchte'), ('Cybermobbing', 'beleidigt'), ('Cybermobbing', 'Beleidigung'),
+    ('Cybermobbing', 'beleidigende'), ('Cybermobbing', 'ausgeschlossen'), ('Cybermobbing', 'ausschließen'),
+    ('Cybermobbing', 'Gruppenchat'), ('Cybermobbing', 'Memes'), ('Cybermobbing', 'lächerlich'),
 
-    ('Cybermobbing', 'gemobbt'), ('Cybermobbing', 'Mobbing'), ('Cybermobbing', 'ausgelacht'),
-    ('Cybermobbing', 'bloßgestellt'), ('Cybermobbing', 'Gerüchte'), ('Cybermobbing', 'beleidigt'),
-    ('Cybermobbing', 'ausgeschlossen'), ('Cybermobbing', 'Gruppenchat'),
-    ('Cybermobbing', 'mobben'), ('Cybermobbing', 'Beleidigung'), ('Cybermobbing', 'auslachen'),
-    ('Cybermobbing', 'bloßstellen'), ('Cybermobbing', 'ausschließen'),
+    ('Hassrede & Bedrohung', 'Hass'), ('Hassrede & Bedrohung', 'Hasskommentare'),
+    ('Hassrede & Bedrohung', 'Hassnachrichten'), ('Hassrede & Bedrohung', 'Hatespeech'),
+    ('Hassrede & Bedrohung', 'Hetze'), ('Hassrede & Bedrohung', 'Shitstorm'),
+    ('Hassrede & Bedrohung', 'bedroht'), ('Hassrede & Bedrohung', 'Bedrohung'),
+    ('Hassrede & Bedrohung', 'drohen'), ('Hassrede & Bedrohung', 'droht'), ('Hassrede & Bedrohung', 'Drohung'),
+    ('Hassrede & Bedrohung', 'Drohnachrichten'),
+    ('Hassrede & Bedrohung', 'Morddrohung'), ('Hassrede & Bedrohung', 'Vergewaltigungsdrohung'),
+    ('Hassrede & Bedrohung', 'rassistisch'), ('Hassrede & Bedrohung', 'beschimpft'),
+    ('Hassrede & Bedrohung', 'Beschimpfung'),
 
-    ('Doxxing', 'Doxxing'), ('Doxxing', 'Adresse veröffentlicht'), ('Doxxing', 'Wohnort'),
-    ('Doxxing', 'Telefonnummer veröffentlicht'), ('Doxxing', 'private Daten'), ('Doxxing', 'Klarname'),
+    ('Cyberstalking & Überwachung', 'verfolgt'), ('Cyberstalking & Überwachung', 'verfolgen'),
+    ('Cyberstalking & Überwachung', 'Stalking'), ('Cyberstalking & Überwachung', 'Stalker'),
+    ('Cyberstalking & Überwachung', 'beobachtet'), ('Cyberstalking & Überwachung', 'beobachten'),
+    ('Cyberstalking & Überwachung', 'Standort'), ('Cyberstalking & Überwachung', 'auflauern'),
+    ('Cyberstalking & Überwachung', 'ständig Nachrichten'), ('Cyberstalking & Überwachung', 'Tracker'),
+    ('Cyberstalking & Überwachung', 'AirTag'), ('Cyberstalking & Überwachung', 'Ortung'),
+    ('Cyberstalking & Überwachung', 'Spyware'), ('Cyberstalking & Überwachung', 'Stalkerware'),
+    ('Cyberstalking & Überwachung', 'überwacht'), ('Cyberstalking & Überwachung', 'Überwachung'),
+    ('Cyberstalking & Überwachung', 'Handy kontrolliert'), ('Cyberstalking & Überwachung', 'kontrollierte'),
+    ('Cyberstalking & Überwachung', 'mitgelesen'), ('Cyberstalking & Überwachung', 'mitlesen'),
+    ('Cyberstalking & Überwachung', 'Nachrichten gelesen'),
 
-    ('Bildbasierte Gewalt', 'Nacktbilder'), ('Bildbasierte Gewalt', 'Nacktfotos'),
-    ('Bildbasierte Gewalt', 'intime Bilder'), ('Bildbasierte Gewalt', 'Fotos verbreitet'),
-    ('Bildbasierte Gewalt', 'Deepfake'), ('Bildbasierte Gewalt', 'heimlich gefilmt'),
-    ('Bildbasierte Gewalt', 'Upskirting'),
+    ('Bildbasierte sexualisierte Gewalt', 'Nacktbilder'), ('Bildbasierte sexualisierte Gewalt', 'Nacktfotos'),
+    ('Bildbasierte sexualisierte Gewalt', 'Nudes'), ('Bildbasierte sexualisierte Gewalt', 'intime Bilder'),
+    ('Bildbasierte sexualisierte Gewalt', 'intime Fotos'), ('Bildbasierte sexualisierte Gewalt', 'intimer'),
+    ('Bildbasierte sexualisierte Gewalt', 'Fotos verbreitet'), ('Bildbasierte sexualisierte Gewalt', 'heimlich gefilmt'),
+    ('Bildbasierte sexualisierte Gewalt', 'Upskirting'), ('Bildbasierte sexualisierte Gewalt', 'Deepfake'),
+    ('Bildbasierte sexualisierte Gewalt', 'Dickpic'), ('Bildbasierte sexualisierte Gewalt', 'Penisbilder'),
+    ('Bildbasierte sexualisierte Gewalt', 'sexuelle Nachrichten'), ('Bildbasierte sexualisierte Gewalt', 'anzügliche'),
 
-    ('Hassrede & Drohungen', 'Hass'), ('Hassrede & Drohungen', 'Hasskommentare'),
-    ('Hassrede & Drohungen', 'bedroht'), ('Hassrede & Drohungen', 'Drohung'),
-    ('Hassrede & Drohungen', 'Morddrohung'), ('Hassrede & Drohungen', 'Hetze'),
-    ('Hassrede & Drohungen', 'Shitstorm'),
-    ('Hassrede & Drohungen', 'Bedrohung'), ('Hassrede & Drohungen', 'drohen'),
+    ('Sextortion', 'erpresst'), ('Sextortion', 'erpressen'), ('Sextortion', 'Erpressung'),
+    ('Sextortion', 'Sextortion'), ('Sextortion', 'Geld gefordert'),
+    ('Sextortion', 'drohte zu veröffentlichen'), ('Sextortion', 'Webcam'),
 
-    ('Identitätsdiebstahl', 'Fake-Profil'), ('Identitätsdiebstahl', 'gehackt'),
-    ('Identitätsdiebstahl', 'Account übernommen'), ('Identitätsdiebstahl', 'in meinem Namen'),
-    ('Identitätsdiebstahl', 'Identität'), ('Identitätsdiebstahl', 'Hacker'),
+    ('Cybergrooming', 'Grooming'), ('Cybergrooming', 'Cybergrooming'), ('Cybergrooming', 'Groomer'),
+    ('Cybergrooming', 'älterer Mann'), ('Cybergrooming', 'viel älter'), ('Cybergrooming', 'minderjährig'),
+    ('Cybergrooming', 'Geheimnis'), ('Cybergrooming', 'treffen wollte'), ('Cybergrooming', 'Komplimente'),
+    ('Cybergrooming', 'gezielt Kontakt'), ('Cybergrooming', 'Gleichaltrige'), ('Cybergrooming', 'ältere Person'),
+    -- "Vertrauen" allein wuerde per Praefix auch "Vertrauenslehrerin" treffen, deshalb als Phrase
+    ('Cybergrooming', 'mein Vertrauen'), ('Cybergrooming', 'emotional abhängig'),
+    ('Cybergrooming', 'falschen Vorwänden'),
 
-    ('Sextortion', 'erpresst'), ('Sextortion', 'Erpressung'), ('Sextortion', 'Sextortion'),
-    ('Sextortion', 'Geld gefordert'), ('Sextortion', 'drohte zu veröffentlichen'),
-
-    ('Überwachung & Spyware', 'Spyware'), ('Überwachung & Spyware', 'Stalkerware'),
-    ('Überwachung & Spyware', 'Handy kontrolliert'), ('Überwachung & Spyware', 'Nachrichten gelesen'),
-    ('Überwachung & Spyware', 'mitgelesen'), ('Überwachung & Spyware', 'Ortung'),
-    ('Überwachung & Spyware', 'überwacht'),
-    ('Überwachung & Spyware', 'Überwachung'), ('Überwachung & Spyware', 'mitlesen')
+    ('Doxxing & Identitätsmissbrauch', 'Doxxing'), ('Doxxing & Identitätsmissbrauch', 'Adresse veröffentlicht'),
+    ('Doxxing & Identitätsmissbrauch', 'Wohnort'), ('Doxxing & Identitätsmissbrauch', 'Telefonnummer veröffentlicht'),
+    ('Doxxing & Identitätsmissbrauch', 'Handynummer'), ('Doxxing & Identitätsmissbrauch', 'private Daten'),
+    ('Doxxing & Identitätsmissbrauch', 'Klarname'), ('Doxxing & Identitätsmissbrauch', 'Fake-Profil'),
+    ('Doxxing & Identitätsmissbrauch', 'gehackt'), ('Doxxing & Identitätsmissbrauch', 'Account übernommen'),
+    ('Doxxing & Identitätsmissbrauch', 'in meinem Namen'), ('Doxxing & Identitätsmissbrauch', 'Identität'),
+    ('Doxxing & Identitätsmissbrauch', 'Identitätsdiebstahl'), ('Doxxing & Identitätsmissbrauch', 'Hacker'),
+    ('Doxxing & Identitätsmissbrauch', 'Kontaktdaten'), ('Doxxing & Identitätsmissbrauch', 'geleakt'),
+    ('Doxxing & Identitätsmissbrauch', 'private Informationen'), ('Doxxing & Identitätsmissbrauch', 'Arbeitsort'),
+    ('Doxxing & Identitätsmissbrauch', 'gefälschte Profile'), ('Doxxing & Identitätsmissbrauch', 'gefälschte Accounts'),
+    ('Doxxing & Identitätsmissbrauch', 'Zugangsdaten')
 ) AS k(category_name, word)
 JOIN category c ON c.name = k.category_name
 ON CONFLICT DO NOTHING;
@@ -104,42 +166,52 @@ ON CONFLICT DO NOTHING;
 -- Hilfsangebote (Links vor dem Livegang bitte pruefen!)
 -- ---------------------------------------------------------------------------
 INSERT INTO help_offer (name, url, description) VALUES
-    ('HateAid', 'https://hateaid.org',
+    ('HateAid', 'https://hateaid.org/betroffenenberatung/',
      'Beratung und Prozesskostenfinanzierung bei digitaler Gewalt.'),
     ('Hilfetelefon Gewalt gegen Frauen', 'https://www.hilfetelefon.de',
      'Rund um die Uhr, kostenlos und anonym: 116 016.'),
     ('aktiv gegen digitale Gewalt (bff)', 'https://www.aktiv-gegen-digitale-gewalt.de',
      'Informationen und Beratungsstellen des Bundesverbands Frauenberatungsstellen und Frauennotrufe.'),
-    ('JUUUPORT', 'https://www.juuuport.de',
+    ('JUUUPORT', 'https://www.juuuport.de/beratung',
      'Online-Beratung von jungen Menschen für junge Menschen bei Problemen im Netz.'),
     ('Nummer gegen Kummer', 'https://www.nummergegenkummer.de',
-     'Kostenlose und anonyme Beratung für Kinder, Jugendliche und Eltern.'),
+     'Kostenlose und anonyme Beratung für Kinder, Jugendliche und Eltern: 116 111.'),
     ('WEISSER RING', 'https://weisser-ring.de',
-     'Unterstützung für Opfer von Kriminalität und Gewalt.')
+     'Unterstützung für Opfer von Kriminalität und Gewalt: 116 006.'),
+    ('StopNCII', 'https://stopncii.org/',
+     'Hilft dabei, intime Bilder, die ohne Einverständnis geteilt werden, von Plattformen entfernen zu lassen.'),
+    ('jugendschutz.net', 'https://www.jugendschutz.net/',
+     'Kompetenzzentrum für den Jugendschutz im Internet; nimmt Hinweise auf gefährdende Inhalte entgegen.'),
+    ('Internet-Beschwerdestelle', 'https://www.internet-beschwerdestelle.de/',
+     'Hier kannst du rechtswidrige Inhalte im Netz melden.')
 ON CONFLICT DO NOTHING;
 
--- Welches Hilfsangebot passt zu welcher Kategorie (Zuordnung ueber Namen)
+-- Welches Hilfsangebot passt zu welcher Kategorie (Zuordnung ueber Namen).
+-- "Sonstige" bekommt bewusst keins: dann zeigt das Backend alle Angebote.
 INSERT INTO category_help_offer (category_id, help_offer_id)
 SELECT c.id, h.id
 FROM (VALUES
-    ('Cyberstalking', 'aktiv gegen digitale Gewalt (bff)'),
-    ('Cyberstalking', 'Hilfetelefon Gewalt gegen Frauen'),
-    ('Cyberstalking', 'WEISSER RING'),
     ('Cybermobbing', 'JUUUPORT'),
     ('Cybermobbing', 'Nummer gegen Kummer'),
     ('Cybermobbing', 'HateAid'),
-    ('Doxxing', 'HateAid'),
-    ('Doxxing', 'aktiv gegen digitale Gewalt (bff)'),
-    ('Bildbasierte Gewalt', 'HateAid'),
-    ('Bildbasierte Gewalt', 'Hilfetelefon Gewalt gegen Frauen'),
-    ('Hassrede & Drohungen', 'HateAid'),
-    ('Hassrede & Drohungen', 'WEISSER RING'),
-    ('Identitätsdiebstahl', 'HateAid'),
+    ('Hassrede & Bedrohung', 'HateAid'),
+    ('Hassrede & Bedrohung', 'Internet-Beschwerdestelle'),
+    ('Hassrede & Bedrohung', 'WEISSER RING'),
+    ('Cyberstalking & Überwachung', 'aktiv gegen digitale Gewalt (bff)'),
+    ('Cyberstalking & Überwachung', 'Hilfetelefon Gewalt gegen Frauen'),
+    ('Cyberstalking & Überwachung', 'WEISSER RING'),
+    ('Bildbasierte sexualisierte Gewalt', 'StopNCII'),
+    ('Bildbasierte sexualisierte Gewalt', 'HateAid'),
+    ('Bildbasierte sexualisierte Gewalt', 'Hilfetelefon Gewalt gegen Frauen'),
+    ('Sextortion', 'StopNCII'),
     ('Sextortion', 'JUUUPORT'),
     ('Sextortion', 'Hilfetelefon Gewalt gegen Frauen'),
-    ('Sextortion', 'WEISSER RING'),
-    ('Überwachung & Spyware', 'aktiv gegen digitale Gewalt (bff)'),
-    ('Überwachung & Spyware', 'Hilfetelefon Gewalt gegen Frauen')
+    ('Cybergrooming', 'jugendschutz.net'),
+    ('Cybergrooming', 'Nummer gegen Kummer'),
+    ('Cybergrooming', 'JUUUPORT'),
+    ('Doxxing & Identitätsmissbrauch', 'HateAid'),
+    ('Doxxing & Identitätsmissbrauch', 'Internet-Beschwerdestelle'),
+    ('Doxxing & Identitätsmissbrauch', 'aktiv gegen digitale Gewalt (bff)')
 ) AS m(category_name, help_offer_name)
 JOIN category c   ON c.name = m.category_name
 JOIN help_offer h ON h.name = m.help_offer_name

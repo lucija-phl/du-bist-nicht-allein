@@ -1,25 +1,31 @@
--- Datenbankschema fuer "du bist nicht allein".
--- Mehrfach ausfuehrbar (IF NOT EXISTS). Ausfuehren mit: python -m scripts.init_db
+-- Datenbankschema fuer "du bist nicht allein". Fragen und Antworten wie im Formular.
+-- Neu anlegen (loescht alles!): python -m scripts.reset_db
+-- Nur fehlende Tabellen anlegen: python -m scripts.init_db (IF NOT EXISTS aendert keine bestehende Tabelle)
 
 -- ---------------------------------------------------------------------------
--- Lookup-Tabellen fuer die Single-Choice-Fragen im Formular
+-- Lookup-Tabellen fuer die Fragen mit einer Antwort (Reihenfolge der ids = Reihenfolge im Formular)
 -- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS gender (
+CREATE TABLE IF NOT EXISTS gender (                -- "Wie identifizierst du dich?"
     id    SERIAL PRIMARY KEY,
     name  VARCHAR(50) NOT NULL UNIQUE
 );
 
-CREATE TABLE IF NOT EXISTS age_group (
+CREATE TABLE IF NOT EXISTS age_group (             -- "Wie alt bist du?"
     id    SERIAL PRIMARY KEY,
     name  VARCHAR(20) NOT NULL UNIQUE
 );
 
-CREATE TABLE IF NOT EXISTS perpetrator_relation (
+CREATE TABLE IF NOT EXISTS perpetrator_relation (  -- "Kennst du die Taeter*innen persoenlich?"
     id    SERIAL PRIMARY KEY,
     name  VARCHAR(100) NOT NULL UNIQUE
 );
 
-CREATE TABLE IF NOT EXISTS time_since (
+CREATE TABLE IF NOT EXISTS time_since (            -- "Wie lang liegt deine Erfahrung zurueck?"
+    id    SERIAL PRIMARY KEY,
+    name  VARCHAR(30) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS frequency (             -- "Mit welcher Frequenz traten/treten die Uebergriffe auf?"
     id    SERIAL PRIMARY KEY,
     name  VARCHAR(30) NOT NULL UNIQUE
 );
@@ -31,21 +37,28 @@ CREATE TABLE IF NOT EXISTS story (
     id                       SERIAL PRIMARY KEY,
     -- Laenge begrenzt: mind. 20 Zeichen (kein Spam), max. 5000 Zeichen
     text                     TEXT NOT NULL CHECK (char_length(text) BETWEEN 20 AND 5000),
-    -- Text zerlegt in deutsche Wortstaemme ("verfolgen"/"Verfolgung" -> verfolg;
-    -- Partizipien wie "verfolgt" bleiben unveraendert).
-    -- Wird von Postgres automatisch berechnet; Grundlage fuer Volltextsuche + Kategorie-Vorschlaege
+    -- Text zerlegt in deutsche Wortstaemme, von Postgres automatisch berechnet.
+    -- Grundlage fuer die Kategorie-Vorschlaege (app/services/categorize.py)
     search_vector            TSVECTOR GENERATED ALWAYS AS (to_tsvector('german', text)) STORED,
     gender_id                INT REFERENCES gender(id),
     age_group_id             INT REFERENCES age_group(id),
     perpetrator_relation_id  INT REFERENCES perpetrator_relation(id),
+    -- "Hat sich dein Erlebnis auf den digitalen Raum begrenzt?" (false = auch analoge Gewalt)
     only_digital             BOOLEAN,
+    -- "Liegt deine Erfahrung in der Vergangenheit oder dauert sie noch an?" (true = dauert an)
+    ongoing                  BOOLEAN,
     time_since_id            INT REFERENCES time_since(id),
+    frequency_id             INT REFERENCES frequency(id),
     -- Vorbereitung fuer spaetere menschliche Moderation; im Prototyp sofort 'published'
     status                   VARCHAR(20) NOT NULL DEFAULT 'published'
                              CHECK (status IN ('pending', 'published', 'rejected')),
     -- Nur das Datum, keine Uhrzeit: ein genauer Zeitstempel koennte zusammen mit
     -- Alter/Geschlecht/Beziehung Personen identifizierbar machen
-    created_on               DATE NOT NULL DEFAULT current_date
+    created_on               DATE NOT NULL DEFAULT current_date,
+    -- SHA-256 des Loesch-Codes (der Code selbst wird nie gespeichert). NULL = kein Code (z. B. Mockdaten)
+    delete_code_hash         CHAR(64) UNIQUE,
+    -- "Wie lang liegt sie zurueck?" wird nur gefragt, wenn die Erfahrung vorbei ist
+    CONSTRAINT story_time_since_only_past CHECK (NOT (ongoing AND time_since_id IS NOT NULL))
 );
 
 -- GIN-Index: macht die Volltextsuche auf search_vector schnell
@@ -55,13 +68,16 @@ CREATE INDEX IF NOT EXISTS story_gender_idx       ON story (gender_id);
 CREATE INDEX IF NOT EXISTS story_age_group_idx    ON story (age_group_id);
 CREATE INDEX IF NOT EXISTS story_relation_idx     ON story (perpetrator_relation_id);
 CREATE INDEX IF NOT EXISTS story_time_since_idx   ON story (time_since_id);
+CREATE INDEX IF NOT EXISTS story_frequency_idx    ON story (frequency_id);
 
 -- ---------------------------------------------------------------------------
--- Arten digitaler Gewalt (Kategorien)
+-- Arten digitaler Gewalt (Kategorien), max. 3 pro Geschichte (prueft das Backend)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS category (
     id            SERIAL PRIMARY KEY,
     name          VARCHAR(100) NOT NULL UNIQUE,
+    -- Glossar-Erklaerung; wird nur hier in der DB gepflegt (seed.sql), nie vom Frontend
+    description   TEXT,
     -- true = von einer Person beim Teilen neu angelegt
     user_created  BOOLEAN NOT NULL DEFAULT false,
     -- false = oeffentlich als "Sonstige" angezeigt (eigene Kategorien bis zu einer Freigabe)
@@ -69,7 +85,7 @@ CREATE TABLE IF NOT EXISTS category (
 );
 
 -- Verhindert Dubletten unabhaengig von Gross-/Kleinschreibung:
--- "cyberstalking" darf nicht neben "Cyberstalking" angelegt werden
+-- "cybermobbing" darf nicht neben "Cybermobbing" angelegt werden
 CREATE UNIQUE INDEX IF NOT EXISTS category_name_lower_idx ON category (lower(name));
 
 CREATE TABLE IF NOT EXISTS story_category (
@@ -83,7 +99,7 @@ CREATE TABLE IF NOT EXISTS story_category (
 -- Der Primaerschluessel deckt story_id ab; fuer "alle Geschichten einer Kategorie" extra Index
 CREATE INDEX IF NOT EXISTS story_category_category_idx ON story_category (category_id);
 
--- Keywords fuer die Volltextsuche. Darf auch eine Phrase sein, z. B. "Standort geteilt"
+-- Keywords fuer die Kategorie-Vorschlaege. Darf auch eine Phrase sein, z. B. "Standort geteilt"
 CREATE TABLE IF NOT EXISTS keyword (
     id           SERIAL PRIMARY KEY,
     category_id  INT NOT NULL REFERENCES category(id) ON DELETE CASCADE,
@@ -92,7 +108,7 @@ CREATE TABLE IF NOT EXISTS keyword (
 );
 
 -- ---------------------------------------------------------------------------
--- Hilfsangebote (werden nach dem Teilen passend zur Kategorie angezeigt)
+-- Hilfsangebote (werden passend zur Kategorie angezeigt)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS help_offer (
     id           SERIAL PRIMARY KEY,
@@ -108,21 +124,28 @@ CREATE TABLE IF NOT EXISTS category_help_offer (
 );
 
 -- ---------------------------------------------------------------------------
--- "Hast du dir Hilfe geholt?" (Mehrfachauswahl)
+-- "Welche Hilfe hast du in Anspruch genommen und was hat dir geholfen?"
+-- Tabelle im Formular: pro Hilfe-Stelle genau eine Bewertung
 -- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS help_source (
+CREATE TABLE IF NOT EXISTS help_source (   -- Zeilen: Familie, Polizei, ...
     id    SERIAL PRIMARY KEY,
     name  VARCHAR(100) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS help_rating (   -- Spalten: hat geholfen, hat nicht geholfen, ...
+    id    SERIAL PRIMARY KEY,
+    name  VARCHAR(50) NOT NULL UNIQUE
 );
 
 CREATE TABLE IF NOT EXISTS story_help_source (
     story_id        INT NOT NULL REFERENCES story(id) ON DELETE CASCADE,
     help_source_id  INT NOT NULL REFERENCES help_source(id),
-    PRIMARY KEY (story_id, help_source_id)
+    help_rating_id  INT NOT NULL REFERENCES help_rating(id),
+    PRIMARY KEY (story_id, help_source_id)   -- jede Stelle nur einmal pro Geschichte
 );
 
 -- ---------------------------------------------------------------------------
--- Plattformen, auf denen die Gewalt passiert ist (Mehrfachauswahl)
+-- Plattformen, auf denen die Gewalt passiert ist (max. 3, prueft das Backend)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS platform (
     id    SERIAL PRIMARY KEY,

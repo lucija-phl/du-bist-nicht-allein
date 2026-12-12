@@ -3,13 +3,21 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+MAX_CATEGORIES = 3  # "Welche Arten ... beschreiben dein Erlebnis am besten?" max. 3 (eigene zaehlt mit)
+MAX_PLATFORMS = 3   # "Auf welchen Plattformen ...?" max. 3
 
 
 class Option(BaseModel):
-    """Ein Auswahlwert im Formular, z. B. {"id": 1, "name": "weiblich"}."""
+    """Ein Auswahlwert im Formular, z. B. {"id": 3, "name": "weiblich"}."""
     id: int
     name: str
+
+
+class CategoryOption(Option):
+    """Kategorie mit Glossar-Erklaerung (wird nur in der DB gepflegt)."""
+    description: str | None = None
 
 
 class OptionsResponse(BaseModel):
@@ -17,10 +25,12 @@ class OptionsResponse(BaseModel):
     genders: list[Option]
     age_groups: list[Option]
     perpetrator_relations: list[Option]
-    time_since: list[Option]
-    help_sources: list[Option]   # "Hast du dir Hilfe geholt?" (Mehrfachauswahl)
-    platforms: list[Option]      # Mehrfachauswahl
-    categories: list[Option]     # nur freigegebene Kategorien
+    time_since: list[Option]       # nur fragen, wenn die Erfahrung in der Vergangenheit liegt
+    frequencies: list[Option]
+    help_sources: list[Option]     # Hilfe-Tabelle: Zeilen (Familie, Polizei, ...)
+    help_ratings: list[Option]     # Hilfe-Tabelle: Spalten (hat geholfen, ...)
+    platforms: list[Option]        # max. 3
+    categories: list[CategoryOption]  # nur freigegebene Kategorien, max. 3
 
 
 class HelpOffer(BaseModel):
@@ -96,18 +106,26 @@ class AnonymizeResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Speichern: POST /stories
 # ---------------------------------------------------------------------------
+class HelpAnswer(BaseModel):
+    """Eine Zeile der Hilfe-Tabelle: Stelle + Bewertung, z. B. Polizei / hat geholfen."""
+    help_source_id: int
+    help_rating_id: int
+
+
 class StoryCreate(BaseModel):
-    """Was das Formular beim Absenden schickt."""
+    """Was das Formular beim Absenden schickt. Alles ausser text ist freiwillig."""
     text: str
     gender_id: int | None = None
     age_group_id: int | None = None
     perpetrator_relation_id: int | None = None
-    time_since_id: int | None = None
-    only_digital: bool | None = None
+    only_digital: bool | None = None    # false = auch analoge Gewalt erlebt
+    ongoing: bool | None = None         # true = dauert noch an
+    time_since_id: int | None = None    # nur, wenn ongoing nicht true ist
+    frequency_id: int | None = None
     category_ids: list[int] = []        # gewaehlte Kategorien (Vorschlaege und/oder eigene Auswahl)
-    custom_category: str | None = None  # selbst eingetragene Kategorie (optional)
-    help_source_ids: list[int] = []     # "Hast du dir Hilfe geholt?" (Mehrfachauswahl)
-    platform_ids: list[int] = []        # Plattformen (Mehrfachauswahl)
+    custom_category: str | None = None  # selbst eingetragene Kategorie (optional, zaehlt zu den max. 3)
+    help: list[HelpAnswer] = []         # Hilfe-Tabelle, jede Stelle hoechstens einmal
+    platform_ids: list[int] = []        # max. 3
 
     @field_validator("text")
     @classmethod
@@ -131,11 +149,38 @@ class StoryCreate(BaseModel):
             raise ValueError("Die eigene Kategorie muss zwischen 2 und 50 Zeichen lang sein.")
         return v
 
-    @field_validator("category_ids", "help_source_ids", "platform_ids")
+    @field_validator("category_ids", "platform_ids")
     @classmethod
     def doppelte_entfernen(cls, v: list[int]) -> list[int]:
         """Doppelte IDs entfernen (Reihenfolge bleibt), sonst gaebe es einen DB-Fehler."""
         return list(dict.fromkeys(v))
+
+    @field_validator("platform_ids")
+    @classmethod
+    def plattformen_pruefen(cls, v: list[int]) -> list[int]:
+        if len(v) > MAX_PLATFORMS:
+            raise ValueError(f"Bitte waehle hoechstens {MAX_PLATFORMS} Plattformen.")
+        return v
+
+    @field_validator("help")
+    @classmethod
+    def hilfe_pruefen(cls, v: list[HelpAnswer]) -> list[HelpAnswer]:
+        """Pro Stelle nur eine Bewertung (in der Tabelle eine Antwort pro Zeile)."""
+        sources = [h.help_source_id for h in v]
+        if len(sources) != len(set(sources)):
+            raise ValueError("Jede Hilfe-Stelle darf nur einmal bewertet werden.")
+        return v
+
+    @model_validator(mode="after")
+    def zusammen_pruefen(self):
+        """Regeln, die mehrere Felder betreffen."""
+        if len(self.category_ids) + (1 if self.custom_category else 0) > MAX_CATEGORIES:
+            raise ValueError(f"Bitte waehle hoechstens {MAX_CATEGORIES} Kategorien "
+                             "(eine eigene Kategorie zaehlt mit).")
+        if self.ongoing and self.time_since_id is not None:
+            raise ValueError("Wenn deine Erfahrung noch andauert, gibt es keine Angabe, "
+                             "wie lange sie zurueckliegt.")
+        return self
 
 
 class StoryCreated(BaseModel):
@@ -145,6 +190,21 @@ class StoryCreated(BaseModel):
     masked: bool         # true = das Sicherheitsnetz hat etwas ersetzt
     categories: list[str]  # oeffentliche Namen (eigene, nicht freigegebene -> "Sonstige")
     help_offers: list[HelpOffer]  # passende Hilfsangebote zu den Kategorien
+    # Nur EINMAL in dieser Antwort sichtbar (die DB speichert nur den Hash).
+    # Das Frontend muss ihn der Person anzeigen, damit sie die Geschichte spaeter loeschen kann.
+    delete_code: str
+
+
+# ---------------------------------------------------------------------------
+# Loeschen: POST /stories/delete
+# ---------------------------------------------------------------------------
+class DeleteRequest(BaseModel):
+    """Loesch-Code, den die Person nach dem Absenden bekommen hat (Bindestriche/Leerzeichen egal)."""
+    delete_code: str = Field(max_length=50)
+
+
+class DeleteResponse(BaseModel):
+    deleted: bool
 
 
 # ---------------------------------------------------------------------------
@@ -167,6 +227,12 @@ class StoryList(BaseModel):
     offset: int
 
 
+class HelpAnswerOut(BaseModel):
+    """Eine Zeile der Hilfe-Tabelle mit Namen statt IDs."""
+    source: str
+    rating: str
+
+
 class StoryDetail(BaseModel):
     """Vollstaendige Geschichte zum Oeffnen. Auswahlwerte als Namen, nicht als IDs."""
     id: int
@@ -175,20 +241,24 @@ class StoryDetail(BaseModel):
     gender: str | None
     age_group: str | None
     perpetrator_relation: str | None
-    time_since: str | None
     only_digital: bool | None
+    ongoing: bool | None
+    time_since: str | None
+    frequency: str | None
     categories: list[str]
     platforms: list[str]
-    help_sources: list[str]
+    help: list[HelpAnswerOut]
 
 
 # ---------------------------------------------------------------------------
 # Grafiken: GET /stats
 # ---------------------------------------------------------------------------
 StatsDimension = Literal[
-    "category", "platform", "help_source",                       # Mehrfachauswahl
-    "gender", "age_group", "perpetrator_relation", "time_since",  # Einfachauswahl
-    "only_digital",
+    "category", "platform",                                       # Mehrfachauswahl
+    "gender", "age_group", "perpetrator_relation", "time_since", "frequency",  # Einfachauswahl
+    "only_digital", "ongoing",                                    # ja/nein
+    "help_source",  # wie oft jede Hilfe-Stelle genutzt wurde (ohne "nicht in Anspruch genommen")
+    "help_rating",  # Bewertungen; mit help_source_id-Filter nur fuer diese Stelle(n)
 ]
 
 
