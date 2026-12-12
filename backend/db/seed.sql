@@ -39,7 +39,10 @@ ON CONFLICT DO NOTHING;
 -- ---------------------------------------------------------------------------
 INSERT INTO category (name) VALUES
     ('Cyberstalking'), ('Cybermobbing'), ('Doxxing'), ('Bildbasierte Gewalt'),
-    ('Hassrede & Drohungen'), ('Identitätsdiebstahl'), ('Sextortion'), ('Überwachung & Spyware')
+    ('Hassrede & Drohungen'), ('Identitätsdiebstahl'), ('Sextortion'), ('Überwachung & Spyware'),
+    -- Sammelkategorie: hierunter erscheinen oeffentlich alle selbst eingetragenen,
+    -- noch nicht freigegebenen Kategorien
+    ('Sonstige')
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------

@@ -63,9 +63,13 @@ CREATE TABLE IF NOT EXISTS category (
     name          VARCHAR(100) NOT NULL UNIQUE,
     -- true = von einer Person beim Teilen neu angelegt
     user_created  BOOLEAN NOT NULL DEFAULT false,
-    -- nur freigegebene Kategorien erscheinen oeffentlich (eigene erst nach Freigabe)
+    -- false = oeffentlich als "Sonstige" angezeigt (eigene Kategorien bis zu einer Freigabe)
     approved      BOOLEAN NOT NULL DEFAULT true
 );
+
+-- Verhindert Dubletten unabhaengig von Gross-/Kleinschreibung:
+-- "cyberstalking" darf nicht neben "Cyberstalking" angelegt werden
+CREATE UNIQUE INDEX IF NOT EXISTS category_name_lower_idx ON category (lower(name));
 
 CREATE TABLE IF NOT EXISTS story_category (
     story_id     INT NOT NULL REFERENCES story(id) ON DELETE CASCADE,
