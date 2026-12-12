@@ -1,0 +1,451 @@
+@use '../basis' as *;
+
+// ---------- Dialog „Geschichte teilen“ ----------
+
+.dialog-hintergrund {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(14, 13, 20, 0.82);
+}
+
+.dialog {
+  position: fixed;
+  z-index: 51;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100% - 24px);
+  height: min(760px, 100% - 24px);
+  overflow: hidden;
+  border: 1px solid var(--linie);
+  border-radius: 16px;
+  background: var(--flaeche-overlay);
+
+  @media (max-width: $mobil) {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+}
+
+.dialog-kopf {
+  flex: none;
+  padding: 20px 32px 0;
+
+  @media (max-width: $mobil) {
+    padding-inline: 20px;
+  }
+}
+
+.dialog-titelzeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+}
+
+.dialog-titel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  h2 {
+    font-size: 22px;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+  }
+
+  p {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
+
+.schliessen {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--text-gedaempft);
+  border-radius: 4px;
+  background: none;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fortschritt {
+  height: 3px;
+  margin-top: 16px;
+  background: var(--linie);
+}
+
+.fortschritt-balken {
+  height: 100%;
+  background: var(--text);
+  transition: width 250ms ease;
+}
+
+.dialog-inhalt {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.schritt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 28px 32px 36px;
+
+  .lead {
+    line-height: 1.52;
+  }
+
+  .schmal {
+    max-width: 510px;
+  }
+
+  @media (max-width: $mobil) {
+    gap: 16px;
+    padding: 24px 20px 32px;
+  }
+}
+
+.schritt-titel {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+
+  @media (max-width: $mobil) {
+    font-size: 30px;
+  }
+}
+
+.haken {
+  width: 100%;
+
+  li {
+    display: flex;
+    gap: 12px;
+    padding: 12px 0;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  strong {
+    font-weight: 500;
+  }
+
+  div span {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--text-gedaempft);
+  }
+}
+
+.zustimmung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.4;
+
+  label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+
+  .unterstrichen {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
+
+.checkbox {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--text);
+  border-radius: 4px;
+}
+
+input:checked + .checkbox {
+  background: var(--text);
+
+  &::after {
+    content: '✓';
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--flaeche-hintergrund);
+    font-size: 14px;
+    font-weight: 700;
+  }
+}
+
+input:focus-visible + .checkbox {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.textfeld {
+  width: 100%;
+  height: 240px;
+  padding: 16px;
+  border: 1px solid var(--text-gedaempft);
+  border-radius: 8px;
+  background: var(--flaeche-hintergrund);
+  font-size: 16px;
+  line-height: 1.55;
+  resize: vertical;
+
+  &::placeholder {
+    color: var(--text-gedaempft);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--text);
+  }
+}
+
+.zaehler {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+
+  p:first-child {
+    font-size: 14px;
+    line-height: 1.52;
+  }
+
+  .rechts {
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: right;
+  }
+}
+
+.gruppe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+
+  .klein {
+    line-height: 1.52;
+  }
+}
+
+.label {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.trenner {
+  width: 100%;
+  height: 1px;
+  background: var(--linie);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--text-gedaempft);
+  border-radius: 22px;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+
+  &.kontext {
+    padding: 0 12px;
+    line-height: 1.35;
+  }
+
+  &.vorschlag {
+    border-color: transparent;
+    background: var(--pill-farbe);
+    color: var(--flaeche-hintergrund);
+
+    &[aria-pressed='true'] {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+  }
+
+  &.gewaehlt {
+    border-color: transparent;
+    background: var(--pill-farbe, var(--text));
+    color: var(--flaeche-hintergrund);
+
+    .punkt {
+      display: none;
+    }
+  }
+}
+
+.kategorie-wahl {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+
+  .breit {
+    gap: 12px;
+    width: 448px;
+    max-width: 100%;
+  }
+
+  @media (max-width: $mobil) {
+    flex-direction: column;
+  }
+}
+
+.vorschau {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 182px;
+  padding: 12px;
+  border: 1px solid var(--linie);
+  border-radius: 8px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+  }
+}
+
+.vorschau-kreis {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+}
+
+.vorschau-name {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.vorschau-text {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.feed-vorschau {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--flaeche-hintergrund);
+}
+
+.vorschau-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+
+  .gedaempft {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+}
+
+.geschwaerzt {
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.markierung {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.balken {
+  display: inline-block;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--text);
+  vertical-align: middle;
+
+  &.kurz {
+    width: 64px;
+  }
+
+  &.lang {
+    width: 96px;
+  }
+}
+
+.dialog-fuss {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 80px;
+  padding: 0 32px;
+  border-top: 1px solid var(--linie);
+
+  @media (max-width: $mobil) {
+    padding-inline: 20px;
+  }
+}
+
+.dialog-aktionen {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}

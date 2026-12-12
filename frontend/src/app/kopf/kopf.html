@@ -1,0 +1,17 @@
+<header class="kopf">
+  <button type="button" class="marke" (click)="scrollenZu('start')">Du bist nicht allein!</button>
+  <nav class="kopf-nav" aria-label="Hauptnavigation">
+    <div class="kopf-zeile">
+      <button type="button" class="kopf-link" (click)="scrollenZu('hilfe')">Hilfe</button>
+      <a class="kopf-link" [href]="ausstiegUrl" target="_self">Verlassen</a>
+      <button type="button" class="modus" [attr.aria-pressed]="hell()" (click)="modusWechseln.emit()">
+        {{ hell() ? 'Dunkel' : 'Hell' }}
+      </button>
+    </div>
+    <div class="kopf-zeile kopf-sprung">
+      <button type="button" class="kopf-link" (click)="scrollenZu('geschichten')">Geschichten lesen ↓</button>
+      <button type="button" class="kopf-link" (click)="scrollenZu('hilfe')">Hilfe finden ↓</button>
+      <button type="button" class="kopf-link betont" (click)="scrollenZu('teilen')">Geschichte teilen ↓</button>
+    </div>
+  </nav>
+</header>

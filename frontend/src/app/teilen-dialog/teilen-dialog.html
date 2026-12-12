@@ -1,0 +1,204 @@
+@if (dialogOffen()) {
+  <div class="dialog-hintergrund" (click)="dialogSchliessen()"></div>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-titel">
+    <header class="dialog-kopf">
+      <div class="dialog-titelzeile">
+        <div class="dialog-titel">
+          <h2 id="dialog-titel">Geschichte teilen</h2>
+          @if (!eingereicht()) {
+            <p class="gedaempft">Schritt {{ schritt() }} von {{ schritte }}</p>
+          }
+        </div>
+        <button type="button" class="schliessen" aria-label="Dialog schließen" (click)="dialogSchliessen()">×</button>
+      </div>
+      <div class="fortschritt" aria-hidden="true">
+        <div class="fortschritt-balken" [style.width.%]="(eingereicht() ? schritte : schritt()) / schritte * 100"></div>
+      </div>
+    </header>
+
+    <div class="dialog-inhalt">
+      @if (eingereicht()) {
+        <div class="schritt">
+          <h3 class="schritt-titel">Danke.</h3>
+          <p class="lead gedaempft">Dieser Prototyp nimmt keine Beiträge entgegen. Deine Angaben wurden nicht gespeichert.</p>
+        </div>
+      } @else {
+        @switch (schritt()) {
+          @case (1) {
+            <div class="schritt">
+              <h3 class="schritt-titel">Bevor du anfängst</h3>
+              <p class="lead gedaempft schmal">
+                Du entscheidest, was du erzählen möchtest. Deine Geschichte bleibt anonym, wird vor der Veröffentlichung
+                geprüft und kann später gelöscht werden.
+              </p>
+              <ul class="liste haken">
+                <li><span aria-hidden="true">✓</span><div><strong>Anonym</strong><span>Du brauchst kein öffentliches Profil.</span></div></li>
+                <li><span aria-hidden="true">✓</span><div><strong>Moderiert</strong><span>Dein Beitrag wird vor der Veröffentlichung geprüft.</span></div></li>
+                <li><span aria-hidden="true">✓</span><div><strong>Löschbar</strong><span>Mit deinem Lösch-Code kannst du eine Löschung anfragen.</span></div></li>
+              </ul>
+              <div class="zustimmung">
+                <label>
+                  <input type="checkbox" [checked]="zustimmung()" (change)="zustimmung.set($any($event.target).checked)" />
+                  <span class="checkbox" aria-hidden="true"></span>
+                  Ich habe den
+                </label>
+                <button type="button" class="unterstrichen" (click)="dialogSchliessen(); scrollenZu('code-of-conduct')">
+                  Code of Conduct
+                </button>
+                <span>gelesen</span>
+              </div>
+            </div>
+          }
+          @case (2) {
+            <div class="schritt">
+              <h3 class="schritt-titel">Erzählen</h3>
+              <textarea
+                class="textfeld"
+                aria-label="Deine Geschichte"
+                placeholder="Was ist passiert? Schreib so viel oder so wenig du möchtest."
+                [maxLength]="maxZeichen"
+                [value]="erzaehlung()"
+                (input)="erzaehlung.set($any($event.target).value)"></textarea>
+              <div class="zaehler gedaempft">
+                <p>Namen, Orte und Benutzernamen brauchst du nicht – wir schwärzen sie trotzdem automatisch.</p>
+                <p class="rechts">{{ erzaehlung().length.toLocaleString('de-DE') }} / {{ maxZeichen.toLocaleString('de-DE') }}</p>
+              </div>
+              <button type="button" class="unterstrichen" (click)="beispielEinsetzen()">Beispieltext einsetzen</button>
+            </div>
+          }
+          @case (3) {
+            <div class="schritt">
+              <h3 class="schritt-titel">Kategorie</h3>
+              <div class="gruppe">
+                <p class="label">Unser Vorschlag</p>
+                <div class="pills">
+                  @for (v of vorschlaege; track v) {
+                    <button
+                      type="button"
+                      class="pill vorschlag"
+                      [style.--pill-farbe]="farbe(v)"
+                      [attr.aria-pressed]="gewaehlteKategorien().has(v)"
+                      (click)="kategorieUmschalten(v)">
+                      {{ v }}
+                    </button>
+                  }
+                </div>
+                <p class="klein gedaempft">Passt vermutlich, weil du „Standort“ und „verfolgt“ erwähnst.</p>
+              </div>
+              <div class="trenner"></div>
+              <div class="kategorie-wahl">
+                <div class="gruppe breit">
+                  <p class="label">Oder wähle selbst</p>
+                  <p class="klein gedaempft">Mehrfachauswahl möglich.</p>
+                  <div class="pills">
+                    @for (k of kategorien; track k.name) {
+                      <button
+                        type="button"
+                        class="pill"
+                        [class.gewaehlt]="gewaehlteKategorien().has(k.name)"
+                        [style.--pill-farbe]="farbe(k.name)"
+                        [attr.aria-pressed]="gewaehlteKategorien().has(k.name)"
+                        (click)="kategorieUmschalten(k.name)">
+                        <span class="punkt" [style.background]="farbe(k.name)"></span>{{ k.name }}
+                      </button>
+                    }
+                  </div>
+                </div>
+                <div class="vorschau">
+                  @if (ersteKategorie(); as k) {
+                    <span class="vorschau-kreis" [style.background]="farbe(k.name)"></span>
+                  } @else {
+                    <img src="figma/vorschau-bubble.svg" width="68" height="68" alt="" />
+                  }
+                  <div>
+                    <p class="vorschau-name">{{ ersteKategorie()?.name ?? 'Noch keine Kategorie' }}</p>
+                    <p class="vorschau-text gedaempft">Deine Geschichte wird Teil dieser Bubble.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+          @case (4) {
+            <div class="schritt">
+              <h3 class="schritt-titel">Kontext</h3>
+              <p class="lead gedaempft">Du kannst alles überspringen.</p>
+              @for (f of kontextFragen; track f.frage) {
+                <div class="gruppe">
+                  <p class="label">{{ f.frage }}</p>
+                  <div class="pills">
+                    @for (o of f.optionen; track o) {
+                      <button
+                        type="button"
+                        class="pill kontext"
+                        [class.gewaehlt]="kontext()[f.frage] === o"
+                        [attr.aria-pressed]="kontext()[f.frage] === o"
+                        (click)="kontextWaehlen(f.frage, o)">
+                        {{ o }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          @case (5) {
+            <div class="schritt">
+              <h3 class="schritt-titel">Prüfen und Anonymisierung</h3>
+              <p class="lead gedaempft">
+                So würde deine Geschichte im Feed erscheinen. Automatisch erkannte Angaben sind bereits geschwärzt.
+              </p>
+              <div class="feed-vorschau">
+                <p class="vorschau-meta">
+                  @if (ersteKategorie(); as k) {
+                    <span class="punkt klein-punkt" [style.background]="farbe(k.name)"></span>
+                  } @else {
+                    <img src="figma/kategorie-leer.svg" width="8" height="8" alt="" />
+                  }
+                  <span class="vorschau-name">{{ ersteKategorie()?.name ?? 'Noch keine Kategorie' }}</span>
+                  <span class="gedaempft">{{ kontext()['Plattform'] || 'Plattform nicht angegeben' }}</span>
+                  <span class="gedaempft">{{ kontext()['Wann'] || 'Zeitraum nicht angegeben' }}</span>
+                </p>
+                <p class="geschwaerzt">
+                  Seit ich meinen
+                  <button
+                    type="button"
+                    class="markierung"
+                    [attr.aria-pressed]="standortGeschwaerzt()"
+                    [attr.aria-label]="standortGeschwaerzt() ? 'Schwärzung von Standort aufheben' : 'Standort schwärzen'"
+                    (click)="standortGeschwaerzt.set(!standortGeschwaerzt())">
+                    @if (standortGeschwaerzt()) {
+                      <span class="balken kurz"></span>
+                    } @else {
+                      Standort
+                    }
+                  </button>
+                  in <span class="balken kurz" role="img" aria-label="geschwärzt"></span> geteilt habe, werde ich von
+                  <span class="balken lang" role="img" aria-label="geschwärzt"></span> verfolgt. Die Nachrichten erreichen
+                  mich noch immer.
+                </p>
+              </div>
+              <p class="klein gedaempft">Markiere weitere Stellen, um sie zu schwärzen.</p>
+              <p class="klein gedaempft">Im Beispiel kannst du „Standort“ auswählen und die Schwärzung wieder aufheben.</p>
+            </div>
+          }
+        }
+      }
+    </div>
+
+    <footer class="dialog-fuss">
+      <a class="textlink" [href]="ausstiegUrl" target="_self">Schnell verlassen ↗</a>
+      <div class="dialog-aktionen">
+        @if (eingereicht()) {
+          <button type="button" class="button" (click)="dialogSchliessen()">Schließen</button>
+        } @else {
+          @if (schritt() > 1) {
+            <button type="button" class="textlink" (click)="zurueck()">Zurück</button>
+          }
+          <button type="button" class="button" [disabled]="!kannWeiter()" (click)="weiter()">
+            {{ schritt() === 1 ? 'Los geht’s' : schritt() === schritte ? 'Absenden' : 'Weiter' }}
+          </button>
+        }
+      </div>
+    </footer>
+  </div>
+}

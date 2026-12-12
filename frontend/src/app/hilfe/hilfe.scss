@@ -1,0 +1,94 @@
+@use '../basis' as *;
+
+// ---------- 05 Hilfe ----------
+
+.block {
+  width: 100%;
+}
+
+.block-kopf {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 20px;
+
+  h3 {
+    letter-spacing: -0.04em;
+  }
+
+  .lead {
+    max-width: 540px;
+    line-height: 1.55;
+  }
+}
+
+.nummer-zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 84px;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+
+  span:last-child {
+    white-space: nowrap;
+  }
+
+  &:hover span:first-child {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+
+  @media (max-width: $mobil) {
+    min-height: 64px;
+    font-size: 20px;
+  }
+}
+
+.beratung-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 22px;
+  padding: 10px 0;
+}
+
+.beratung-kategorie {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+
+  @media (max-width: $mobil) {
+    font-size: 22px;
+  }
+}
+
+.beratung-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+  }
+}

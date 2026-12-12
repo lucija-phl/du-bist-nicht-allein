@@ -1,0 +1,31 @@
+@use '../basis' as *;
+
+// ---------- 06 Persönliche Hilfe ----------
+
+.vermittlung {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 66px;
+}
+
+.vermittlung-titel {
+  width: 670px;
+  max-width: 100%;
+  font-size: 56px;
+  line-height: 1.06;
+
+  @media (max-width: $mobil) {
+    font-size: 40px;
+  }
+}
+
+.vermittlung-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+
+  .lead {
+    max-width: 450px;
+  }
+}
