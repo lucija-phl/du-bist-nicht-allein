@@ -4,10 +4,22 @@ Backend mit FastAPI und PostgreSQL (HTW-Server `ocean-pg.f4.htw-berlin.de`).
 
 ## Einrichten
 
+Windows (PowerShell):
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+```
+
+Mac (Terminal):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+# Falls psycopg2 nicht installiert werden kann (fehlendes pg_config):
+pip install psycopg2-binary==2.9.13
 ```
 
 ## Datenbank-Passwort hinterlegen
@@ -27,9 +39,56 @@ Außerhalb des HTW-Netzes ggf. vorher das HTW-VPN verbinden.
 
 ## Starten
 
+Windows (PowerShell):
+
 ```powershell
+.\.venv\Scripts\Activate.ps1
 uvicorn app.main:app --reload
 ```
 
 - Health-Check: http://127.0.0.1:8000/health
 - API-Doku: http://127.0.0.1:8000/docs
+
+### Mac: Schritt für Schritt
+
+1. **Terminal öffnen**: `Cmd + Leertaste`, „Terminal“ eingeben, Enter.
+   (Oder in PyCharm unten auf den Reiter „Terminal“ klicken.)
+
+2. **In den Projektordner wechseln** (Pfad an den eigenen Speicherort anpassen):
+
+   ```bash
+   cd ~/Desktop/HTW/2_Jahr/WiSe26_27/DataScience/du_bist_nicht_allein
+   ```
+
+3. **Virtuelle Umgebung aktivieren**:
+
+   ```bash
+   source .venv/bin/activate
+   ```
+
+   Danach steht `(.venv)` vorne in der Zeile. Das heißt, es hat geklappt.
+
+4. **HTW-VPN verbinden** (nur außerhalb des HTW-Netzes). Ohne VPN erreicht die App die Datenbank nicht.
+
+5. **Server starten**:
+
+   ```bash
+   uvicorn app.main:app --reload
+   ```
+
+   Wenn alles klappt, erscheint `Uvicorn running on http://127.0.0.1:8000`.
+
+6. **Im Browser öffnen**:
+   - http://127.0.0.1:8000/health zeigt, ob die Datenbankverbindung steht
+   - http://127.0.0.1:8000/docs zeigt die API-Doku, dort lassen sich die Endpunkte ausprobieren
+
+7. **Server beenden**: ins Terminal klicken und `Ctrl + C` drücken.
+
+### Wenn etwas nicht klappt (Mac)
+
+| Meldung | Lösung |
+|---|---|
+| `command not found: uvicorn` | Schritt 3 vergessen, also `source .venv/bin/activate` ausführen |
+| `No such file or directory` | Falscher Ordner, Schritt 2 wiederholen |
+| `/health` meldet einen Datenbankfehler | VPN prüfen (Schritt 4) und prüfen, ob die `.pgpass` im Projektordner liegt |
+| `Address already in use` | Der Server läuft schon in einem anderen Terminal. Dort mit `Ctrl + C` beenden |
