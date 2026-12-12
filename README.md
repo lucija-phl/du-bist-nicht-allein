@@ -58,6 +58,28 @@ python -m scripts.init_db
 Das Skript lässt sich gefahrlos mehrfach ausführen: Vorhandene Tabellen und Einträge bleiben unverändert.
 Neue Keywords oder Kategorien also einfach in `seed.sql` ergänzen und das Skript erneut ausführen.
 
+## Prüfmodul (Anonymisierung) und Tests
+
+`POST /stories/check` prüft eine Geschichte vor dem Veröffentlichen und speichert nichts:
+- **Hinweise** auf Namen, Orte, Organisationen (spaCy-Modell `de_core_news_md`) sowie Mailadressen, Telefonnummern, Links und @Handles
+- **Kategorie-Vorschläge** über die Postgres-Volltextsuche, jeweils mit den Keywords, die getroffen haben
+
+Beim Speichern werden später nur Mailadressen und Telefonnummern automatisch ersetzt.
+
+Das Sprachmodell steht in `requirements.txt` (ca. 50 MB). Nach einem `git pull` deshalb einmal erneut installieren:
+
+```bash
+pip install -r requirements.txt
+```
+
+Fehlt das Modell, startet die App trotzdem. Dann werden nur Namen und Orte nicht erkannt, und `/stories/check` meldet `"ner_available": false`.
+
+Tests ausführen (im Ordner `backend/`):
+
+```bash
+python -m pytest
+```
+
 ## Backend starten
 
 Windows (PowerShell):

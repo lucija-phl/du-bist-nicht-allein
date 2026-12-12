@@ -1,0 +1,154 @@
+"""Pruefmodul fuer potenziell doxxende Inhalte.
+
+Zwei getrennte Aufgaben:
+- find_pii():      findet Fundstellen und liefert HINWEISE (Regex + spaCy). Die Person entscheidet selbst.
+- mask_hard_pii(): kleines Sicherheitsnetz beim Speichern. Ersetzt NUR Mailadressen und
+                   Telefonnummern (nur Regex, kein spaCy -> keine Fehler wie "Hoffnung" als Ort).
+"""
+import logging
+import re
+from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Regex-Muster fuer Dinge mit festem Format
+# ---------------------------------------------------------------------------
+EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
+
+# Kandidaten fuer Telefonnummern: optional "(" , dann + oder 0, dann Ziffern mit Leerzeichen, / - ( ).
+# Bewusst KEIN Punkt erlaubt, damit Datumsangaben wie 12.03.2020 nicht treffen.
+PHONE_CANDIDATE_RE = re.compile(r"(?<![\w+(])\(?(?:\+|0)[\d\s/()\-]{5,}\d(?!\w)")
+
+URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+
+# @Handles wie @lisa_m; (?<!\w) verhindert Treffer mitten in einer Mailadresse
+HANDLE_RE = re.compile(r"(?<![\w@])@[A-Za-z0-9_.]{2,30}")
+
+# spaCy-Label -> unser Typ. MISC ("Sonstiges") wird gesondert behandelt, siehe _find_entities
+SPACY_LABELS = {"PER": "PERSON", "LOC": "ORT", "ORG": "ORGANISATION"}
+
+# Ein Treffer zaehlt nur, wenn mind. ein Wort davon ein Eigenname/Nomen ist.
+# Grund: spaCy meldet z. B. "Schreibt" am Satzanfang als Person, obwohl es ein Verb ist.
+NAME_LIKE_POS = {"PROPN", "NOUN", "X"}
+
+# Typen, die das Sicherheitsnetz beim Speichern automatisch ersetzt
+HARD_PII_TYPES = {"EMAIL", "TELEFON"}
+
+
+@dataclass
+class Finding:
+    """Eine Fundstelle im Text."""
+    type: str        # PERSON, ORT, ORGANISATION, EMAIL, TELEFON, URL, HANDLE
+    text: str        # gefundenes Textstueck
+    start: int       # Position im Text (Zeichen), damit das Frontend markieren kann
+    end: int
+    suggestion: str  # Ersatzvorschlag, z. B. "[PERSON]"
+
+
+# ---------------------------------------------------------------------------
+# spaCy-Modell: wird EINMAL beim Start geladen (dauert einige Sekunden)
+# ---------------------------------------------------------------------------
+_nlp = None
+
+
+def load_model() -> None:
+    """Laedt das deutsche spaCy-Modell. Fehlt es, laeuft die Pruefung nur mit Regex weiter."""
+    global _nlp
+    try:
+        import spacy
+        _nlp = spacy.load("de_core_news_md")
+        logger.info("spaCy-Modell de_core_news_md geladen.")
+    except Exception as exc:  # z. B. Modell nicht installiert
+        _nlp = None
+        logger.warning("spaCy-Modell nicht verfuegbar, Namen/Orte werden nicht erkannt: %s", exc)
+
+
+def model_loaded() -> bool:
+    return _nlp is not None
+
+
+# ---------------------------------------------------------------------------
+# Suche
+# ---------------------------------------------------------------------------
+def _find_phones(text: str) -> list[Finding]:
+    """Telefonnummern: Kandidaten per Regex, dann Ziffern zaehlen (7 bis 15 = plausibel)."""
+    results = []
+    for m in PHONE_CANDIDATE_RE.finditer(text):
+        candidate = m.group().strip()
+        digits = sum(ch.isdigit() for ch in candidate)
+        if 7 <= digits <= 15:
+            start = m.start() + (len(m.group()) - len(m.group().lstrip()))
+            results.append(Finding("TELEFON", candidate, start, start + len(candidate), "[TELEFON]"))
+    return results
+
+
+def _find_regex(text: str) -> list[Finding]:
+    """Alle Dinge mit festem Format: Mail, Telefon, Link, @Handle."""
+    findings = [Finding("EMAIL", m.group(), m.start(), m.end(), "[EMAIL]") for m in EMAIL_RE.finditer(text)]
+    findings += _find_phones(text)
+    findings += [Finding("URL", m.group(), m.start(), m.end(), "[LINK]") for m in URL_RE.finditer(text)]
+    findings += [Finding("HANDLE", m.group(), m.start(), m.end(), "[HANDLE]") for m in HANDLE_RE.finditer(text)]
+    return findings
+
+
+def _find_entities(text: str, ignore: set[str]) -> list[Finding]:
+    """Personen, Orte, Organisationen per spaCy (Named Entity Recognition)."""
+    if _nlp is None:
+        return []
+    findings = []
+    for ent in _nlp(text).ents:
+        if ent.label_ == "MISC":
+            findings += _names_in_misc(ent, ignore)
+            continue
+        typ = SPACY_LABELS.get(ent.label_)
+        if not typ or not any(t.pos_ in NAME_LIKE_POS for t in ent):
+            continue  # kein Name/Ort/Organisation oder nur ein Verb wie "Schreibt"
+        # Plattformnamen wie "Instagram" verraten niemanden -> kein Hinweis
+        if ent.text.strip().lower() not in ignore:
+            findings.append(Finding(typ, ent.text, ent.start_char, ent.end_char, f"[{typ}]"))
+    return findings
+
+
+def _names_in_misc(ent, ignore: set[str]) -> list[Finding]:
+    """Namen in MISC-Treffern finden.
+
+    spaCy erkennt "Mein Ex Thomas Becker" oft als Ganzes als MISC statt "Thomas Becker" als PER.
+    Deshalb: aufeinanderfolgende Eigennamen (Wortart PROPN) darin als PERSON melden.
+    Bei "WhatsApp Nacktbilder" (auch MISC) gibt es keine PROPN -> kein Fehlalarm.
+    """
+    findings, run = [], []
+    for token in list(ent) + [None]:  # None am Ende schliesst die letzte Gruppe ab
+        if token is not None and token.pos_ == "PROPN" and token.text.lower() not in ignore:
+            run.append(token)
+            continue
+        if run:
+            start, end = run[0].idx, run[-1].idx + len(run[-1].text)
+            findings.append(Finding("PERSON", ent.doc.text[start:end], start, end, "[PERSON]"))
+            run = []
+    return findings
+
+
+def _remove_overlaps(findings: list[Finding]) -> list[Finding]:
+    """Bei Ueberschneidungen den laengeren Fund behalten (z. B. Mail statt Name darin)."""
+    result: list[Finding] = []
+    for f in sorted(findings, key=lambda f: (f.start, -(f.end - f.start))):
+        if result and f.start < result[-1].end:
+            continue  # liegt (teilweise) im vorherigen, laengeren Fund
+        result.append(f)
+    return result
+
+
+def find_pii(text: str, ignore: set[str] | None = None) -> list[Finding]:
+    """Findet alle potenziell doxxenden Stellen. ignore: Woerter ohne Hinweis (kleingeschrieben)."""
+    ignore = ignore or set()
+    return _remove_overlaps(_find_regex(text) + _find_entities(text, ignore))
+
+
+def mask_hard_pii(text: str) -> str:
+    """Sicherheitsnetz: ersetzt NUR Mailadressen und Telefonnummern (kein spaCy)."""
+    hard = [f for f in _remove_overlaps(_find_regex(text)) if f.type in HARD_PII_TYPES]
+    # von hinten ersetzen, damit sich die Positionen davor nicht verschieben
+    for f in sorted(hard, key=lambda f: f.start, reverse=True):
+        text = text[: f.start] + f.suggestion + text[f.end:]
+    return text

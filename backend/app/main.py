@@ -7,7 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import CORS_ORIGINS
 from app.db import close_pool, init_pool
-from app.routers import health, options
+from app.routers import health, options, stories
+from app.services import anonymize
 
 # Log-Ausgaben im Terminal anzeigen (z. B. ob die DB-Verbindung geklappt hat)
 logging.basicConfig(level=logging.INFO)
@@ -16,8 +17,9 @@ logging.basicConfig(level=logging.INFO)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Code, der beim Start und beim Beenden der App laeuft."""
-    init_pool()   # beim Start: Verbindungen zur DB oeffnen
-    yield         # hier laeuft die App
+    init_pool()               # beim Start: Verbindungen zur DB oeffnen
+    anonymize.load_model()    # spaCy-Modell einmal laden (dauert einige Sekunden)
+    yield                     # hier laeuft die App
     close_pool()  # beim Beenden: Verbindungen schliessen
 
 
@@ -35,3 +37,4 @@ app.add_middleware(
 # Endpunkte einbinden; neue Bereiche kommen spaeter genauso dazu
 app.include_router(health.router)
 app.include_router(options.router)
+app.include_router(stories.router)

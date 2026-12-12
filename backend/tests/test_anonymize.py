@@ -1,0 +1,106 @@
+"""Tests fuer das Pruefmodul (ohne Datenbank).
+
+Ausfuehren im Ordner backend/:  python -m pytest
+"""
+import pytest
+
+from app.services import anonymize
+from app.services.anonymize import find_pii, mask_hard_pii
+
+
+def types(text: str, ignore: set[str] | None = None) -> list[str]:
+    """Hilfsfunktion: nur die Typen der Fundstellen."""
+    return [f.type for f in find_pii(text, ignore)]
+
+
+# ---------------------------------------------------------------------------
+# Sicherheitsnetz (mask_hard_pii): nur Mail und Telefon
+# ---------------------------------------------------------------------------
+def test_email_wird_ersetzt():
+    assert mask_hard_pii("Schreib mir an lisa.m@example.de bitte") == "Schreib mir an [EMAIL] bitte"
+
+
+@pytest.mark.parametrize("nummer", [
+    "+49 176 12345678",
+    "0176/1234567",
+    "0176-123 45 67",
+    "(030) 1234567",
+    "0049 30 1234567",
+])
+def test_telefonnummern_werden_ersetzt(nummer):
+    assert mask_hard_pii(f"Er rief von {nummer} an.") == "Er rief von [TELEFON] an."
+
+
+@pytest.mark.parametrize("text", [
+    "Am 12.03.2020 fing es an.",            # Datum
+    "Das ging von 2019-2021 so.",           # Zeitraum
+    "Seit 3 Jahren und 0 Tagen Ruhe.",      # kurze Zahlen
+    "Postleitzahl 10115 ist hier egal.",    # beginnt nicht mit 0/+
+])
+def test_keine_falschen_telefonnummern(text):
+    assert mask_hard_pii(text) == text
+
+
+def test_sicherheitsnetz_ersetzt_keine_woerter():
+    # Wichtigste Bedingung: das Sicherheitsnetz nutzt KEIN spaCy,
+    # Woerter wie "Hoffnung" oder Orte bleiben unveraendert
+    text = "Ich hatte keine Hoffnung mehr, als ich in Berlin bei Anna war."
+    assert mask_hard_pii(text) == text
+
+
+# ---------------------------------------------------------------------------
+# Hinweise (find_pii): Regex-Teil
+# ---------------------------------------------------------------------------
+def test_link_und_handle_werden_gefunden():
+    assert types("Sein Profil: https://example.com/lisa und @lisa_m") == ["URL", "HANDLE"]
+
+
+def test_handle_nicht_in_mailadresse():
+    # "@example" in der Mail darf kein eigener HANDLE-Fund sein
+    assert types("Mail: lisa@example.de") == ["EMAIL"]
+
+
+def test_positionen_stimmen():
+    text = "Ruf 0176 1234567 an"
+    (f,) = find_pii(text)
+    assert text[f.start:f.end] == "0176 1234567"
+
+
+# ---------------------------------------------------------------------------
+# Hinweise (find_pii): spaCy-Teil, wird uebersprungen wenn das Modell fehlt
+# ---------------------------------------------------------------------------
+@pytest.fixture(scope="module")
+def modell():
+    anonymize.load_model()
+    if not anonymize.model_loaded():
+        pytest.skip("spaCy-Modell de_core_news_md nicht installiert")
+
+
+def test_name_und_ort_werden_erkannt(modell):
+    found = types("Mein Ex Thomas Becker hat mich in Hamburg verfolgt.")
+    assert "PERSON" in found
+    assert "ORT" in found
+
+
+def test_name_nach_mein_ex(modell):
+    # spaCy stuft "Mein Ex Thomas" als MISC ein; der Name muss trotzdem gefunden werden
+    found = find_pii("Mein Ex Thomas hat mir geschrieben.")
+    assert [(f.type, f.text) for f in found] == [("PERSON", "Thomas")]
+
+
+def test_misc_ohne_namen_kein_fehlalarm(modell):
+    # "WhatsApp Nacktbilder" ist auch MISC, enthaelt aber keinen Namen
+    found = find_pii("Er hat auf WhatsApp Nacktbilder verschickt.", ignore={"whatsapp"})
+    assert all(f.type != "PERSON" for f in found)
+
+
+def test_verb_am_satzanfang_kein_name(modell):
+    # spaCy haelt "Schreibt" hier faelschlich fuer eine Person (ist aber ein Verb)
+    found = find_pii("Er hat mir auf Instagram ständig Nachrichten geschickt. "
+                     "Schreibt mir gern an hilfe.lisa@example.de oder ruft an.")
+    assert all(f.text != "Schreibt" for f in found)
+
+
+def test_plattformen_werden_ignoriert(modell):
+    found = find_pii("Er hat mir auf Instagram geschrieben.", ignore={"instagram"})
+    assert all(f.text != "Instagram" for f in found)
