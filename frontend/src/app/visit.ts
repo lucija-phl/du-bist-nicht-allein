@@ -1,13 +1,12 @@
 import { Injectable, signal } from '@angular/core';
 
 /** Age groups asked for in the content warning */
-export type AgeGroup = 'under-14' | '14-17' | '18-plus' | 'no-answer';
+export type AgeGroup = 'under-14' | '14-17' | '18-plus';
 
 export const AGE_GROUPS: { value: AgeGroup; label: string }[] = [
   { value: 'under-14', label: 'Unter 14' },
   { value: '14-17', label: '14 bis 17' },
   { value: '18-plus', label: '18 oder älter' },
-  { value: 'no-answer', label: 'Keine Angabe' },
 ];
 
 const STORAGE_KEY = 'visit';
@@ -16,6 +15,7 @@ const STORAGE_KEY = 'visit';
  * State of the current visit: has the content warning been confirmed, and which age group was chosen.
  * Stored in sessionStorage only, so it stays in this browser tab and is gone after the visit.
  * Nothing is sent to the server. Later, sections can use ageGroup() to show age-appropriate content.
+ * The age group is required: a stored value that is no longer valid means the visitor is asked again.
  */
 @Injectable({ providedIn: 'root' })
 export class Visit {

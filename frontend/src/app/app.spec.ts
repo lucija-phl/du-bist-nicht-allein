@@ -4,7 +4,7 @@ import { App } from './app';
 describe('App', () => {
   beforeEach(async () => {
     // most tests start on the page itself, as if the content warning was already confirmed
-    sessionStorage.setItem('visit', JSON.stringify({ ageGroup: 'no-answer' }));
+    sessionStorage.setItem('visit', JSON.stringify({ ageGroup: '18-plus' }));
     await TestBed.configureTestingModule({
       imports: [App],
     }).compileComponents();
