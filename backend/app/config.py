@@ -25,3 +25,7 @@ DEFAULT_DATABASE_URL = (
 
 # Ueber die Umgebungsvariable DATABASE_URL kann man eine andere DB waehlen (z. B. zum Testen)
 DATABASE_URL = os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL)
+
+# Adressen, von denen der Browser das Backend aufrufen darf (CORS).
+# Standard: das Angular-Frontend im Entwicklungsmodus. Mehrere mit Komma trennen.
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "http://localhost:4200").split(",")

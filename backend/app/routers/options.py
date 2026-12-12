@@ -1,0 +1,66 @@
+# Endpunkte fuer das Formular: Auswahlwerte und Hilfsangebote.
+from fastapi import APIRouter, Depends, Query
+from psycopg2 import sql
+from psycopg2.extensions import connection, cursor
+
+from app.db import get_conn
+from app.models import HelpOffer, Option, OptionsResponse
+
+router = APIRouter(tags=["options"])
+
+
+def _fetch_options(cur: cursor, table: str, where: str = "") -> list[Option]:
+    """Liest alle Eintraege (id, name) einer Lookup-Tabelle, sortiert nach id.
+
+    Die id-Reihenfolge entspricht der Reihenfolge in seed.sql (z. B. Altersgruppen aufsteigend).
+    """
+    # sql.Identifier setzt den Tabellennamen sicher ein (Schutz vor SQL-Injection)
+    query = sql.SQL("SELECT id, name FROM {} {} ORDER BY id").format(
+        sql.Identifier(table), sql.SQL(where)
+    )
+    cur.execute(query)
+    return [Option(id=row[0], name=row[1]) for row in cur.fetchall()]
+
+
+@router.get("/options", response_model=OptionsResponse)
+def get_options(conn: connection = Depends(get_conn)):
+    """Alle Auswahlwerte fuer das Formular in EINER Antwort."""
+    with conn.cursor() as cur:
+        return OptionsResponse(
+            genders=_fetch_options(cur, "gender"),
+            age_groups=_fetch_options(cur, "age_group"),
+            perpetrator_relations=_fetch_options(cur, "perpetrator_relation"),
+            time_since=_fetch_options(cur, "time_since"),
+            help_sources=_fetch_options(cur, "help_source"),
+            platforms=_fetch_options(cur, "platform"),
+            # selbst angelegte Kategorien erst nach Freigabe anzeigen
+            categories=_fetch_options(cur, "category", "WHERE approved"),
+        )
+
+
+@router.get("/help-offers", response_model=list[HelpOffer])
+def get_help_offers(
+    # mehrere IDs moeglich: /help-offers?category_id=1&category_id=3
+    category_id: list[int] | None = Query(default=None),
+    conn: connection = Depends(get_conn),
+):
+    """Hilfsangebote zu den gewaehlten Kategorien (ohne Parameter: alle)."""
+    with conn.cursor() as cur:
+        if category_id:
+            # DISTINCT: ein Angebot, das zu mehreren Kategorien passt, nur einmal liefern.
+            # Die IDs gehen als Parameter (%s) an die DB, nie direkt in den SQL-Text.
+            cur.execute(
+                """
+                SELECT DISTINCT h.id, h.name, h.url, h.description
+                FROM help_offer h
+                JOIN category_help_offer ch ON ch.help_offer_id = h.id
+                WHERE ch.category_id = ANY(%s)
+                ORDER BY h.name
+                """,
+                (category_id,),
+            )
+        else:
+            cur.execute("SELECT id, name, url, description FROM help_offer ORDER BY name")
+        return [
+            HelpOffer(id=r[0], name=r[1], url=r[2], description=r[3]) for r in cur.fetchall()
+        ]
