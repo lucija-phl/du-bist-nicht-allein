@@ -1,0 +1,92 @@
+<div class="toolbar">
+  <div class="toolbar-left">
+    @if (filter(); as f) {
+      <button type="button" class="back" (click)="showAll()">← Alle Kategorien</button>
+      <span class="current">{{ f }}</span>
+    } @else {
+      <span class="notice">Jeder Punkt ist eine Geschichte. Wähle einen Punkt oder eine Kategorie.</span>
+    }
+  </div>
+  <div class="view-toggle" role="group" aria-label="Ansicht wechseln">
+    <button type="button" [attr.aria-pressed]="!listView()" (click)="listView.set(false)">Wolke</button>
+    <button type="button" [attr.aria-pressed]="listView()" (click)="listView.set(true)">Liste</button>
+  </div>
+</div>
+
+<div class="stage" #stage [hidden]="listView()">
+  <canvas #canvas aria-hidden="true"></canvas>
+
+  @for (c of categories; track c.name) {
+    <button
+      #label
+      type="button"
+      class="label"
+      [class.active]="filter() === c.name"
+      [attr.aria-pressed]="filter() === c.name"
+      [attr.aria-label]="filter() === c.name ? 'Alle Kategorien zeigen' : 'Nur ' + c.name + ' zeigen'"
+      (click)="selectCategory(c.name)">
+      <span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}
+    </button>
+  }
+</div>
+
+@if (listView()) {
+  <div class="list-wrap">
+    <div class="chips" role="group" aria-label="Nach Kategorie filtern">
+      <button type="button" class="chip" [attr.aria-pressed]="!filter()" (click)="showAll()">Alle</button>
+      @for (c of categories; track c.name) {
+        <button type="button" class="chip" [attr.aria-pressed]="filter() === c.name" (click)="selectCategory(c.name)">
+          <span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}
+        </button>
+      }
+    </div>
+    <ul class="list">
+      @for (s of filtered().slice(0, listLimit()); track s.id) {
+        <li>
+          <button type="button" (click)="open(s)">
+            <span class="dot" [style.background]="color(s.category)"></span>
+            <span class="list-category">{{ s.category }}</span>
+            <span class="list-context">{{ s.context }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+    @if (filtered().length > listLimit()) {
+      <button type="button" class="more" (click)="listLimit.set(listLimit() + 20)">Weitere Geschichten anzeigen</button>
+    }
+  </div>
+}
+
+@if (selected(); as s) {
+  <div class="popup" role="dialog" aria-modal="false" aria-labelledby="popup-title">
+    <div class="popup-header">
+      <p class="popup-meta" id="popup-title">
+        <span class="dot" [style.background]="color(s.category)"></span>
+        <strong>{{ s.category }}</strong>
+        <span>·&nbsp; {{ s.context }}</span>
+      </p>
+      <button #popupClose type="button" class="popup-close" aria-label="Geschichte schließen" (click)="close()">×</button>
+    </div>
+
+    @if (s.warning && !revealed()) {
+      <button type="button" class="reveal" (click)="revealed.set(true)">
+        Inhaltswarnung: {{ s.warning }} · Aufdecken
+      </button>
+    } @else {
+      <p class="popup-text">{{ s.text }}</p>
+    }
+    <p class="popup-footer">Anonymes Beispiel · Platzhaltertext</p>
+
+    @if (filter() !== s.category) {
+      <button type="button" class="popup-link" (click)="selectCategory(s.category)">
+        Alle Geschichten zu {{ s.category }} →
+      </button>
+    }
+  </div>
+}
+
+<ul class="legend" aria-label="Farbcode">
+  @for (c of categories; track c.name) {
+    <li><span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}</li>
+  }
+</ul>

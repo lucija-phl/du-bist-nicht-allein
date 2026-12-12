@@ -25,40 +25,40 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const label = Array.from(el.querySelectorAll<HTMLButtonElement>('.buehne .label')).find((b) =>
+    const label = Array.from(el.querySelectorAll<HTMLButtonElement>('.stage .label')).find((b) =>
       b.textContent?.includes('Doxxing'),
     )!;
-    expect(el.querySelectorAll('.buehne .label').length).toBe(7);
+    expect(el.querySelectorAll('.stage .label').length).toBe(7);
     label.click();
     await fixture.whenStable();
-    expect(el.querySelector('.aktuell')?.textContent).toContain('Doxxing');
+    expect(el.querySelector('.current')?.textContent).toContain('Doxxing');
 
-    el.querySelector<HTMLButtonElement>('.zurueck')!.click();
+    el.querySelector<HTMLButtonElement>('.back')!.click();
     await fixture.whenStable();
-    expect(el.querySelector('.aktuell')).toBeNull();
+    expect(el.querySelector('.current')).toBeNull();
   });
 
   it('should open a story from the list view and reveal content warnings', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    el.querySelector<HTMLButtonElement>('.ansicht button:last-child')!.click();
+    el.querySelector<HTMLButtonElement>('.view-toggle button:last-child')!.click();
     await fixture.whenStable();
     const chip = Array.from(el.querySelectorAll<HTMLButtonElement>('.chip')).find((b) =>
       b.textContent?.includes('Sexualisierte Gewalt'),
     )!;
     chip.click();
     await fixture.whenStable();
-    expect(el.querySelectorAll('.liste-wrap .liste li').length).toBe(20);
+    expect(el.querySelectorAll('.list-wrap .list li').length).toBe(20);
 
-    el.querySelector<HTMLButtonElement>('.liste-wrap .liste button')!.click();
+    el.querySelector<HTMLButtonElement>('.list-wrap .list button')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.popup')?.textContent).toContain('Sexualisierte Gewalt');
-    el.querySelector<HTMLButtonElement>('.popup .aufdecken')!.click();
+    el.querySelector<HTMLButtonElement>('.popup .reveal')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.popup-text')?.textContent).toContain('Ein persönliches Bild');
 
-    el.querySelector<HTMLButtonElement>('.popup-zu')!.click();
+    el.querySelector<HTMLButtonElement>('.popup-close')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.popup')).toBeNull();
   });
@@ -67,34 +67,34 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const weiter = () => el.querySelector<HTMLButtonElement>('.dialog-aktionen .button')!;
+    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
 
-    el.querySelector<HTMLButtonElement>('.teilen .button')!.click();
+    el.querySelector<HTMLButtonElement>('.share .button')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.dialog')).toBeTruthy();
-    expect(weiter().disabled).toBe(true);
+    expect(next().disabled).toBe(true);
 
-    const checkbox = el.querySelector<HTMLInputElement>('.zustimmung input')!;
+    const checkbox = el.querySelector<HTMLInputElement>('.consent input')!;
     checkbox.click();
     await fixture.whenStable();
-    expect(weiter().disabled).toBe(false);
+    expect(next().disabled).toBe(false);
 
-    weiter().click();
+    next().click();
     await fixture.whenStable();
     expect(el.textContent).toContain('Schritt 2 von 5');
-    expect(weiter().disabled).toBe(true);
+    expect(next().disabled).toBe(true);
 
-    el.querySelector<HTMLButtonElement>('.schritt .unterstrichen')!.click();
+    el.querySelector<HTMLButtonElement>('.step .underlined')!.click();
     await fixture.whenStable();
-    expect(weiter().disabled).toBe(false);
+    expect(next().disabled).toBe(false);
 
     for (const n of [3, 4, 5]) {
-      weiter().click();
+      next().click();
       await fixture.whenStable();
       expect(el.textContent).toContain(`Schritt ${n} von 5`);
     }
-    expect(weiter().textContent).toContain('Absenden');
-    weiter().click();
+    expect(next().textContent).toContain('Absenden');
+    next().click();
     await fixture.whenStable();
     expect(el.textContent).toContain('Dieser Prototyp nimmt keine Beiträge entgegen. Deine Angaben');
   });

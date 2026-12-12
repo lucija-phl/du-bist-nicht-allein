@@ -1,0 +1,16 @@
+<section class="hero" id="hero">
+  <app-particle-bubbles [light]="light()" />
+
+  <div class="hero-content">
+    <h1>Digitale Gewalt<br />ist unsichtbar.<br />Bis du sie erzählst.</h1>
+    <p class="lead">
+      Hier teilen Menschen anonym, was sie online erlebt haben. Zusammen machen ihre Geschichten sichtbar, wie
+      unterschiedlich digitale Gewalt aussieht.
+    </p>
+    <p class="notice">Hinweis: Erfahrungsberichte können belasten.</p>
+  </div>
+  <button type="button" class="text-link scroll-down" (click)="scrollToSection('stories')">Runter scrollen&nbsp; ↓</button>
+  <a class="count" href="#stories" (click)="$event.preventDefault(); scrollToSection('stories')">
+    <strong>{{ total }}</strong> Geschichten
+  </a>
+</section>

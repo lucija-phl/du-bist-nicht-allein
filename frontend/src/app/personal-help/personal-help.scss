@@ -1,0 +1,31 @@
+@use '../base' as *;
+
+// ---------- 05 Personal help ----------
+
+.personal-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 66px;
+}
+
+.personal-help-title {
+  width: 670px;
+  max-width: 100%;
+  font-size: 56px;
+  line-height: 1.06;
+
+  @media (max-width: $mobile) {
+    font-size: 40px;
+  }
+}
+
+.personal-help-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+
+  .lead {
+    max-width: 450px;
+  }
+}

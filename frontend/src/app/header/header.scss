@@ -1,0 +1,95 @@
+@use '../base' as *;
+
+// ---------- Header ----------
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: -132px; // overlaps the hero
+  padding: 38px var(--content-edge) 18px;
+  background: linear-gradient(var(--surface-background) 60%, transparent);
+
+  @media (max-width: $mobile) {
+    margin-bottom: -96px;
+    padding-top: 20px;
+  }
+}
+
+.brand {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.header-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+}
+
+.header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 24px;
+}
+
+.header-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover,
+  &.emphasized {
+    color: var(--text);
+  }
+}
+
+.mode-toggle {
+  min-height: 32px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--text-muted);
+  }
+}
+
+@media (max-width: 600px) {
+  .brand {
+    font-size: 15px;
+  }
+
+  .header-row {
+    gap: 0 14px;
+  }
+
+  .header-jump {
+    display: none;
+  }
+}

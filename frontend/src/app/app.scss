@@ -1,15 +1,15 @@
-// Umsetzung des Figma-Entwurfs „Sichtbar · Desktop“ (1440 px) und „Sichtbar · Mobil“ (390 px)
+// Implementation of the Figma designs "Sichtbar · Desktop" (1440 px) and "Sichtbar · Mobil" (390 px)
 
-$mobil: 900px;
+$mobile: 900px;
 
 :host {
   display: block;
   position: relative;
   overflow-x: clip;
-  --inhalt-rand: max(var(--rand), calc((100% - 1240px) / 2));
+  --content-edge: max(var(--edge), calc((100% - 1240px) / 2));
 
-  @media (max-width: $mobil) {
-    --rand: 20px;
+  @media (max-width: $mobile) {
+    --edge: 20px;
   }
 }
 
@@ -20,7 +20,7 @@ $mobil: 900px;
   z-index: 60;
   padding: 10px 14px;
   background: var(--text);
-  color: var(--flaeche-hintergrund);
+  color: var(--surface-background);
   border-radius: 4px;
 
   &:focus {

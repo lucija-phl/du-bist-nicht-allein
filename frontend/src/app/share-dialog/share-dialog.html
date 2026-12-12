@@ -1,0 +1,204 @@
+@if (isOpen()) {
+  <div class="dialog-backdrop" (click)="close()"></div>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <header class="dialog-header">
+      <div class="dialog-title-row">
+        <div class="dialog-title">
+          <h2 id="dialog-title">Geschichte teilen</h2>
+          @if (!submitted()) {
+            <p class="muted">Schritt {{ step() }} von {{ steps }}</p>
+          }
+        </div>
+        <button type="button" class="close" aria-label="Dialog schließen" (click)="close()">×</button>
+      </div>
+      <div class="progress" aria-hidden="true">
+        <div class="progress-bar" [style.width.%]="(submitted() ? steps : step()) / steps * 100"></div>
+      </div>
+    </header>
+
+    <div class="dialog-content">
+      @if (submitted()) {
+        <div class="step">
+          <h3 class="step-title">Danke.</h3>
+          <p class="lead muted">Dieser Prototyp nimmt keine Beiträge entgegen. Deine Angaben wurden nicht gespeichert.</p>
+        </div>
+      } @else {
+        @switch (step()) {
+          @case (1) {
+            <div class="step">
+              <h3 class="step-title">Bevor du anfängst</h3>
+              <p class="lead muted narrow">
+                Du entscheidest, was du erzählen möchtest. Deine Geschichte bleibt anonym, wird vor der Veröffentlichung
+                geprüft und kann später gelöscht werden.
+              </p>
+              <ul class="list checklist">
+                <li><span aria-hidden="true">✓</span><div><strong>Anonym</strong><span>Du brauchst kein öffentliches Profil.</span></div></li>
+                <li><span aria-hidden="true">✓</span><div><strong>Moderiert</strong><span>Dein Beitrag wird vor der Veröffentlichung geprüft.</span></div></li>
+                <li><span aria-hidden="true">✓</span><div><strong>Löschbar</strong><span>Mit deinem Lösch-Code kannst du eine Löschung anfragen.</span></div></li>
+              </ul>
+              <div class="consent">
+                <label>
+                  <input type="checkbox" [checked]="consent()" (change)="consent.set($any($event.target).checked)" />
+                  <span class="checkbox" aria-hidden="true"></span>
+                  Ich habe den
+                </label>
+                <button type="button" class="underlined" (click)="close(); scrollToSection('code-of-conduct')">
+                  Code of Conduct
+                </button>
+                <span>gelesen</span>
+              </div>
+            </div>
+          }
+          @case (2) {
+            <div class="step">
+              <h3 class="step-title">Erzählen</h3>
+              <textarea
+                class="text-field"
+                aria-label="Deine Geschichte"
+                placeholder="Was ist passiert? Schreib so viel oder so wenig du möchtest."
+                [maxLength]="maxChars"
+                [value]="story()"
+                (input)="story.set($any($event.target).value)"></textarea>
+              <div class="counter muted">
+                <p>Namen, Orte und Benutzernamen brauchst du nicht – wir schwärzen sie trotzdem automatisch.</p>
+                <p class="right">{{ story().length.toLocaleString('de-DE') }} / {{ maxChars.toLocaleString('de-DE') }}</p>
+              </div>
+              <button type="button" class="underlined" (click)="insertExample()">Beispieltext einsetzen</button>
+            </div>
+          }
+          @case (3) {
+            <div class="step">
+              <h3 class="step-title">Kategorie</h3>
+              <div class="group">
+                <p class="label">Unser Vorschlag</p>
+                <div class="pills">
+                  @for (s of suggestions; track s) {
+                    <button
+                      type="button"
+                      class="pill suggestion"
+                      [style.--pill-color]="color(s)"
+                      [attr.aria-pressed]="selectedCategories().has(s)"
+                      (click)="toggleCategory(s)">
+                      {{ s }}
+                    </button>
+                  }
+                </div>
+                <p class="small muted">Passt vermutlich, weil du „Standort“ und „verfolgt“ erwähnst.</p>
+              </div>
+              <div class="divider"></div>
+              <div class="category-picker">
+                <div class="group wide">
+                  <p class="label">Oder wähle selbst</p>
+                  <p class="small muted">Mehrfachauswahl möglich.</p>
+                  <div class="pills">
+                    @for (c of categories; track c.name) {
+                      <button
+                        type="button"
+                        class="pill"
+                        [class.selected]="selectedCategories().has(c.name)"
+                        [style.--pill-color]="color(c.name)"
+                        [attr.aria-pressed]="selectedCategories().has(c.name)"
+                        (click)="toggleCategory(c.name)">
+                        <span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}
+                      </button>
+                    }
+                  </div>
+                </div>
+                <div class="preview">
+                  @if (firstCategory(); as c) {
+                    <span class="preview-circle" [style.background]="color(c.name)"></span>
+                  } @else {
+                    <img src="figma/preview-bubble.svg" width="68" height="68" alt="" />
+                  }
+                  <div>
+                    <p class="preview-name">{{ firstCategory()?.name ?? 'Noch keine Kategorie' }}</p>
+                    <p class="preview-text muted">Deine Geschichte wird Teil dieser Bubble.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+          @case (4) {
+            <div class="step">
+              <h3 class="step-title">Kontext</h3>
+              <p class="lead muted">Du kannst alles überspringen.</p>
+              @for (q of contextQuestions; track q.question) {
+                <div class="group">
+                  <p class="label">{{ q.question }}</p>
+                  <div class="pills">
+                    @for (o of q.options; track o) {
+                      <button
+                        type="button"
+                        class="pill context"
+                        [class.selected]="context()[q.question] === o"
+                        [attr.aria-pressed]="context()[q.question] === o"
+                        (click)="chooseContext(q.question, o)">
+                        {{ o }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          @case (5) {
+            <div class="step">
+              <h3 class="step-title">Prüfen und Anonymisierung</h3>
+              <p class="lead muted">
+                So würde deine Geschichte im Feed erscheinen. Automatisch erkannte Angaben sind bereits geschwärzt.
+              </p>
+              <div class="feed-preview">
+                <p class="preview-meta">
+                  @if (firstCategory(); as c) {
+                    <span class="dot dot-small" [style.background]="color(c.name)"></span>
+                  } @else {
+                    <img src="figma/category-empty.svg" width="8" height="8" alt="" />
+                  }
+                  <span class="preview-name">{{ firstCategory()?.name ?? 'Noch keine Kategorie' }}</span>
+                  <span class="muted">{{ context()['Plattform'] || 'Plattform nicht angegeben' }}</span>
+                  <span class="muted">{{ context()['Wann'] || 'Zeitraum nicht angegeben' }}</span>
+                </p>
+                <p class="redacted">
+                  Seit ich meinen
+                  <button
+                    type="button"
+                    class="mark-toggle"
+                    [attr.aria-pressed]="locationRedacted()"
+                    [attr.aria-label]="locationRedacted() ? 'Schwärzung von Standort aufheben' : 'Standort schwärzen'"
+                    (click)="locationRedacted.set(!locationRedacted())">
+                    @if (locationRedacted()) {
+                      <span class="redaction short"></span>
+                    } @else {
+                      Standort
+                    }
+                  </button>
+                  in <span class="redaction short" role="img" aria-label="geschwärzt"></span> geteilt habe, werde ich von
+                  <span class="redaction long" role="img" aria-label="geschwärzt"></span> verfolgt. Die Nachrichten erreichen
+                  mich noch immer.
+                </p>
+              </div>
+              <p class="small muted">Markiere weitere Stellen, um sie zu schwärzen.</p>
+              <p class="small muted">Im Beispiel kannst du „Standort“ auswählen und die Schwärzung wieder aufheben.</p>
+            </div>
+          }
+        }
+      }
+    </div>
+
+    <footer class="dialog-footer">
+      <a class="text-link" [href]="exitUrl" target="_self">Schnell verlassen ↗</a>
+      <div class="dialog-actions">
+        @if (submitted()) {
+          <button type="button" class="button" (click)="close()">Schließen</button>
+        } @else {
+          @if (step() > 1) {
+            <button type="button" class="text-link" (click)="back()">Zurück</button>
+          }
+          <button type="button" class="button" [disabled]="!canContinue()" (click)="next()">
+            {{ step() === 1 ? 'Los geht’s' : step() === steps ? 'Absenden' : 'Weiter' }}
+          </button>
+        }
+      </div>
+    </footer>
+  </div>
+}

@@ -1,0 +1,158 @@
+// Shared base styles for all sections. Every component includes them with @use.
+
+$mobile: 900px;
+
+// The component itself creates no box of its own, so the layout stays exactly as before
+// (e.g. the header stays "sticky" across the whole page).
+:host {
+  display: contents;
+}
+
+// ---------- General ----------
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+
+  &.dot-small {
+    width: 8px;
+    height: 8px;
+  }
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.small {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.lead {
+  font-size: 18px;
+  line-height: 1.6;
+  max-width: 510px;
+}
+
+.section-number {
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--text-muted);
+}
+
+h2 {
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+
+  @media (max-width: $mobile) {
+    font-size: 36px;
+  }
+}
+
+h3 {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+
+.text-link,
+.underlined {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.underlined {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--surface-background);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+
+  &:hover {
+    opacity: 0.88;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.section {
+  position: relative;
+  scroll-margin-top: 90px; // room for the fixed header
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 42px;
+  padding: 160px var(--content-edge);
+  border-top: 1px solid var(--line);
+
+  @media (max-width: $mobile) {
+    gap: 32px;
+    padding-block: 96px;
+  }
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  li:first-child {
+    border-top: 1px solid var(--line);
+  }
+}

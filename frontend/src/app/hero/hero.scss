@@ -1,0 +1,82 @@
+@use '../base' as *;
+
+// ---------- 01 Hero ----------
+
+.hero {
+  position: relative;
+  height: 890px;
+  overflow: clip;
+  padding: 198px var(--content-edge) 0;
+  border-bottom: 1px solid var(--line);
+
+  @media (max-width: $mobile) {
+    height: 837px;
+    padding-top: 146px;
+  }
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+h1 {
+  font-size: 120px;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+
+  @media (max-width: 1200px) {
+    font-size: clamp(46px, 9vw, 120px);
+  }
+}
+
+.notice {
+  max-width: 490px;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--text-muted);
+}
+
+.count {
+  position: absolute;
+  z-index: 1;
+  right: var(--content-edge);
+  bottom: 44px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 14px;
+  text-decoration: none;
+  text-shadow: 0 0 14px var(--surface-background), 0 0 4px var(--surface-background);
+
+  strong {
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  @media (max-width: $mobile) {
+    bottom: 24px;
+  }
+}
+
+.scroll-down {
+  position: absolute;
+  z-index: 1;
+  left: var(--content-edge);
+  bottom: 50px;
+
+  @media (max-width: $mobile) {
+    bottom: 139px;
+  }
+}

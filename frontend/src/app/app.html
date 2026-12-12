@@ -1,16 +1,16 @@
-<a class="skip-link" href="#geschichten">Zum Inhalt springen</a>
+<a class="skip-link" href="#stories">Zum Inhalt springen</a>
 
-<app-kopf [hell]="hell()" (modusWechseln)="modusWechseln()" />
+<app-header [light]="light()" (toggleMode)="toggleMode()" />
 
 <main>
-  <app-start [hell]="hell()" />
-  <app-geschichten [hell]="hell()" />
-  <app-teilen (geschichteTeilen)="dialog.oeffnen()" />
-  <app-hilfe [hell]="hell()" />
-  <app-vermittlung />
-  <app-ueber-uns />
+  <app-hero [light]="light()" />
+  <app-stories [light]="light()" />
+  <app-share (shareStory)="dialog.open()" />
+  <app-help [light]="light()" />
+  <app-personal-help />
+  <app-about />
 </main>
 
-<app-fuss />
+<app-footer />
 
-<app-teilen-dialog #dialog [hell]="hell()" />
+<app-share-dialog #dialog [light]="light()" />
