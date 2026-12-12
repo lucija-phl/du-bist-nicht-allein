@@ -46,6 +46,18 @@ Enthält es `:` oder `\`, muss davor ein `\` stehen.
 Eine andere Datenbank kann über die Umgebungsvariable `DATABASE_URL` gesetzt werden.
 Außerhalb des HTW-Netzes ggf. vorher das HTW-VPN verbinden.
 
+## Datenbank-Tabellen anlegen
+
+Das Schema steht in `backend/db/schema.sql`, die Startdaten (Auswahllisten, Kategorien, Keywords, Hilfsangebote) in `backend/db/seed.sql`.
+Anlegen bzw. aktualisieren (im Ordner `backend/`, virtuelle Umgebung aktiv):
+
+```bash
+python -m scripts.init_db
+```
+
+Das Skript lässt sich gefahrlos mehrfach ausführen: Vorhandene Tabellen und Einträge bleiben unverändert.
+Neue Keywords oder Kategorien also einfach in `seed.sql` ergänzen und das Skript erneut ausführen.
+
 ## Backend starten
 
 Windows (PowerShell):
