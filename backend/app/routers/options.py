@@ -38,6 +38,26 @@ def get_options(conn: connection = Depends(get_conn)):
         )
 
 
+def help_offers_for(cur: cursor, category_ids: list[int] | None) -> list[HelpOffer]:
+    """Hilfsangebote zu Kategorien (None/leer: alle). Wird auch nach dem Speichern genutzt."""
+    if category_ids:
+        # DISTINCT: ein Angebot, das zu mehreren Kategorien passt, nur einmal liefern.
+        # Die IDs gehen als Parameter (%s) an die DB, nie direkt in den SQL-Text.
+        cur.execute(
+            """
+            SELECT DISTINCT h.id, h.name, h.url, h.description
+            FROM help_offer h
+            JOIN category_help_offer ch ON ch.help_offer_id = h.id
+            WHERE ch.category_id = ANY(%s)
+            ORDER BY h.name
+            """,
+            (category_ids,),
+        )
+    else:
+        cur.execute("SELECT id, name, url, description FROM help_offer ORDER BY name")
+    return [HelpOffer(id=r[0], name=r[1], url=r[2], description=r[3]) for r in cur.fetchall()]
+
+
 @router.get("/help-offers", response_model=list[HelpOffer])
 def get_help_offers(
     # mehrere IDs moeglich: /help-offers?category_id=1&category_id=3
@@ -46,21 +66,4 @@ def get_help_offers(
 ):
     """Hilfsangebote zu den gewaehlten Kategorien (ohne Parameter: alle)."""
     with conn.cursor() as cur:
-        if category_id:
-            # DISTINCT: ein Angebot, das zu mehreren Kategorien passt, nur einmal liefern.
-            # Die IDs gehen als Parameter (%s) an die DB, nie direkt in den SQL-Text.
-            cur.execute(
-                """
-                SELECT DISTINCT h.id, h.name, h.url, h.description
-                FROM help_offer h
-                JOIN category_help_offer ch ON ch.help_offer_id = h.id
-                WHERE ch.category_id = ANY(%s)
-                ORDER BY h.name
-                """,
-                (category_id,),
-            )
-        else:
-            cur.execute("SELECT id, name, url, description FROM help_offer ORDER BY name")
-        return [
-            HelpOffer(id=r[0], name=r[1], url=r[2], description=r[3]) for r in cur.fetchall()
-        ]
+        return help_offers_for(cur, category_id)

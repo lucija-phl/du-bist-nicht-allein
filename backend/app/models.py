@@ -2,7 +2,7 @@
 # FastAPI prueft damit die Daten automatisch und zeigt sie in der Doku unter /docs an.
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Option(BaseModel):
@@ -69,3 +69,57 @@ class CheckResponse(BaseModel):
     warnings: list[CheckWarning]
     suggested_categories: list[SuggestedCategory]
     ner_available: bool  # false = Namen/Orte konnten nicht geprueft werden (Modell fehlt)
+
+
+# ---------------------------------------------------------------------------
+# Speichern: POST /stories
+# ---------------------------------------------------------------------------
+class StoryCreate(BaseModel):
+    """Was das Formular beim Absenden schickt."""
+    text: str
+    gender_id: int | None = None
+    age_group_id: int | None = None
+    perpetrator_relation_id: int | None = None
+    time_since_id: int | None = None
+    only_digital: bool | None = None
+    category_ids: list[int] = []        # gewaehlte Kategorien (Vorschlaege und/oder eigene Auswahl)
+    custom_category: str | None = None  # selbst eingetragene Kategorie (optional)
+    help_source_ids: list[int] = []     # "Hast du dir Hilfe geholt?" (Mehrfachauswahl)
+    platform_ids: list[int] = []        # Plattformen (Mehrfachauswahl)
+
+    @field_validator("text")
+    @classmethod
+    def text_pruefen(cls, v: str) -> str:
+        """Leerzeichen am Rand entfernen, dann Laenge pruefen (wie in der DB: 20 bis 5000)."""
+        v = v.strip()
+        if not 20 <= len(v) <= 5000:
+            raise ValueError("Der Text muss zwischen 20 und 5000 Zeichen lang sein.")
+        return v
+
+    @field_validator("custom_category")
+    @classmethod
+    def kategorie_pruefen(cls, v: str | None) -> str | None:
+        """Mehrfache Leerzeichen zusammenfassen; leer -> keine eigene Kategorie."""
+        if v is None:
+            return None
+        v = " ".join(v.split())
+        if not v:
+            return None
+        if not 2 <= len(v) <= 50:
+            raise ValueError("Die eigene Kategorie muss zwischen 2 und 50 Zeichen lang sein.")
+        return v
+
+    @field_validator("category_ids", "help_source_ids", "platform_ids")
+    @classmethod
+    def doppelte_entfernen(cls, v: list[int]) -> list[int]:
+        """Doppelte IDs entfernen (Reihenfolge bleibt), sonst gaebe es einen DB-Fehler."""
+        return list(dict.fromkeys(v))
+
+
+class StoryCreated(BaseModel):
+    """Antwort nach dem Speichern."""
+    id: int
+    text: str            # so wie gespeichert (Mail/Telefon ggf. ersetzt)
+    masked: bool         # true = das Sicherheitsnetz hat etwas ersetzt
+    categories: list[str]  # oeffentliche Namen (eigene, nicht freigegebene -> "Sonstige")
+    help_offers: list[HelpOffer]  # passende Hilfsangebote zu den Kategorien
