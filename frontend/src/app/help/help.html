@@ -23,8 +23,11 @@
       <h3>Beratung nach Kategorie</h3>
       <p class="lead muted">Externe Angebote für Unterstützung, Meldung und Entfernung.</p>
     </div>
+    @if (loadFailed()) {
+      <p class="small muted">Die Beratungsangebote konnten gerade nicht geladen werden. Die Nummern oben erreichst du immer.</p>
+    }
     <ul class="list">
-      @for (c of counseling; track c.category) {
+      @for (c of counseling(); track c.category) {
         <li class="counseling-row">
           <span class="counseling-category">
             <span class="dot" [style.background]="color(c.category)"></span>
@@ -32,7 +35,7 @@
           </span>
           <span class="counseling-links">
             @for (o of c.offers; track o.name) {
-              <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.name }} ↗</a>
+              <a [href]="o.url" target="_blank" rel="noopener noreferrer" [attr.title]="o.description">{{ o.name }} ↗</a>
             }
           </span>
         </li>

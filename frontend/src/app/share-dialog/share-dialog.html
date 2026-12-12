@@ -5,22 +5,49 @@
       <div class="dialog-title-row">
         <div class="dialog-title">
           <h2 id="dialog-title">Geschichte teilen</h2>
-          @if (!submitted()) {
+          @if (!result()) {
             <p class="muted">Schritt {{ step() }} von {{ steps }}</p>
           }
         </div>
         <button type="button" class="close" aria-label="Dialog schließen" (click)="close()">×</button>
       </div>
       <div class="progress" aria-hidden="true">
-        <div class="progress-bar" [style.width.%]="(submitted() ? steps : step()) / steps * 100"></div>
+        <div class="progress-bar" [style.width.%]="(result() ? steps : step()) / steps * 100"></div>
       </div>
     </header>
 
     <div class="dialog-content">
-      @if (submitted()) {
+      @if (result(); as r) {
+        <!-- Danke-Seite mit Loesch-Code -->
         <div class="step">
           <h3 class="step-title">Danke.</h3>
-          <p class="lead muted">Dieser Prototyp nimmt keine Beiträge entgegen. Deine Angaben wurden nicht gespeichert.</p>
+          <p class="lead muted">Deine Geschichte ist jetzt anonym veröffentlicht.</p>
+          <div class="code-box">
+            <p class="label">Dein Lösch-Code</p>
+            <p class="code" id="delete-code">{{ r.delete_code }}</p>
+            <button type="button" class="underlined" (click)="copyCode(r.delete_code)">
+              {{ copied() ? 'Kopiert ✓' : 'Code kopieren' }}
+            </button>
+            <p class="small muted">
+              Bewahre den Code gut auf. Er wird nur dieses eine Mal angezeigt. Mit ihm kannst du deine Geschichte
+              jederzeit selbst löschen (unter „Teilen“ → „Geschichte löschen“).
+            </p>
+          </div>
+          @if (r.help_offers.length) {
+            <div class="group">
+              <p class="label">Hier findest du Unterstützung</p>
+              <ul class="list offers">
+                @for (o of r.help_offers; track o.id) {
+                  <li>
+                    <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.name }} ↗</a>
+                    @if (o.description) {
+                      <span class="small muted">{{ o.description }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
         </div>
       } @else {
         @switch (step()) {
@@ -28,13 +55,13 @@
             <div class="step">
               <h3 class="step-title">Bevor du anfängst</h3>
               <p class="lead muted narrow">
-                Du entscheidest, was du erzählen möchtest. Deine Geschichte bleibt anonym, wird vor der Veröffentlichung
-                geprüft und kann später gelöscht werden.
+                Du entscheidest, was du erzählen möchtest. Deine Geschichte bleibt anonym, wird nach dem Absenden sofort
+                veröffentlicht und kann jederzeit von dir gelöscht werden.
               </p>
               <ul class="list checklist">
-                <li><span aria-hidden="true">✓</span><div><strong>Anonym</strong><span>Du brauchst kein öffentliches Profil.</span></div></li>
-                <li><span aria-hidden="true">✓</span><div><strong>Moderiert</strong><span>Dein Beitrag wird vor der Veröffentlichung geprüft.</span></div></li>
-                <li><span aria-hidden="true">✓</span><div><strong>Löschbar</strong><span>Mit deinem Lösch-Code kannst du eine Löschung anfragen.</span></div></li>
+                <li><span aria-hidden="true">✓</span><div><strong>Anonym</strong><span>Du brauchst kein Konto und kein öffentliches Profil.</span></div></li>
+                <li><span aria-hidden="true">✓</span><div><strong>Automatisch geprüft, dann sofort sichtbar</strong><span>Vor dem Absenden markieren wir Angaben, die dich oder andere verraten könnten. Du entscheidest, was ersetzt wird. Danach ist deine Geschichte direkt sichtbar.</span></div></li>
+                <li><span aria-hidden="true">✓</span><div><strong>Löschbar</strong><span>Nach dem Absenden bekommst du einen Lösch-Code. Damit kannst du deine Geschichte jederzeit selbst sofort löschen.</span></div></li>
               </ul>
               <div class="consent">
                 <label>
@@ -60,49 +87,229 @@
                 [value]="story()"
                 (input)="story.set($any($event.target).value)"></textarea>
               <div class="counter muted">
-                <p>Namen, Orte und Benutzernamen brauchst du nicht – wir schwärzen sie trotzdem automatisch.</p>
-                <p class="right">{{ story().length.toLocaleString('de-DE') }} / {{ maxChars.toLocaleString('de-DE') }}</p>
+                <p>Bitte lass Namen, Adressen, Schulen oder Benutzernamen weg. Im nächsten Schritt prüfen wir deinen Text und markieren, was dich oder andere verraten könnte.</p>
+                <p class="right">
+                  @if (story().trim().length < minChars) {
+                    noch mindestens {{ minChars - story().trim().length }} Zeichen ·
+                  }
+                  {{ story().length.toLocaleString('de-DE') }} / {{ maxChars.toLocaleString('de-DE') }}
+                </p>
               </div>
-              <button type="button" class="underlined" (click)="insertExample()">Beispieltext einsetzen</button>
             </div>
           }
           @case (3) {
             <div class="step">
-              <h3 class="step-title">Kategorie</h3>
-              <div class="group">
-                <p class="label">Unser Vorschlag</p>
-                <div class="pills">
-                  @for (s of suggestions; track s) {
-                    <button
-                      type="button"
-                      class="pill suggestion"
-                      [style.--pill-color]="color(s)"
-                      [attr.aria-pressed]="selectedCategories().has(s)"
-                      (click)="toggleCategory(s)">
-                      {{ s }}
-                    </button>
-                  }
+              <h3 class="step-title">Fragen zu deinem Erlebnis</h3>
+              <p class="lead muted">Alle Fragen sind freiwillig. Sie helfen uns, Muster digitaler Gewalt sichtbar zu machen.</p>
+              @if (optionsFailed()) {
+                <p class="error" role="alert">
+                  Die Fragen konnten nicht geladen werden.
+                  <button type="button" class="underlined" (click)="loadOptions()">Nochmal versuchen</button>
+                </p>
+              }
+              @if (options(); as o) {
+                <div class="group">
+                  <p class="label">Wie identifizierst du dich?</p>
+                  <div class="pills">
+                    @for (x of o.genders; track x.id) {
+                      <button type="button" class="pill context" [class.selected]="genderId() === x.id" [attr.aria-pressed]="genderId() === x.id" (click)="choose(genderId, x.id)">{{ x.name }}</button>
+                    }
+                  </div>
                 </div>
-                <p class="small muted">Passt vermutlich, weil du „Standort“ und „verfolgt“ erwähnst.</p>
-              </div>
-              <div class="divider"></div>
+                <div class="group">
+                  <p class="label">Wie alt bist du?</p>
+                  <div class="pills">
+                    @for (x of o.age_groups; track x.id) {
+                      <button type="button" class="pill context" [class.selected]="ageGroupId() === x.id" [attr.aria-pressed]="ageGroupId() === x.id" (click)="choose(ageGroupId, x.id)">{{ x.name }}</button>
+                    }
+                  </div>
+                </div>
+                <div class="group">
+                  <p class="label">Hat sich dein Erlebnis auf den digitalen Raum begrenzt?</p>
+                  <div class="pills">
+                    <button type="button" class="pill context" [class.selected]="onlyDigital() === true" [attr.aria-pressed]="onlyDigital() === true" (click)="choose(onlyDigital, true)">Ja</button>
+                    <button type="button" class="pill context" [class.selected]="onlyDigital() === false" [attr.aria-pressed]="onlyDigital() === false" (click)="choose(onlyDigital, false)">Nein, ich habe auch analoge Gewalt erfahren</button>
+                  </div>
+                </div>
+                <div class="group">
+                  <p class="label">Kennst du die Täter*innen persönlich?</p>
+                  <div class="pills">
+                    @for (x of o.perpetrator_relations; track x.id) {
+                      <button type="button" class="pill context" [class.selected]="relationId() === x.id" [attr.aria-pressed]="relationId() === x.id" (click)="choose(relationId, x.id)">{{ x.name }}</button>
+                    }
+                  </div>
+                </div>
+                <div class="group">
+                  <p class="label">Liegt deine Erfahrung in der Vergangenheit oder dauert sie noch an?</p>
+                  <div class="pills">
+                    <button type="button" class="pill context" [class.selected]="ongoing() === false" [attr.aria-pressed]="ongoing() === false" (click)="chooseOngoing(false)">Liegt in der Vergangenheit</button>
+                    <button type="button" class="pill context" [class.selected]="ongoing() === true" [attr.aria-pressed]="ongoing() === true" (click)="chooseOngoing(true)">Dauert noch an</button>
+                  </div>
+                </div>
+                @if (ongoing() === false) {
+                  <div class="group">
+                    <p class="label">Wie lang liegt deine Erfahrung zurück?</p>
+                    <div class="pills">
+                      @for (x of o.time_since; track x.id) {
+                        <button type="button" class="pill context" [class.selected]="timeSinceId() === x.id" [attr.aria-pressed]="timeSinceId() === x.id" (click)="choose(timeSinceId, x.id)">{{ x.name }}</button>
+                      }
+                    </div>
+                  </div>
+                }
+                <div class="group">
+                  <p class="label">Mit welcher Frequenz traten/treten die Übergriffe auf?</p>
+                  <div class="pills">
+                    @for (x of o.frequencies; track x.id) {
+                      <button type="button" class="pill context" [class.selected]="frequencyId() === x.id" [attr.aria-pressed]="frequencyId() === x.id" (click)="choose(frequencyId, x.id)">{{ x.name }}</button>
+                    }
+                  </div>
+                </div>
+                <div class="group">
+                  <p class="label">Welche Hilfe hast du in Anspruch genommen und was hat dir geholfen?</p>
+                  <p class="small muted">Pro Zeile eine Antwort. Zeilen, die nicht passen, kannst du leer lassen.</p>
+                  <div class="help-table">
+                    @for (src of o.help_sources; track src.id) {
+                      <div class="help-row" role="group" [attr.aria-label]="src.name">
+                        <span class="help-source">{{ src.name }}</span>
+                        <div class="pills">
+                          @for (r of o.help_ratings; track r.id) {
+                            <button type="button" class="pill context" [class.selected]="help()[src.id] === r.id" [attr.aria-pressed]="help()[src.id] === r.id" (click)="chooseHelp(src.id, r.id)">{{ r.name }}</button>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
+                <div class="group">
+                  <p class="label">Auf welchen Plattformen ist dir das widerfahren?</p>
+                  <p class="small muted">Bis zu {{ maxPlatforms }}.</p>
+                  <div class="pills">
+                    @for (x of o.platforms; track x.id) {
+                      <button
+                        type="button"
+                        class="pill context"
+                        [class.selected]="platformIds().has(x.id)"
+                        [attr.aria-pressed]="platformIds().has(x.id)"
+                        [disabled]="!platformIds().has(x.id) && platformIds().size >= maxPlatforms"
+                        (click)="togglePlatform(x.id)">{{ x.name }}</button>
+                    }
+                  </div>
+                </div>
+              } @else if (!optionsFailed()) {
+                <p class="muted">Fragen werden geladen …</p>
+              }
+            </div>
+          }
+          @case (4) {
+            <div class="step">
+              <h3 class="step-title">Prüfen und Anonymisieren</h3>
+              @if (checkResult(); as c) {
+                @if (textFindings().length) {
+                  <p class="lead muted">
+                    Wir haben Stellen markiert, die dich oder andere verraten könnten. Du kannst deinen Text selbst ändern
+                    oder die markierten Stellen automatisch ersetzen lassen.
+                  </p>
+                } @else {
+                  <p class="lead muted">Wir haben nichts gefunden, das dich oder andere verraten könnte.</p>
+                }
+                @if (replacedCount(); as n) {
+                  <p class="small notice-ok" role="status">{{ n }} Stelle(n) ersetzt.</p>
+                }
+                <p class="checked-text">
+                  @for (seg of segments(); track $index) {
+                    @if (seg.finding; as f) {
+                      <mark [class.kept]="keep().has(f.text)" [attr.title]="f.type">{{ seg.text }}</mark>
+                    } @else {
+                      {{ seg.text }}
+                    }
+                  }
+                </p>
+                @if (textFindings().length) {
+                  <div class="group">
+                    <p class="label">Gefundene Stellen</p>
+                    <p class="small muted">Nimm das Häkchen weg, wenn etwas fälschlich markiert ist (z. B. „Hoffnung“ als Ort).</p>
+                    <ul class="findings">
+                      @for (f of textFindings(); track f.start) {
+                        <li>
+                          <label>
+                            <input
+                              type="checkbox"
+                              [checked]="!keep().has(f.text) || f.auto_masked"
+                              [disabled]="f.auto_masked"
+                              (change)="toggleKeep(f.text)" />
+                            <span class="checkbox" aria-hidden="true"></span>
+                            <span><strong>{{ f.text }}</strong> → {{ f.suggestion }}</span>
+                          </label>
+                          @if (f.auto_masked) {
+                            <span class="small muted">wird immer ersetzt</span>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                  <button type="button" class="underlined" (click)="editText()">Text selbst ändern</button>
+                }
+                @for (w of c.warnings; track w.code) {
+                  @if (w.code === 'ner_unavailable' || w.code === 'too_short') {
+                    <p class="small muted">{{ w.message }}</p>
+                  }
+                }
+              }
+            </div>
+          }
+          @case (5) {
+            <div class="step">
+              <h3 class="step-title">Kategorie</h3>
+              @if (suggestions().length) {
+                <div class="group">
+                  <p class="label">Unser Vorschlag</p>
+                  <div class="pills">
+                    @for (s of suggestions(); track s.id) {
+                      <button
+                        type="button"
+                        class="pill suggestion"
+                        [style.--pill-color]="color(s.name)"
+                        [attr.aria-pressed]="selectedCategories().has(s.id)"
+                        (click)="toggleCategory(s.id)">
+                        {{ s.name }}
+                      </button>
+                    }
+                  </div>
+                  <p class="small muted">Passt vermutlich, weil du {{ suggestionReason() }} erwähnst.</p>
+                </div>
+                <div class="divider"></div>
+              }
               <div class="category-picker">
                 <div class="group wide">
-                  <p class="label">Oder wähle selbst</p>
-                  <p class="small muted">Mehrfachauswahl möglich.</p>
+                  <p class="label">{{ suggestions().length ? 'Oder wähle selbst' : 'Wähle passende Kategorien' }}</p>
+                  <p class="small muted">Bis zu {{ maxCategories }}, eine eigene Kategorie zählt mit.</p>
                   <div class="pills">
-                    @for (c of categories; track c.name) {
+                    @for (c of options()?.categories ?? []; track c.id) {
                       <button
                         type="button"
                         class="pill"
-                        [class.selected]="selectedCategories().has(c.name)"
+                        [class.selected]="selectedCategories().has(c.id)"
                         [style.--pill-color]="color(c.name)"
-                        [attr.aria-pressed]="selectedCategories().has(c.name)"
-                        (click)="toggleCategory(c.name)">
+                        [attr.aria-pressed]="selectedCategories().has(c.id)"
+                        [attr.title]="c.description"
+                        [disabled]="!selectedCategories().has(c.id) && categoryCount() >= maxCategories"
+                        (click)="toggleCategory(c.id)">
                         <span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}
                       </button>
                     }
                   </div>
+                  <label class="custom-category">
+                    <span class="small">Eigene Kategorie (optional, erscheint öffentlich unter „Sonstige“)</span>
+                    <input
+                      type="text"
+                      maxlength="50"
+                      [value]="customCategory()"
+                      [disabled]="!customCategory() && categoryCount() >= maxCategories"
+                      (input)="setCustomCategory($any($event.target).value)" />
+                  </label>
+                  @if (customWarning(); as w) {
+                    <p class="error" role="alert">{{ w }}</p>
+                  }
                 </div>
                 <div class="preview">
                   @if (firstCategory(); as c) {
@@ -112,90 +319,58 @@
                   }
                   <div>
                     <p class="preview-name">{{ firstCategory()?.name ?? 'Noch keine Kategorie' }}</p>
-                    <p class="preview-text muted">Deine Geschichte wird Teil dieser Bubble.</p>
+                    <p class="preview-text muted">{{ firstCategory()?.description ?? 'Deine Geschichte wird Teil dieser Bubble.' }}</p>
                   </div>
                 </div>
               </div>
-            </div>
-          }
-          @case (4) {
-            <div class="step">
-              <h3 class="step-title">Kontext</h3>
-              <p class="lead muted">Du kannst alles überspringen.</p>
-              @for (q of contextQuestions; track q.question) {
-                <div class="group">
-                  <p class="label">{{ q.question }}</p>
-                  <div class="pills">
-                    @for (o of q.options; track o) {
-                      <button
-                        type="button"
-                        class="pill context"
-                        [class.selected]="context()[q.question] === o"
-                        [attr.aria-pressed]="context()[q.question] === o"
-                        (click)="chooseContext(q.question, o)">
-                        {{ o }}
-                      </button>
-                    }
-                  </div>
-                </div>
-              }
-            </div>
-          }
-          @case (5) {
-            <div class="step">
-              <h3 class="step-title">Prüfen und Anonymisierung</h3>
-              <p class="lead muted">
-                So würde deine Geschichte im Feed erscheinen. Automatisch erkannte Angaben sind bereits geschwärzt.
-              </p>
-              <div class="feed-preview">
-                <p class="preview-meta">
-                  @if (firstCategory(); as c) {
-                    <span class="dot dot-small" [style.background]="color(c.name)"></span>
-                  } @else {
-                    <img src="figma/category-empty.svg" width="8" height="8" alt="" />
+              <details class="glossary">
+                <summary>Was bedeuten die Kategorien?</summary>
+                <dl>
+                  @for (c of options()?.categories ?? []; track c.id) {
+                    <dt><span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}</dt>
+                    <dd class="muted">{{ c.description }}</dd>
                   }
-                  <span class="preview-name">{{ firstCategory()?.name ?? 'Noch keine Kategorie' }}</span>
-                  <span class="muted">{{ context()['Plattform'] || 'Plattform nicht angegeben' }}</span>
-                  <span class="muted">{{ context()['Wann'] || 'Zeitraum nicht angegeben' }}</span>
-                </p>
-                <p class="redacted">
-                  Seit ich meinen
-                  <button
-                    type="button"
-                    class="mark-toggle"
-                    [attr.aria-pressed]="locationRedacted()"
-                    [attr.aria-label]="locationRedacted() ? 'Schwärzung von Standort aufheben' : 'Standort schwärzen'"
-                    (click)="locationRedacted.set(!locationRedacted())">
-                    @if (locationRedacted()) {
-                      <span class="redaction short"></span>
-                    } @else {
-                      Standort
+                </dl>
+              </details>
+            </div>
+          }
+          @case (6) {
+            <div class="step">
+              <h3 class="step-title">Hilfe und Absenden</h3>
+              <p class="lead muted">Diese Stellen unterstützen bei dem, was du erlebt hast. Du kannst sie jederzeit kontaktieren.</p>
+              <ul class="list offers">
+                @for (o of helpOffers(); track o.id) {
+                  <li>
+                    <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.name }} ↗</a>
+                    @if (o.description) {
+                      <span class="small muted">{{ o.description }}</span>
                     }
-                  </button>
-                  in <span class="redaction short" role="img" aria-label="geschwärzt"></span> geteilt habe, werde ich von
-                  <span class="redaction long" role="img" aria-label="geschwärzt"></span> verfolgt. Die Nachrichten erreichen
-                  mich noch immer.
-                </p>
-              </div>
-              <p class="small muted">Markiere weitere Stellen, um sie zu schwärzen.</p>
-              <p class="small muted">Im Beispiel kannst du „Standort“ auswählen und die Schwärzung wieder aufheben.</p>
+                  </li>
+                }
+              </ul>
+              <p class="small muted">
+                Mit „Absenden“ wird deine Geschichte sofort anonym veröffentlicht. Danach bekommst du einen Lösch-Code.
+              </p>
             </div>
           }
         }
+      }
+      @if (error(); as e) {
+        <p class="error dialog-error" role="alert">{{ e }}</p>
       }
     </div>
 
     <footer class="dialog-footer">
       <a class="text-link" [href]="exitUrl" target="_self">Schnell verlassen ↗</a>
       <div class="dialog-actions">
-        @if (submitted()) {
+        @if (result()) {
           <button type="button" class="button" (click)="close()">Schließen</button>
         } @else {
           @if (step() > 1) {
-            <button type="button" class="text-link" (click)="back()">Zurück</button>
+            <button type="button" class="text-link" [disabled]="busy()" (click)="back()">Zurück</button>
           }
           <button type="button" class="button" [disabled]="!canContinue()" (click)="next()">
-            {{ step() === 1 ? 'Los geht’s' : step() === steps ? 'Absenden' : 'Weiter' }}
+            {{ busy() ? 'Bitte warten …' : nextLabel() }}
           </button>
         }
       </div>

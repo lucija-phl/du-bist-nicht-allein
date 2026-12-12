@@ -376,57 +376,210 @@ input:focus-visible + .checkbox {
   line-height: 1.4;
 }
 
-.feed-preview {
+// ---------- Schritt 3: Hilfe-Tabelle ----------
+
+.help-table {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  width: 100%;
+}
+
+.help-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+
+  &:first-child {
+    border-top: 1px solid var(--line);
+  }
+}
+
+.help-source {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.pill:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+// ---------- Schritt 4: Pruefen ----------
+
+.checked-text {
   width: 100%;
   padding: 16px;
   border-radius: 8px;
   background: var(--surface-background);
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-line;
+
+  mark {
+    padding: 0 2px;
+    border-radius: 2px;
+    background: var(--text);
+    color: var(--surface-background);
+
+    // abgewaehlt: bleibt stehen
+    &.kept {
+      background: none;
+      color: inherit;
+      outline: 1px dashed var(--text-muted);
+    }
+  }
 }
 
-.preview-meta {
+.findings {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-
-  .muted {
-    font-size: 13px;
-    line-height: 1.4;
-  }
-}
-
-.redacted {
-  font-size: 17px;
-  line-height: 1.5;
-}
-
-.mark-toggle {
-  min-height: 44px;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
   padding: 0;
-  border: 0;
-  background: none;
-  font-size: 17px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
+  list-style: none;
 
-.redaction {
-  display: inline-block;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--text);
-  vertical-align: middle;
-
-  &.short {
-    width: 64px;
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
   }
 
-  &.long {
-    width: 96px;
+  label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+
+  input:disabled + .checkbox {
+    opacity: 0.5;
+  }
+}
+
+.notice-ok {
+  font-weight: 500;
+}
+
+// ---------- Schritt 5: eigene Kategorie + Glossar ----------
+
+.custom-category {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+
+  input {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--text-muted);
+    border-radius: 8px;
+    background: var(--surface-background);
+    font-size: 15px;
+
+    &:focus {
+      outline: none;
+      border-color: var(--text);
+    }
+  }
+}
+
+.glossary {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.5;
+
+  summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  dl {
+    margin: 0;
+  }
+
+  dt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    font-weight: 500;
+  }
+
+  dd {
+    margin: 4px 0 0 17px;
+  }
+}
+
+// ---------- Schritt 6 + Danke ----------
+
+.offers {
+  width: 100%;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 0;
+  }
+
+  a {
+    font-weight: 500;
+  }
+}
+
+.code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--text);
+  border-radius: 8px;
+}
+
+.code {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+// ---------- Fehlermeldungen ----------
+
+.error {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--text);
+  border-left: 3px solid var(--text);
+  padding-left: 10px;
+}
+
+.dialog-error {
+  margin: 0 32px 24px;
+
+  @media (max-width: $mobile) {
+    margin-inline: 20px;
   }
 }
 

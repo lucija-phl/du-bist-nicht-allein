@@ -13,8 +13,12 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { Story, CLOUD_CATEGORIES, generateStories, categoryColor, categoryRgb } from '../story-data';
+import { Story, CLOUD_CATEGORIES, generateStories, categoryColor, categoryRgb, storiesFromApi } from '../story-data';
 import { GLOW_SHARE, shimmer, drawGlow } from '../glow';
+import { Api, MAX_PAGE_SIZE, StoryDetail, StorySummary } from '../api';
+
+/** Ladezustand der Geschichten: laden, echte Daten oder Beispiele (Backend nicht erreichbar) */
+type Source = 'loading' | 'live' | 'examples';
 
 /**
  * Stories as 3D point clouds: every dot is a story.
@@ -83,20 +87,38 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   @ViewChild('popupClose') private popupCloseRef?: ElementRef<HTMLButtonElement>;
 
   private readonly zone = inject(NgZone);
+  private readonly api = inject(Api);
 
   protected readonly categories = CLOUD_CATEGORIES;
-  protected readonly stories = generateStories();
+  /** ein Eintrag pro Punkt; eine Geschichte mit 2 Kategorien steht in beiden Wolken */
+  protected readonly stories = signal<Story[]>([]);
+  protected readonly source = signal<Source>('loading');
 
   protected readonly filter = signal<string | null>(null);
   protected readonly selected = signal<Story | null>(null);
+  /** volle Geschichte zum geoeffneten Punkt (wird nachgeladen) */
+  protected readonly detail = signal<StoryDetail | null>(null);
+  protected readonly detailFailed = signal(false);
   protected readonly revealed = signal(false);
   protected readonly listView = signal(false);
   protected readonly listLimit = signal(20);
 
   protected readonly filtered = computed(() => {
     const f = this.filter();
-    return f ? this.stories.filter((s) => s.category === f) : this.stories;
+    const all = this.stories();
+    if (f) return all.filter((s) => s.category === f);
+    // ohne Filter jede Geschichte nur einmal in der Liste
+    const seen = new Set<number>();
+    return all.filter((s) => !seen.has(s.id) && seen.add(s.id));
   });
+
+  /** Anzahl Punkte pro Wolke (bestimmt die Groesse) */
+  private counts: number[] = CLOUD_CATEGORIES.map(() => 0);
+  private viewReady = false;
+
+  constructor() {
+    this.loadStories();
+  }
 
   private dots: Dot[] = [];
   private dust: Dust[] = [];
@@ -122,6 +144,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.reducedMotion = motion.matches;
     this.flyIn = this.reducedMotion ? 1 : 0;
+    this.viewReady = true;
     this.dots = this.createDots();
 
     this.zone.runOutsideAngular(() => {
@@ -223,6 +246,34 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.unsubscribers.forEach((f) => f());
   }
 
+  // ---------- Daten ----------
+
+  /** Laedt alle veroeffentlichten Geschichten seitenweise; bei einem Fehler die Beispiele */
+  private loadStories(collected: StorySummary[] = []): void {
+    this.api.stories(MAX_PAGE_SIZE, collected.length).subscribe({
+      next: (page) => {
+        const all = [...collected, ...page.items];
+        if (page.items.length && all.length < page.total) {
+          this.loadStories(all); // naechste Seite
+        } else {
+          this.setStories(storiesFromApi(all), 'live');
+        }
+      },
+      error: () => this.setStories(generateStories(), 'examples'),
+    });
+  }
+
+  private setStories(stories: Story[], source: Source): void {
+    this.stories.set(stories);
+    this.source.set(source);
+    this.counts = CLOUD_CATEGORIES.map((c) => stories.filter((s) => s.category === c.name).length);
+    // Punkte neu erzeugen, falls die Wolke schon gezeichnet wird
+    if (this.viewReady) {
+      this.dots = this.createDots();
+      this.start();
+    }
+  }
+
   // ---------- Interaction ----------
 
   protected selectCategory(name: string): void {
@@ -244,6 +295,17 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   protected open(s: Story): void {
     this.selected.set(s);
     this.revealed.set(false);
+    this.detail.set(null);
+    this.detailFailed.set(false);
+    // volle Geschichte nachladen (die Liste liefert nur eine Vorschau)
+    if (!s.example) {
+      this.api.story(s.id).subscribe({
+        next: (d) => {
+          if (this.selected()?.id === d.id) this.detail.set(d);
+        },
+        error: () => this.detailFailed.set(true),
+      });
+    }
     this.start();
     // move focus into the popup, so keyboard and screen readers follow
     setTimeout(() => this.popupCloseRef?.nativeElement.focus());
@@ -267,6 +329,22 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     return categoryColor(category, this.light());
   }
 
+  /** Datum aus dem Backend (YYYY-MM-DD) deutsch anzeigen */
+  protected formatDate(iso: string): string {
+    const [y, m, d] = iso.split('-');
+    return `${d}.${m}.${y}`;
+  }
+
+  /** Zusatzangaben der geoeffneten Geschichte als kurze Liste */
+  protected facts(d: StoryDetail): string[] {
+    return [
+      d.ongoing === true ? 'dauert noch an' : d.time_since ? `liegt ${d.time_since} zurück` : null,
+      d.frequency,
+      d.only_digital === false ? 'auch analoge Gewalt' : null,
+      d.platforms.length ? d.platforms.join(', ') : null,
+    ].filter((f): f is string => !!f);
+  }
+
   // ---------- Clouds ----------
 
   private createDots(): Dot[] {
@@ -286,8 +364,8 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     const flyInY = () => (this.reducedMotion ? 0 : (Math.random() - 0.5) * 700);
 
     this.dust = [];
-    CLOUD_CATEGORIES.forEach((c, cloud) => {
-      const count = DUST_BASE + c.count * DUST_PER_STORY;
+    CLOUD_CATEGORIES.forEach((_, cloud) => {
+      const count = DUST_BASE + this.counts[cloud] * DUST_PER_STORY;
       for (let i = 0; i < count; i++) {
         const b = clusters[cloud][Math.floor(Math.random() * clusters[cloud].length)];
         // dust spreads a bit wider than the stories, the edge frays
@@ -306,7 +384,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       }
     });
 
-    return this.stories.map((s) => {
+    return this.stories().map((s) => {
       const cloud = CLOUD_CATEGORIES.findIndex((c) => c.name === s.category);
       const b = clusters[cloud][Math.floor(Math.random() * clusters[cloud].length)];
       const spread = Math.random() < 0.08 ? b.spread * 2 : b.spread;
@@ -413,7 +491,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       w.focus += (targetFocus - w.focus) * speed;
       if (Math.abs(targetVisible - w.visible) > 0.01 || Math.abs(targetFocus - w.focus) > 0.01) animating = true;
 
-      const baseR = (34 + Math.sqrt(c.count) * 11) * scale;
+      const baseR = (34 + Math.sqrt(this.counts[i]) * 11) * scale;
       const r = baseR * (1 + w.focus * (Math.min(this.height * 0.36, 230) / baseR - 1));
       // move to the center when in focus
       const ox = c.x * scaleX * 0.95 * (1 - w.focus);
@@ -485,7 +563,8 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       p.sy = my + (l.y + y2 * l.r) * perspective + p.oy + Math.cos(t * 0.55 + p.seed * 1.7) * drift;
 
       const front = Math.max(0, Math.min(1, (z2 + 1) / 2));
-      const highlighted = i === this.hover || p.story === selected;
+      // alle Punkte der geoeffneten Geschichte hervorheben (sie kann in mehreren Wolken liegen)
+      const highlighted = i === this.hover || (!!selected && p.story.id === selected.id);
       p.size = (1.8 + front * 1.8) * perspective * (highlighted ? 1.7 : 1);
       const color = colors[p.cloud];
 

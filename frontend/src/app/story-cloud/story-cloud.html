@@ -4,7 +4,21 @@
       <button type="button" class="back" (click)="showAll()">← Alle Kategorien</button>
       <span class="current">{{ f }}</span>
     } @else {
-      <span class="notice">Jeder Punkt ist eine Geschichte. Wähle einen Punkt oder eine Kategorie.</span>
+      @switch (source()) {
+        @case ('loading') {
+          <span class="notice">Geschichten werden geladen …</span>
+        }
+        @case ('examples') {
+          <span class="notice">Gerade keine Verbindung zum Server. Du siehst erfundene Beispiele.</span>
+        }
+        @default {
+          @if (stories().length) {
+            <span class="notice">Jeder Punkt ist eine Geschichte. Wähle einen Punkt oder eine Kategorie.</span>
+          } @else {
+            <span class="notice">Noch keine Geschichten. Du kannst die erste teilen.</span>
+          }
+        }
+      }
     }
   </div>
   <div class="view-toggle" role="group" aria-label="Ansicht wechseln">
@@ -73,9 +87,22 @@
         Inhaltswarnung: {{ s.warning }} · Aufdecken
       </button>
     } @else {
-      <p class="popup-text">{{ s.text }}</p>
+      <!-- voller Text, sobald geladen; bis dahin die Vorschau -->
+      <p class="popup-text">{{ detail()?.text ?? s.text }}</p>
+      @if (detail(); as d) {
+        @if (facts(d).length) {
+          <p class="popup-facts">{{ facts(d).join(' · ') }}</p>
+        }
+      }
+      @if (detailFailed()) {
+        <p class="popup-facts">Der vollständige Text konnte gerade nicht geladen werden.</p>
+      }
     }
-    <p class="popup-footer">Anonymes Beispiel · Platzhaltertext</p>
+    @if (s.example) {
+      <p class="popup-footer">Erfundenes Beispiel · keine Verbindung zum Server</p>
+    } @else if (detail(); as d) {
+      <p class="popup-footer">Anonym geteilt am {{ formatDate(d.created_on) }}</p>
+    }
 
     @if (filter() !== s.category) {
       <button type="button" class="popup-link" (click)="selectCategory(s.category)">

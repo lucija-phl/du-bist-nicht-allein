@@ -1,114 +1,321 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { App } from './app';
+import { CLOUD_CATEGORIES } from './story-data';
+import { Options, StoryList } from './api';
+
+// ---------- Testdaten (so wie das Backend antwortet) ----------
+
+const OPTIONS: Options = {
+  genders: [{ id: 1, name: 'divers' }, { id: 3, name: 'weiblich' }],
+  age_groups: [{ id: 3, name: '18-29' }],
+  perpetrator_relations: [{ id: 4, name: 'Die Person/en ist/sind für mich fremd.' }],
+  time_since: [{ id: 2, name: '<1 Monat' }],
+  frequencies: [{ id: 1, name: 'täglich' }],
+  help_sources: [{ id: 2, name: 'Freund*innen' }, { id: 6, name: 'Polizei' }],
+  help_ratings: [{ id: 1, name: 'nicht in Anspruch genommen' }, { id: 2, name: 'hat geholfen' }],
+  platforms: [{ id: 1, name: 'TikTok' }, { id: 2, name: 'Instagram' }, { id: 3, name: 'Snapchat' }, { id: 4, name: 'WhatsApp' }],
+  categories: CLOUD_CATEGORIES.map((c, i) => ({ id: i + 1, name: c.name, description: `Erklärung zu ${c.name}` })),
+};
+const categoryId = (name: string) => OPTIONS.categories.find((c) => c.name === name)!.id;
+
+const STORIES: StoryList = {
+  items: [
+    ...Array.from({ length: 25 }, (_, i) => ({
+      id: i + 1,
+      preview: 'Ein persönliches Bild wurde weitergegeben …',
+      created_on: '2026-12-01',
+      categories: ['Bildbasierte sexualisierte Gewalt'],
+      platforms: ['Instagram'],
+    })),
+    { id: 100, preview: 'Meine Adresse stand im Netz.', created_on: '2026-11-02', categories: ['Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'], platforms: [] },
+  ],
+  total: 26,
+  limit: 100,
+  offset: 0,
+};
+
+const HELP_OFFERS = [{ id: 1, name: 'HateAid', url: 'https://hateaid.org', description: 'Beratung' }];
+
+/** Beantwortet alle offenen Standard-Anfragen (Wolke, Hilfe-Seite, Formular-Optionen) */
+function serveDefaults(http: HttpTestingController): void {
+  for (let round = 0; round < 3; round++) {
+    for (const req of http.match(() => true)) {
+      const url = req.request.url;
+      if (url.endsWith('/options')) req.flush(OPTIONS);
+      else if (url.endsWith('/help-offers')) req.flush(HELP_OFFERS);
+      else if (url.endsWith('/stories') && req.request.method === 'GET') req.flush(STORIES);
+      else throw new Error(`unerwartete Anfrage: ${req.request.method} ${url}`);
+    }
+  }
+}
+
+/** Genau eine offene Anfrage an diese Adresse (Endung) erwarten */
+function expectOne(http: HttpTestingController, method: string, path: string): TestRequest {
+  return http.expectOne((r) => r.method === method && r.url.endsWith(path));
+}
 
 describe('App', () => {
+  let http: HttpTestingController;
+
   beforeEach(async () => {
     // most tests start on the page itself, as if the content warning was already confirmed
     sessionStorage.setItem('visit', JSON.stringify({ ageGroup: '18-plus' }));
     await TestBed.configureTestingModule({
       imports: [App],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('should create the app', () => {
+  afterEach(() => http.verify());
+
+  /** Seite anzeigen und die Standard-Anfragen beantworten */
+  async function render(): Promise<{ fixture: ComponentFixture<App>; el: HTMLElement }> {
     const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
+    fixture.detectChanges();
+    serveDefaults(http);
+    await fixture.whenStable();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  /** "Geschichte teilen" oeffnen; der Dialog laedt dabei die Formular-Optionen */
+  async function openDialog(fixture: ComponentFixture<App>, el: HTMLElement): Promise<void> {
+    el.querySelector<HTMLButtonElement>('.share > .button')!.click();
+    serveDefaults(http);
+    await fixture.whenStable();
+  }
+
+  it('should create the app', async () => {
+    const { fixture } = await render();
+    expect(fixture.componentInstance).toBeTruthy();
   });
 
   it('should render headline', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Digitale Gewalt');
+    const { el } = await render();
+    expect(el.querySelector('h1')?.textContent).toContain('Digitale Gewalt');
   });
 
   it('should filter the story cloud by category and return to all', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
+    const { fixture, el } = await render();
+    expect(el.querySelectorAll('.stage .label').length).toBe(8);
     const label = Array.from(el.querySelectorAll<HTMLButtonElement>('.stage .label')).find((b) =>
       b.textContent?.includes('Doxxing'),
     )!;
-    expect(el.querySelectorAll('.stage .label').length).toBe(7);
     label.click();
     await fixture.whenStable();
-    expect(el.querySelector('.current')?.textContent).toContain('Doxxing');
+    expect(el.querySelector('.current')?.textContent).toContain('Doxxing & Identitätsmissbrauch');
 
     el.querySelector<HTMLButtonElement>('.back')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.current')).toBeNull();
   });
 
-  it('should open a story from the list view and reveal content warnings', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
+  it('should open a story from the list view, load the full text and reveal content warnings', async () => {
+    const { fixture, el } = await render();
     el.querySelector<HTMLButtonElement>('.view-toggle button:last-child')!.click();
     await fixture.whenStable();
+    // ohne Filter jede Geschichte nur einmal (26), obwohl Geschichte 100 in zwei Wolken liegt
+    expect(el.querySelectorAll('.list-wrap .list li').length).toBe(20);
     const chip = Array.from(el.querySelectorAll<HTMLButtonElement>('.chip')).find((b) =>
-      b.textContent?.includes('Sexualisierte Gewalt'),
+      b.textContent?.includes('Bildbasierte sexualisierte Gewalt'),
     )!;
     chip.click();
     await fixture.whenStable();
     expect(el.querySelectorAll('.list-wrap .list li').length).toBe(20);
 
     el.querySelector<HTMLButtonElement>('.list-wrap .list button')!.click();
+    expectOne(http, 'GET', '/stories/1').flush({
+      id: 1, text: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben.', created_on: '2026-12-01',
+      gender: null, age_group: null, perpetrator_relation: null, only_digital: true, ongoing: true,
+      time_since: null, frequency: 'täglich', categories: ['Bildbasierte sexualisierte Gewalt'],
+      platforms: ['Instagram'], help: [],
+    });
     await fixture.whenStable();
-    expect(el.querySelector('.popup')?.textContent).toContain('Sexualisierte Gewalt');
+    expect(el.querySelector('.popup')?.textContent).toContain('Bildbasierte sexualisierte Gewalt');
     el.querySelector<HTMLButtonElement>('.popup .reveal')!.click();
     await fixture.whenStable();
-    expect(el.querySelector('.popup-text')?.textContent).toContain('Ein persönliches Bild');
+    expect(el.querySelector('.popup-text')?.textContent).toContain('ohne mein Einverständnis');
+    expect(el.querySelector('.popup-facts')?.textContent).toContain('dauert noch an · täglich · Instagram');
+    expect(el.querySelector('.popup-footer')?.textContent).toContain('Anonym geteilt am 01.12.2026');
 
     el.querySelector<HTMLButtonElement>('.popup-close')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.popup')).toBeNull();
   });
 
-  it('should walk through the share dialog', async () => {
+  it('should show marked examples when the server is not reachable', async () => {
     const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expectOne(http, 'GET', '/stories').error(new ProgressEvent('error'));
+    serveDefaults(http);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.toolbar .notice')?.textContent).toContain('erfundene Beispiele');
+  });
+
+  it('should walk through the share dialog and submit the story', async () => {
+    const { fixture, el } = await render();
     const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
-
-    el.querySelector<HTMLButtonElement>('.share .button')!.click();
-    await fixture.whenStable();
-    expect(el.querySelector('.dialog')).toBeTruthy();
-    expect(next().disabled).toBe(true);
-
-    const checkbox = el.querySelector<HTMLInputElement>('.consent input')!;
-    checkbox.click();
-    await fixture.whenStable();
-    expect(next().disabled).toBe(false);
-
-    next().click();
-    await fixture.whenStable();
-    expect(el.textContent).toContain('Schritt 2 von 5');
-    expect(next().disabled).toBe(true);
-
-    el.querySelector<HTMLButtonElement>('.step .underlined')!.click();
-    await fixture.whenStable();
-    expect(next().disabled).toBe(false);
-
-    for (const n of [3, 4, 5]) {
+    const step = async () => {
       next().click();
       await fixture.whenStable();
-      expect(el.textContent).toContain(`Schritt ${n} von 5`);
-    }
+    };
+    const pill = (text: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.dialog .pill')).find((b) => b.textContent?.trim() === text)!;
+
+    await openDialog(fixture, el);
+    expect(el.querySelector('.dialog')?.textContent).toContain('sofort');
+    expect(el.querySelector('.dialog')?.textContent).not.toContain('Moderiert');
+    expect(next().disabled).toBe(true);
+
+    el.querySelector<HTMLInputElement>('.consent input')!.click();
+    await fixture.whenStable();
+    await step();
+    expect(el.textContent).toContain('Schritt 2 von 6');
+    expect(next().disabled).toBe(true);
+
+    // Text eingeben
+    const text = 'Seit Wochen schreibt mir Thomas auf Instagram und weiß, wo ich wohne.';
+    const area = el.querySelector<HTMLTextAreaElement>('.text-field')!;
+    area.value = text;
+    area.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    await step();
+    expect(el.textContent).toContain('Schritt 3 von 6');
+
+    // Fragen: "wie lange her" nur bei Vergangenheit
+    pill('weiblich').click();
+    pill('Liegt in der Vergangenheit').click();
+    await fixture.whenStable();
+    pill('<1 Monat').click();
+    pill('Dauert noch an').click(); // setzt "wie lange her" zurueck
+    await fixture.whenStable();
+    expect(pill('<1 Monat')).toBeUndefined();
+    el.querySelectorAll<HTMLButtonElement>('.help-row')[1].querySelectorAll<HTMLButtonElement>('.pill')[1].click();
+    for (const p of ['TikTok', 'Instagram', 'Snapchat']) pill(p).click();
+    await fixture.whenStable();
+    expect(pill('WhatsApp').disabled).toBe(true); // max. 3 Plattformen
+
+    // Pruefen: ein Name wird gefunden
+    expect(next().textContent).toContain('Text prüfen');
+    await step();
+    expectOne(http, 'POST', '/stories/check').flush({
+      findings: [{ field: 'text', type: 'PERSON', text: 'Thomas', start: 25, end: 31, suggestion: '[PERSON]', auto_masked: false }],
+      warnings: [],
+      suggested_categories: [{ id: categoryId('Cyberstalking & Überwachung'), name: 'Cyberstalking & Überwachung', matched_keywords: ['Standort'], rank: 1 }],
+      ner_available: true,
+    });
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Schritt 4 von 6');
+    expect(el.querySelector('.checked-text mark')?.textContent).toBe('Thomas');
+
+    // markierte Stellen ersetzen lassen
+    expect(next().textContent).toContain('Markierte Stellen ersetzen');
+    await step();
+    const anonymize = expectOne(http, 'POST', '/stories/anonymize');
+    expect(anonymize.request.body).toEqual({ text, keep: [] });
+    const replaced = text.replace('Thomas', '[PERSON]');
+    anonymize.flush({ text: replaced, replaced: [], ner_available: true });
+    expectOne(http, 'POST', '/stories/check').flush({
+      findings: [], warnings: [],
+      suggested_categories: [{ id: categoryId('Cyberstalking & Überwachung'), name: 'Cyberstalking & Überwachung', matched_keywords: ['Standort'], rank: 1 }],
+      ner_available: true,
+    });
+    await fixture.whenStable();
+    expect(el.querySelector('.checked-text')?.textContent).toContain('[PERSON]');
+    expect(next().textContent).toContain('Weiter');
+    await step();
+    expect(el.textContent).toContain('Schritt 5 von 6');
+
+    // Kategorien: Vorschlag waehlen, Glossar ist da
+    el.querySelector<HTMLButtonElement>('.pill.suggestion')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.preview-text')?.textContent).toContain('Erklärung zu Cyberstalking & Überwachung');
+    await step();
+    expectOne(http, 'GET', '/help-offers').flush(HELP_OFFERS);
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Schritt 6 von 6');
+    expect(el.querySelector('.offers')?.textContent).toContain('HateAid');
+
+    // Absenden
     expect(next().textContent).toContain('Absenden');
+    await step();
+    const create = expectOne(http, 'POST', '/stories');
+    expect(create.request.body).toEqual(
+      expect.objectContaining({
+        text: replaced,
+        gender_id: 3,
+        ongoing: true,
+        time_since_id: null,
+        category_ids: [categoryId('Cyberstalking & Überwachung')],
+        custom_category: null,
+        help: [{ help_source_id: 6, help_rating_id: 2 }],
+        platform_ids: [1, 2, 3],
+      }),
+    );
+    create.flush({ id: 7, text: replaced, masked: false, categories: [], help_offers: HELP_OFFERS, delete_code: 'K7QX-M2PA-9RTE-HW4C' });
+    await fixture.whenStable();
+    expect(el.querySelector('.code')?.textContent).toContain('K7QX-M2PA-9RTE-HW4C');
+  });
+
+  it('should show a server error in the dialog and keep the text', async () => {
+    const { fixture, el } = await render();
+    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
+    await openDialog(fixture, el);
+    el.querySelector<HTMLInputElement>('.consent input')!.click();
+    await fixture.whenStable();
     next().click();
     await fixture.whenStable();
-    expect(el.textContent).toContain('Dieser Prototyp nimmt keine Beiträge entgegen. Deine Angaben');
+    const area = el.querySelector<HTMLTextAreaElement>('.text-field')!;
+    area.value = 'Eine Geschichte, die lang genug ist.';
+    area.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    next().click();
+    await fixture.whenStable();
+    next().click(); // Text pruefen
+    expectOne(http, 'POST', '/stories/check').error(new ProgressEvent('error'));
+    await fixture.whenStable();
+    expect(el.querySelector('.dialog-error')?.textContent).toContain('Keine Verbindung zum Server');
+    expect(el.textContent).toContain('Schritt 3 von 6');
+  });
+
+  it('should delete a story with the delete code after asking once', async () => {
+    const { fixture, el } = await render();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.delete .underlined'))
+      .find((b) => b.textContent?.includes('Geschichte löschen'))!
+      .click();
+    await fixture.whenStable();
+    const input = el.querySelector<HTMLInputElement>('.delete-form input')!;
+    const button = () => el.querySelector<HTMLButtonElement>('.delete-form .button')!;
+
+    input.value = 'aaaa-bbbb-cccc-dddd';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    button().click();
+    await fixture.whenStable();
+    expect(el.querySelector('.delete-form')?.textContent).toContain('endgültig');
+    button().click();
+    expectOne(http, 'POST', '/stories/delete').flush({ detail: 'nicht gefunden' }, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    expect(el.querySelector('.delete-form')?.textContent).toContain('keine Geschichte');
+
+    button().click();
+    await fixture.whenStable();
+    button().click();
+    const req = expectOne(http, 'POST', '/stories/delete');
+    expect(req.request.body).toEqual({ delete_code: 'aaaa-bbbb-cccc-dddd' });
+    req.flush({ deleted: true });
+    await fixture.whenStable();
+    expect(el.querySelector('.delete-form')?.textContent).toContain('wurde gelöscht');
   });
 
   it('should show the code of conduct on top of the share dialog and tick consent', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
+    const { fixture, el } = await render();
     const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
 
-    el.querySelector<HTMLButtonElement>('.share .button')!.click();
-    await fixture.whenStable();
+    await openDialog(fixture, el);
     el.querySelector<HTMLButtonElement>('.consent .underlined')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.coc')?.textContent).toContain('Kritische Selbstreflexion');
@@ -135,9 +342,7 @@ describe('App', () => {
   });
 
   it('should open the code of conduct from the footer', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
+    const { fixture, el } = await render();
     Array.from(el.querySelectorAll<HTMLButtonElement>('.footer-links button'))
       .find((b) => b.textContent?.includes('Code of Conduct'))!
       .click();
@@ -151,9 +356,7 @@ describe('App', () => {
 
   it('should show the content warning once per visit and ask for the age group', async () => {
     sessionStorage.clear();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
+    const { fixture, el } = await render();
     const enter = () => el.querySelector<HTMLButtonElement>('.warning-dialog .button')!;
 
     expect(el.querySelector('.warning-dialog')?.textContent).toContain('Hier geht es um digitale Gewalt.');

@@ -221,6 +221,16 @@ npm start
 Das Frontend läuft dann unter http://localhost:4200 und lädt bei Änderungen automatisch neu. Beenden mit `Ctrl + C`.
 Backend und Frontend laufen in zwei getrennten Terminals.
 
+Das Frontend holt alle Daten vom Backend unter `http://localhost:8000` (siehe `frontend/src/app/api.ts`, Wert `API_URL`).
+Läuft das Backend nicht, zeigt die Wolke gekennzeichnete Beispiele, und der Dialog „Geschichte teilen“ meldet, dass keine Verbindung besteht.
+
+Frontend-Tests (ohne Backend, die Antworten werden im Test vorgegeben):
+
+```bash
+cd frontend
+npx ng test --watch=false
+```
+
 ## Datenbank in der IDE ansehen (IntelliJ IDEA Ultimate / PyCharm Professional)
 
 Damit lassen sich die Tabellen direkt in der Seitenleiste der IDE ansehen.

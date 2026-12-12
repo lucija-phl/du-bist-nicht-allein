@@ -2,7 +2,53 @@
   <div class="intro">
     <p class="section-number">03 / Teilen</p>
     <h2>Deine Geschichte zählt.</h2>
-    <p class="lead muted">Teile anonym, was du erlebt hast – dein Beitrag wird vor der Veröffentlichung geprüft.</p>
+    <p class="lead muted">
+      Teile anonym, was du erlebt hast. Vor dem Absenden prüfen wir deinen Text automatisch auf persönliche Angaben,
+      danach ist deine Geschichte sofort sichtbar.
+    </p>
   </div>
   <button type="button" class="button" (click)="shareStory.emit()">Geschichte teilen</button>
+
+  <!-- Geschichte mit dem Loesch-Code selbst loeschen -->
+  <div class="delete">
+    <button type="button" class="underlined" [attr.aria-expanded]="deleteOpen()" (click)="deleteOpen.set(!deleteOpen())">
+      Geschichte löschen
+    </button>
+    @if (deleteOpen()) {
+      <div class="delete-form">
+        <label>
+          <span class="small muted">Lösch-Code, den du nach dem Absenden bekommen hast</span>
+          <input
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="XXXX-XXXX-XXXX-XXXX"
+            maxlength="50"
+            [value]="deleteCode()"
+            (input)="setCode($any($event.target).value)" />
+        </label>
+        <button
+          type="button"
+          class="button"
+          [disabled]="!deleteCode().trim() || deleteState() === 'busy'"
+          (click)="deleteStory()">
+          {{ deleteState() === 'confirm' ? 'Ja, endgültig löschen' : 'Löschen' }}
+        </button>
+        @switch (deleteState()) {
+          @case ('confirm') {
+            <p class="small" role="alert">Deine Geschichte wird sofort und endgültig gelöscht. Bist du sicher?</p>
+          }
+          @case ('deleted') {
+            <p class="small" role="status">Deine Geschichte wurde gelöscht.</p>
+          }
+          @case ('not-found') {
+            <p class="small" role="alert">Zu diesem Code gibt es keine Geschichte. Bitte prüfe den Code.</p>
+          }
+          @case ('failed') {
+            <p class="small" role="alert">Das hat gerade nicht geklappt. Bitte versuch es gleich noch einmal.</p>
+          }
+        }
+      </div>
+    }
+  </div>
 </section>

@@ -1,8 +1,25 @@
-import { Component, computed, input, output, signal } from '@angular/core';
-import { CLOUD_CATEGORIES, categoryColor } from '../story-data';
+import { Component, WritableSignal, computed, inject, input, output, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, switchMap, tap } from 'rxjs';
+import { categoryColor } from '../story-data';
 import { EXIT_URL } from '../page';
+import { Api, CheckResult, Finding, HelpOffer, Options, StoryCreated } from '../api';
 
-/** "Geschichte teilen" (share story) dialog in five steps */
+/** Grenzen wie im Backend */
+const MIN_CHARS = 20;
+const MAX_CATEGORIES = 3;
+const MAX_PLATFORMS = 3;
+
+/** Ein Stueck Text fuer die Markierung der Funde (finding = markierte Stelle) */
+interface Segment {
+  text: string;
+  finding?: Finding;
+}
+
+/**
+ * "Geschichte teilen" (share story) in sechs Schritten, angebunden ans Backend:
+ * 1 Einverstaendnis, 2 Erzaehlen, 3 Fragen, 4 Pruefen/Anonymisieren, 5 Kategorien, 6 Hilfe & Absenden.
+ */
 @Component({
   selector: 'app-share-dialog',
   templateUrl: './share-dialog.html',
@@ -16,43 +33,148 @@ export class ShareDialog {
   /** Asks the page to show the code of conduct on top of the dialog */
   readonly showCodeOfConduct = output<void>();
 
-  protected readonly exitUrl = EXIT_URL;
+  private readonly api = inject(Api);
 
-  /** Categories for the dialog (shared data with the story cloud) */
-  protected readonly categories = CLOUD_CATEGORIES;
+  protected readonly exitUrl = EXIT_URL;
+  protected readonly steps = 6;
+  protected readonly minChars = MIN_CHARS;
+  protected readonly maxChars = 5000;
+  protected readonly maxCategories = MAX_CATEGORIES;
+  protected readonly maxPlatforms = MAX_PLATFORMS;
 
   protected readonly isOpen = signal(false);
   protected readonly step = signal(1);
-  protected readonly steps = 5;
   protected readonly consent = signal(false);
-  protected readonly story = signal('');
-  protected readonly maxChars = 2000;
-  protected readonly selectedCategories = signal<ReadonlySet<string>>(new Set());
-  protected readonly suggestions = ['Cyber Stalking', 'Doxxing'];
-  protected readonly contextQuestions = [
-    { question: 'Plattform', options: ['Social Media', 'Messenger', 'Gaming', 'Dating-Apps', 'E-Mail', 'Foren', 'Anderes'] },
-    { question: 'Wann', options: ['In den letzten 4 Wochen', 'In diesem Jahr', 'Länger her'] },
-    { question: 'Dauert es noch an?', options: ['Ja', 'Nein', 'Weiß nicht'] },
-  ];
-  protected readonly context = signal<Record<string, string>>({});
-  protected readonly locationRedacted = signal(false);
-  protected readonly submitted = signal(false);
+  /** laeuft gerade eine Anfrage ans Backend? */
+  protected readonly busy = signal(false);
+  /** Fehlermeldung fuer die Person (Eingaben bleiben erhalten) */
+  protected readonly error = signal<string | null>(null);
 
+  // ---------- Schritt 2 + 3: Text und Fragen ----------
+  protected readonly options = signal<Options | null>(null);
+  protected readonly optionsFailed = signal(false);
+  protected readonly story = signal('');
+  protected readonly genderId = signal<number | null>(null);
+  protected readonly ageGroupId = signal<number | null>(null);
+  protected readonly onlyDigital = signal<boolean | null>(null);
+  protected readonly relationId = signal<number | null>(null);
+  protected readonly ongoing = signal<boolean | null>(null);
+  protected readonly timeSinceId = signal<number | null>(null);
+  protected readonly frequencyId = signal<number | null>(null);
+  /** Hilfe-Tabelle: Stelle -> Bewertung */
+  protected readonly help = signal<Record<number, number>>({});
+  protected readonly platformIds = signal<ReadonlySet<number>>(new Set());
+
+  // ---------- Schritt 4: Pruefen ----------
+  protected readonly checkResult = signal<CheckResult | null>(null);
+  /** Funde, die stehen bleiben sollen (Fehlalarme), als Text */
+  protected readonly keep = signal<ReadonlySet<string>>(new Set());
+  /** wie viele Stellen beim letzten automatischen Ersetzen ersetzt wurden */
+  protected readonly replacedCount = signal<number | null>(null);
+
+  // ---------- Schritt 5: Kategorien ----------
+  protected readonly selectedCategories = signal<ReadonlySet<number>>(new Set());
+  protected readonly customCategory = signal('');
+  /** Hinweis, wenn in der eigenen Kategorie z. B. ein Name steht */
+  protected readonly customWarning = signal<string | null>(null);
+  /** fuer welchen Text der Hinweis schon gezeigt wurde (zweites "Weiter" geht dann weiter) */
+  private customWarnedFor: string | null = null;
+
+  // ---------- Schritt 6 + Ende ----------
+  protected readonly helpOffers = signal<HelpOffer[]>([]);
+  protected readonly result = signal<StoryCreated | null>(null);
+  protected readonly copied = signal(false);
+
+  /** Funde im Text, die noch ersetzt werden sollen (nicht abgewaehlt) */
+  protected readonly pendingFindings = computed(() =>
+    this.textFindings().filter((f) => !this.keep().has(f.text)),
+  );
+
+  /** Funde im Geschichtstext (nicht in der eigenen Kategorie) */
+  protected readonly textFindings = computed(() =>
+    (this.checkResult()?.findings ?? []).filter((f) => f.field === 'text'),
+  );
+
+  /** Text in Stuecke zerlegt, damit die Funde markiert werden koennen */
+  protected readonly segments = computed<Segment[]>(() => {
+    const text = this.story();
+    const findings = [...this.textFindings()].sort((a, b) => a.start - b.start);
+    const parts: Segment[] = [];
+    let pos = 0;
+    for (const f of findings) {
+      if (f.start < pos) continue; // Ueberschneidungen ueberspringen (sollte es nicht geben)
+      if (f.start > pos) parts.push({ text: text.slice(pos, f.start) });
+      parts.push({ text: text.slice(f.start, f.end), finding: f });
+      pos = f.end;
+    }
+    if (pos < text.length) parts.push({ text: text.slice(pos) });
+    return parts;
+  });
+
+  /** Anzahl gewaehlter Kategorien inkl. eigener (max. 3) */
+  protected readonly categoryCount = computed(
+    () => this.selectedCategories().size + (this.customCategory().trim() ? 1 : 0),
+  );
+
+  /** Kategorie-Vorschlaege aus der letzten Pruefung (ohne "Sonstige") */
+  protected readonly suggestions = computed(() =>
+    (this.checkResult()?.suggested_categories ?? []).filter((s) => s.name !== 'Sonstige'),
+  );
+
+  /** Begruendung fuer die Vorschlaege, z. B. "verfolgt" und "Standort" */
+  protected readonly suggestionReason = computed(() => {
+    const words = [...new Set(this.suggestions().flatMap((s) => s.matched_keywords))].slice(0, 3);
+    return words.map((w) => `„${w}“`).join(', ');
+  });
+
+  /** zuerst gewaehlte Kategorie fuer die Vorschau */
   protected readonly firstCategory = computed(() => {
     const [first] = this.selectedCategories();
-    return first ? this.categories.find((c) => c.name === first) : undefined;
+    return this.options()?.categories.find((c) => c.id === first);
   });
 
   /** Opens the dialog at step 1 (called from the "Share" section) */
   open(): void {
-    this.step.set(1);
-    this.submitted.set(false);
+    this.reset();
     this.isOpen.set(true);
+    if (!this.options()) this.loadOptions();
   }
 
   /** Ticks "Ich habe den Code of Conduct gelesen" (after "Gelesen" in the code of conduct popup) */
   confirmConsent(): void {
     this.consent.set(true);
+  }
+
+  /** Alles zuruecksetzen (neue Geschichte) */
+  private reset(): void {
+    this.step.set(1);
+    this.consent.set(false);
+    this.busy.set(false);
+    this.error.set(null);
+    this.story.set('');
+    for (const s of [this.genderId, this.ageGroupId, this.relationId, this.timeSinceId, this.frequencyId]) s.set(null);
+    this.onlyDigital.set(null);
+    this.ongoing.set(null);
+    this.help.set({});
+    this.platformIds.set(new Set());
+    this.checkResult.set(null);
+    this.keep.set(new Set());
+    this.replacedCount.set(null);
+    this.selectedCategories.set(new Set());
+    this.customCategory.set('');
+    this.customWarning.set(null);
+    this.customWarnedFor = null;
+    this.helpOffers.set([]);
+    this.result.set(null);
+    this.copied.set(false);
+  }
+
+  protected loadOptions(): void {
+    this.optionsFailed.set(false);
+    this.api.options().subscribe({
+      next: (o) => this.options.set(o),
+      error: () => this.optionsFailed.set(true),
+    });
   }
 
   /** Color of a category according to the color code */
@@ -64,49 +186,218 @@ export class ShareDialog {
     this.isOpen.set(false);
   }
 
+  // ---------- Navigation ----------
+
   protected next(): void {
-    if (this.step() < this.steps) {
-      this.step.update((s) => s + 1);
-    } else {
-      this.submitted.set(true);
+    this.error.set(null);
+    switch (this.step()) {
+      case 3:
+        // Fragen fertig: Text pruefen lassen
+        this.runCheck(() => this.step.set(4));
+        break;
+      case 4:
+        if (this.pendingFindings().length) {
+          this.replaceFindings();
+        } else {
+          this.step.set(5);
+        }
+        break;
+      case 5:
+        this.leaveCategories();
+        break;
+      case 6:
+        this.submit();
+        break;
+      default:
+        this.step.update((s) => s + 1);
     }
   }
 
   protected back(): void {
+    this.error.set(null);
     this.step.update((s) => Math.max(1, s - 1));
   }
 
+  /** "Text selbst aendern": zurueck zum Textfeld */
+  protected editText(): void {
+    this.error.set(null);
+    this.step.set(2);
+  }
+
   protected canContinue(): boolean {
+    if (this.busy()) return false;
     switch (this.step()) {
       case 1:
         return this.consent();
       case 2:
-        return this.story().trim().length > 0;
+        return this.story().trim().length >= MIN_CHARS;
+      case 5:
+        return this.categoryCount() <= MAX_CATEGORIES;
       default:
         return true;
     }
   }
 
-  protected insertExample(): void {
-    this.story.set(
-      'Seit ich meinen Standort in einer App geteilt habe, werde ich von einer früheren Bekanntschaft verfolgt. Die Nachrichten erreichen mich noch immer.',
-    );
+  /** Beschriftung des Hauptknopfs */
+  protected nextLabel(): string {
+    switch (this.step()) {
+      case 1:
+        return 'Los geht’s';
+      case 3:
+        return 'Text prüfen';
+      case 4:
+        return this.pendingFindings().length ? 'Markierte Stellen ersetzen' : 'Weiter';
+      case 6:
+        return 'Absenden';
+      default:
+        return 'Weiter';
+    }
   }
 
-  protected toggleCategory(name: string): void {
-    this.selectedCategories.update((set) => {
-      const updated = new Set(set);
-      if (updated.has(name)) {
-        updated.delete(name);
-      } else {
-        updated.add(name);
-      }
+  // ---------- Schritt 3: Fragen ----------
+
+  /** Einfachauswahl: nochmal klicken hebt die Auswahl auf */
+  protected choose<T>(target: WritableSignal<T | null>, value: T): void {
+    target.set(target() === value ? null : value);
+  }
+
+  protected chooseOngoing(value: boolean): void {
+    this.choose(this.ongoing, value);
+    // "Wie lange her" gibt es nur, wenn die Erfahrung vorbei ist
+    if (this.ongoing() !== false) this.timeSinceId.set(null);
+  }
+
+  protected chooseHelp(sourceId: number, ratingId: number): void {
+    this.help.update((h) => {
+      const updated = { ...h };
+      if (updated[sourceId] === ratingId) delete updated[sourceId];
+      else updated[sourceId] = ratingId;
       return updated;
     });
   }
 
-  protected chooseContext(question: string, option: string): void {
-    this.context.update((c) => ({ ...c, [question]: c[question] === option ? '' : option }));
+  protected togglePlatform(id: number): void {
+    this.platformIds.update((set) => toggle(set, id, MAX_PLATFORMS));
+  }
+
+  // ---------- Schritt 4: Pruefen und Anonymisieren ----------
+
+  /** Text pruefen; danach weiter (z. B. zu Schritt 4) */
+  private runCheck(then?: () => void): void {
+    this.request(this.api.check({ text: this.story() }), (r) => {
+      this.checkResult.set(r);
+      then?.();
+    });
+  }
+
+  /** Haekchen "ersetzen" an/aus: abgewaehlte Funde bleiben stehen */
+  protected toggleKeep(text: string): void {
+    this.keep.update((set) => toggle(set, text));
+  }
+
+  /** markierte Stellen automatisch ersetzen lassen, dann den neuen Text erneut pruefen */
+  private replaceFindings(): void {
+    const keep = [...this.keep()];
+    this.request(
+      this.api.anonymize(this.story(), keep).pipe(
+        tap((r) => {
+          this.story.set(r.text);
+          this.replacedCount.set(r.replaced.length);
+        }),
+        switchMap((r) => this.api.check({ text: r.text })),
+      ),
+      (r) => this.checkResult.set(r),
+    );
+  }
+
+  // ---------- Schritt 5: Kategorien ----------
+
+  protected toggleCategory(id: number): void {
+    const set = this.selectedCategories();
+    // Grenze: max. 3 inkl. eigener Kategorie
+    if (!set.has(id) && this.categoryCount() >= MAX_CATEGORIES) return;
+    this.selectedCategories.set(toggle(set, id));
+  }
+
+  protected setCustomCategory(value: string): void {
+    this.customCategory.set(value);
+    this.customWarning.set(null);
+  }
+
+  /** Eigene Kategorie pruefen (einmal Hinweis zeigen), dann Hilfsangebote laden */
+  private leaveCategories(): void {
+    const custom = this.customCategory().trim();
+    if (custom && custom !== this.customWarnedFor) {
+      this.request(this.api.check({ custom_category: custom }), (r) => {
+        const warning = r.warnings.find((w) => w.code === 'custom_category_pii');
+        if (warning) {
+          this.customWarnedFor = custom;
+          this.customWarning.set(`${warning.message} Du kannst sie ändern oder trotzdem weitergehen.`);
+        } else {
+          this.loadHelpOffers();
+        }
+      });
+    } else {
+      this.loadHelpOffers();
+    }
+  }
+
+  private loadHelpOffers(): void {
+    // ohne passende Kategorie liefert das Backend alle Angebote
+    this.request(this.api.helpOffers([...this.selectedCategories()]), (offers) => {
+      this.helpOffers.set(offers);
+      this.step.set(6);
+    });
+  }
+
+  // ---------- Schritt 6: Absenden ----------
+
+  private submit(): void {
+    const help = Object.entries(this.help()).map(([source, rating]) => ({
+      help_source_id: Number(source),
+      help_rating_id: rating,
+    }));
+    this.request(
+      this.api.createStory({
+        text: this.story().trim(),
+        gender_id: this.genderId(),
+        age_group_id: this.ageGroupId(),
+        perpetrator_relation_id: this.relationId(),
+        only_digital: this.onlyDigital(),
+        ongoing: this.ongoing(),
+        time_since_id: this.ongoing() === true ? null : this.timeSinceId(),
+        frequency_id: this.frequencyId(),
+        category_ids: [...this.selectedCategories()],
+        custom_category: this.customCategory().trim() || null,
+        help,
+        platform_ids: [...this.platformIds()],
+      }),
+      (created) => this.result.set(created),
+    );
+  }
+
+  /** Loesch-Code in die Zwischenablage kopieren */
+  protected copyCode(code: string): void {
+    navigator.clipboard?.writeText(code).then(
+      () => this.copied.set(true),
+      () => this.copied.set(false),
+    );
+  }
+
+  /** Anfrage ans Backend mit Ladezustand und verstaendlicher Fehlermeldung */
+  private request<T>(call: Observable<T>, done: (value: T) => void): void {
+    this.busy.set(true);
+    this.error.set(null);
+    call.subscribe({
+      next: (value) => {
+        this.busy.set(false);
+        done(value);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(e));
+      },
+    });
   }
 
   protected onEscape(): void {
@@ -114,4 +405,27 @@ export class ShareDialog {
       this.close();
     }
   }
+}
+
+/** Element hinzufuegen oder entfernen; mit max wird nichts hinzugefuegt, wenn die Grenze erreicht ist */
+function toggle<T>(set: ReadonlySet<T>, value: T, max = Infinity): ReadonlySet<T> {
+  const updated = new Set(set);
+  if (updated.has(value)) updated.delete(value);
+  else if (updated.size < max) updated.add(value);
+  return updated;
+}
+
+/** Fehler des Backends in einen Satz fuer die Person uebersetzen */
+function errorMessage(e: HttpErrorResponse): string {
+  if (e.status === 0) {
+    return 'Keine Verbindung zum Server. Deine Eingaben bleiben erhalten, versuch es gleich noch einmal.';
+  }
+  if (e.status === 422) {
+    const detail = e.error?.detail;
+    if (typeof detail === 'string') return detail;
+    // Pydantic-Fehlerliste: erste Meldung ohne "Value error," zeigen
+    const msg = Array.isArray(detail) ? String(detail[0]?.msg ?? '') : '';
+    return msg.replace(/^Value error,\s*/, '') || 'Eine Angabe passt nicht. Bitte prüfe deine Eingaben.';
+  }
+  return 'Da ist etwas schiefgegangen. Deine Eingaben bleiben erhalten, versuch es gleich noch einmal.';
 }

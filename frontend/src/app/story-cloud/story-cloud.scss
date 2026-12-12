@@ -244,6 +244,9 @@ canvas {
   background: var(--surface-overlay);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
   animation: popup-in 220ms ease-out;
+  // echte Geschichten koennen bis zu 5000 Zeichen lang sein: dann im Popup scrollen
+  max-height: min(560px, 80vh);
+  overflow-y: auto;
 
   @media (max-width: $mobile) {
     position: fixed;
@@ -253,7 +256,16 @@ canvas {
     top: auto;
     bottom: 12px;
     width: auto;
+    max-height: 70vh;
   }
+}
+
+// Zusatzangaben unter dem Text (z. B. "dauert noch an · täglich · Instagram")
+.popup-facts {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-muted);
 }
 
 @keyframes popup-in {
@@ -306,6 +318,7 @@ canvas {
   margin: 0;
   font-size: 20px;
   line-height: 1.45;
+  white-space: pre-line; // Absaetze aus dem Formular behalten
 }
 
 .reveal {
