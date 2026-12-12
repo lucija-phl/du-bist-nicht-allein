@@ -1,8 +1,13 @@
-<a class="skip-link" href="#stories">Zum Inhalt springen</a>
+@if (!visit.confirmed()) {
+  <app-content-warning />
+}
 
-<app-header [light]="light()" (toggleMode)="toggleMode()" />
+<!-- While the content warning is shown, the page behind it cannot be reached (also not by keyboard) -->
+<a class="skip-link" href="#stories" [attr.inert]="locked()">Zum Inhalt springen</a>
 
-<main>
+<app-header [light]="light()" (toggleMode)="toggleMode()" [attr.inert]="locked()" />
+
+<main [attr.inert]="locked()">
   <app-hero [light]="light()" />
   <app-stories [light]="light()" />
   <app-share (shareStory)="dialog.open()" />
@@ -11,7 +16,7 @@
   <app-about (showCodeOfConduct)="codeOfConduct.open()" />
 </main>
 
-<app-footer (showCodeOfConduct)="codeOfConduct.open()" />
+<app-footer (showCodeOfConduct)="codeOfConduct.open()" [attr.inert]="locked()" />
 
 <app-share-dialog
   #dialog

@@ -1,0 +1,36 @@
+<div class="content-warning">
+  <section
+    #dialog
+    class="warning-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="content-warning-title"
+    aria-describedby="content-warning-description"
+    tabindex="-1">
+    <p class="section-number">Triggerwarnung</p>
+    <h2 id="content-warning-title">Hier geht es um digitale Gewalt.</h2>
+    <p class="lead muted" id="content-warning-description">
+      Auf dieser Seite werden Erfahrungen mit digitaler Gewalt beschrieben. Du entscheidest, ob du weitermachen möchtest.
+    </p>
+
+    <fieldset class="age">
+      <legend>Wie alt bist du?</legend>
+      <div class="pills">
+        @for (g of ageGroups; track g.value) {
+          <label class="pill" [class.selected]="ageGroup() === g.value">
+            <input type="radio" name="age-group" [value]="g.value" [checked]="ageGroup() === g.value" (change)="ageGroup.set(g.value)" />
+            {{ g.label }}
+          </label>
+        }
+      </div>
+      <p class="small muted">
+        Damit wir dir passende Inhalte zeigen können. Die Angabe bleibt nur in deinem Browser und nur für diesen Besuch.
+      </p>
+    </fieldset>
+
+    <div class="actions">
+      <button type="button" class="button" [disabled]="!ageGroup()" (click)="enter()">Weiter zur Seite</button>
+      <a class="text-link" [href]="exitUrl" target="_self">Seite schnell verlassen</a>
+    </div>
+  </section>
+</div>

@@ -3,6 +3,8 @@ import { App } from './app';
 
 describe('App', () => {
   beforeEach(async () => {
+    // most tests start on the page itself, as if the content warning was already confirmed
+    sessionStorage.setItem('visit', JSON.stringify({ ageGroup: 'no-answer' }));
     await TestBed.configureTestingModule({
       imports: [App],
     }).compileComponents();
@@ -145,5 +147,27 @@ describe('App', () => {
     el.querySelector<HTMLButtonElement>('.coc-footer .button')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.coc')).toBeNull();
+  });
+
+  it('should show the content warning once per visit and ask for the age group', async () => {
+    sessionStorage.clear();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const enter = () => el.querySelector<HTMLButtonElement>('.warning-dialog .button')!;
+
+    expect(el.querySelector('.warning-dialog')?.textContent).toContain('Hier geht es um digitale Gewalt.');
+    expect(el.querySelector('main')!.hasAttribute('inert')).toBe(true);
+    expect(enter().disabled).toBe(true);
+
+    el.querySelector<HTMLInputElement>('input[value="14-17"]')!.click();
+    await fixture.whenStable();
+    expect(enter().disabled).toBe(false);
+
+    enter().click();
+    await fixture.whenStable();
+    expect(el.querySelector('.content-warning')).toBeNull();
+    expect(el.querySelector('main')!.hasAttribute('inert')).toBe(false);
+    expect(JSON.parse(sessionStorage.getItem('visit')!)).toEqual({ ageGroup: '14-17' });
   });
 });
