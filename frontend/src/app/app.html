@@ -8,9 +8,15 @@
   <app-share (shareStory)="dialog.open()" />
   <app-help [light]="light()" />
   <app-personal-help />
-  <app-about />
+  <app-about (showCodeOfConduct)="codeOfConduct.open()" />
 </main>
 
-<app-footer />
+<app-footer (showCodeOfConduct)="codeOfConduct.open()" />
 
-<app-share-dialog #dialog [light]="light()" />
+<app-share-dialog
+  #dialog
+  [light]="light()"
+  [covered]="codeOfConduct.isOpen()"
+  (showCodeOfConduct)="codeOfConduct.open(true)" />
+
+<app-code-of-conduct-dialog #codeOfConduct (confirmed)="dialog.confirmConsent()" />

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, output } from '@angular/core';
 import { scrollToSection } from '../page';
 
 /** Footer with legal links and partner logos */
@@ -8,5 +8,8 @@ import { scrollToSection } from '../page';
   styleUrl: './footer.scss',
 })
 export class Footer {
+  /** Asks the page to show the code of conduct popup */
+  readonly showCodeOfConduct = output<void>();
+
   protected readonly scrollToSection = scrollToSection;
 }

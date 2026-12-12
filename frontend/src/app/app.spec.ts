@@ -98,4 +98,52 @@ describe('App', () => {
     await fixture.whenStable();
     expect(el.textContent).toContain('Dieser Prototyp nimmt keine Beiträge entgegen. Deine Angaben');
   });
+
+  it('should show the code of conduct on top of the share dialog and tick consent', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
+
+    el.querySelector<HTMLButtonElement>('.share .button')!.click();
+    await fixture.whenStable();
+    el.querySelector<HTMLButtonElement>('.consent .underlined')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.coc')?.textContent).toContain('Kritische Selbstreflexion');
+    expect(el.querySelector('.dialog')).toBeTruthy();
+
+    // Escape closes only the code of conduct, the form stays open
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    expect(el.querySelector('.coc')).toBeNull();
+    expect(el.querySelector('.dialog')).toBeTruthy();
+    expect(next().disabled).toBe(true);
+
+    // "Gelesen" closes the popup and ticks the checkbox
+    el.querySelector<HTMLButtonElement>('.consent .underlined')!.click();
+    await fixture.whenStable();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.coc-footer button'))
+      .find((b) => b.textContent?.includes('Gelesen'))!
+      .click();
+    await fixture.whenStable();
+    expect(el.querySelector('.coc')).toBeNull();
+    expect(el.querySelector('.dialog')).toBeTruthy();
+    expect(el.querySelector<HTMLInputElement>('.consent input')!.checked).toBe(true);
+    expect(next().disabled).toBe(false);
+  });
+
+  it('should open the code of conduct from the footer', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.footer-links button'))
+      .find((b) => b.textContent?.includes('Code of Conduct'))!
+      .click();
+    await fixture.whenStable();
+    expect(el.querySelector('.coc')?.textContent).toContain('Grundsätze für eingereichte Texte');
+    expect(el.querySelector('.coc-footer')?.textContent).not.toContain('Gelesen');
+    el.querySelector<HTMLButtonElement>('.coc-footer .button')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.coc')).toBeNull();
+  });
 });

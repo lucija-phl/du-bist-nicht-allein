@@ -1,6 +1,6 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { CLOUD_CATEGORIES, categoryColor } from '../story-data';
-import { EXIT_URL, scrollToSection } from '../page';
+import { EXIT_URL } from '../page';
 
 /** "Geschichte teilen" (share story) dialog in five steps */
 @Component({
@@ -11,9 +11,12 @@ import { EXIT_URL, scrollToSection } from '../page';
 })
 export class ShareDialog {
   readonly light = input(false);
+  /** Another popup (the code of conduct) lies on top: Escape is meant for that one */
+  readonly covered = input(false);
+  /** Asks the page to show the code of conduct on top of the dialog */
+  readonly showCodeOfConduct = output<void>();
 
   protected readonly exitUrl = EXIT_URL;
-  protected readonly scrollToSection = scrollToSection;
 
   /** Categories for the dialog (shared data with the story cloud) */
   protected readonly categories = CLOUD_CATEGORIES;
@@ -45,6 +48,11 @@ export class ShareDialog {
     this.step.set(1);
     this.submitted.set(false);
     this.isOpen.set(true);
+  }
+
+  /** Ticks "Ich habe den Code of Conduct gelesen" (after "Gelesen" in the code of conduct popup) */
+  confirmConsent(): void {
+    this.consent.set(true);
   }
 
   /** Color of a category according to the color code */
@@ -102,7 +110,7 @@ export class ShareDialog {
   }
 
   protected onEscape(): void {
-    if (this.isOpen()) {
+    if (this.isOpen() && !this.covered()) {
       this.close();
     }
   }

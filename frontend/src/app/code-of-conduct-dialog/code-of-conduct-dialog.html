@@ -1,0 +1,45 @@
+@if (isOpen()) {
+  <div class="coc-backdrop" (click)="close()"></div>
+  <div class="coc" role="dialog" aria-modal="true" aria-labelledby="coc-title">
+    <header class="coc-header">
+      <div>
+        <h2 id="coc-title">Code of Conduct</h2>
+        <p class="muted">Grundsätze für eingereichte Texte</p>
+      </div>
+      <button #closeButton type="button" class="close" aria-label="Code of Conduct schließen" (click)="close()">×</button>
+    </header>
+
+    <div class="coc-content">
+      <p class="lead">
+        Der von dir verfasste und eingereichte Text soll auf einem respektvollen, solidarischen,
+        diskriminierungskritischen und inklusiven Grundverständnis basieren.
+      </p>
+      <p class="lead muted">
+        Wir möchten einen Raum schaffen, der möglichst frei von Diskriminierung, Ausgrenzung und menschenfeindlichen
+        Inhalten ist. Deshalb bitten wir dich, folgende Grundsätze beim Verfassen und Einreichen deines Textes zu
+        berücksichtigen:
+      </p>
+      <ul class="list principles">
+        @for (p of principles; track p.title) {
+          <li>
+            <strong>{{ p.title }}</strong>
+            <span>{{ p.text }}</span>
+          </li>
+        }
+      </ul>
+      <p class="lead muted">
+        Wir verstehen diese Grundsätze nicht als Anspruch auf Fehlerfreiheit, sondern als gemeinsame Verpflichtung zu
+        einem solidarischen, respektvollen und kontinuierlichen Lernprozess.
+      </p>
+    </div>
+
+    <footer class="coc-footer">
+      @if (fromForm()) {
+        <button type="button" class="text-link" (click)="close()">Zurück zum Formular</button>
+        <button type="button" class="button" (click)="confirm()">Gelesen</button>
+      } @else {
+        <button type="button" class="button" (click)="close()">Schließen</button>
+      }
+    </footer>
+  </div>
+}

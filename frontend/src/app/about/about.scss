@@ -25,6 +25,10 @@
     max-width: none;
   }
 
+  .underlined {
+    align-self: flex-start;
+  }
+
   @media (max-width: $mobile) {
     h3 {
       font-size: 26px;
