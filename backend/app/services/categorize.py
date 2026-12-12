@@ -1,7 +1,9 @@
 """Kategorie-Vorschlaege per Postgres-Volltextsuche.
 
 Jede Kategorie hat Keywords (Tabelle keyword). Postgres zerlegt Text und Keywords in
-deutsche Wortstaemme, "verfolgt" trifft also auch "verfolgen" und "Verfolgung".
+deutsche Wortstaemme: "verfolgen" trifft auch "Verfolgung" (beides -> verfolg).
+Partizipien wie "verfolgt" werden aber NICHT gekuerzt, deshalb stehen in seed.sql
+beide Formen ("verfolgt" und "verfolgen").
 """
 from dataclasses import dataclass
 

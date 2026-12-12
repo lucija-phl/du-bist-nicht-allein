@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS story (
     id                       SERIAL PRIMARY KEY,
     -- Laenge begrenzt: mind. 20 Zeichen (kein Spam), max. 5000 Zeichen
     text                     TEXT NOT NULL CHECK (char_length(text) BETWEEN 20 AND 5000),
-    -- Text zerlegt in deutsche Wortstaemme ("verfolgt"/"Verfolgung" -> verfolg).
+    -- Text zerlegt in deutsche Wortstaemme ("verfolgen"/"Verfolgung" -> verfolg;
+    -- Partizipien wie "verfolgt" bleiben unveraendert).
     -- Wird von Postgres automatisch berechnet; Grundlage fuer Volltextsuche + Kategorie-Vorschlaege
     search_vector            TSVECTOR GENERATED ALWAYS AS (to_tsvector('german', text)) STORED,
     gender_id                INT REFERENCES gender(id),

@@ -1,5 +1,6 @@
 # Pydantic-Modelle: beschreiben, wie Anfragen und Antworten der API aussehen.
 # FastAPI prueft damit die Daten automatisch und zeigt sie in der Doku unter /docs an.
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -123,3 +124,59 @@ class StoryCreated(BaseModel):
     masked: bool         # true = das Sicherheitsnetz hat etwas ersetzt
     categories: list[str]  # oeffentliche Namen (eigene, nicht freigegebene -> "Sonstige")
     help_offers: list[HelpOffer]  # passende Hilfsangebote zu den Kategorien
+
+
+# ---------------------------------------------------------------------------
+# Lesen: GET /stories, GET /stories/{id}
+# Kategorien kommen immer mit oeffentlichem Namen (nicht freigegebene -> "Sonstige")
+# ---------------------------------------------------------------------------
+class StorySummary(BaseModel):
+    """Ein Eintrag in der Liste (knapp, damit die Liste schnell laedt)."""
+    id: int
+    preview: str          # Anfang des Textes
+    created_on: date
+    categories: list[str]
+    platforms: list[str]
+
+
+class StoryList(BaseModel):
+    items: list[StorySummary]
+    total: int            # wie viele Geschichten insgesamt zum Filter passen (fuer Seitenanzeige)
+    limit: int
+    offset: int
+
+
+class StoryDetail(BaseModel):
+    """Vollstaendige Geschichte zum Oeffnen. Auswahlwerte als Namen, nicht als IDs."""
+    id: int
+    text: str
+    created_on: date
+    gender: str | None
+    age_group: str | None
+    perpetrator_relation: str | None
+    time_since: str | None
+    only_digital: bool | None
+    categories: list[str]
+    platforms: list[str]
+    help_sources: list[str]
+
+
+# ---------------------------------------------------------------------------
+# Grafiken: GET /stats
+# ---------------------------------------------------------------------------
+StatsDimension = Literal[
+    "category", "platform", "help_source",                       # Mehrfachauswahl
+    "gender", "age_group", "perpetrator_relation", "time_since",  # Einfachauswahl
+    "only_digital",
+]
+
+
+class StatsGroup(BaseModel):
+    name: str
+    count: int
+
+
+class StatsResponse(BaseModel):
+    group_by: StatsDimension
+    total: int               # Anzahl passender Geschichten
+    groups: list[StatsGroup]  # bei Mehrfachauswahl kann eine Geschichte in mehreren Gruppen zaehlen

@@ -1,17 +1,19 @@
-# Endpunkte rund um Geschichten: Pruefen (POST /stories/check) und Speichern (POST /stories).
+# Endpunkte rund um Geschichten: Pruefen (POST /stories/check), Speichern (POST /stories),
+# Lesen (GET /stories, GET /stories/{id}).
 # WICHTIG Datenschutz: Texte werden hier nie geloggt.
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg2 import errors
 from psycopg2.extensions import connection, cursor
 
 from app.db import get_conn
 from app.models import (
     CheckRequest, CheckResponse, CheckWarning, FindingOut, StoryCreate, StoryCreated,
-    SuggestedCategory,
+    StoryDetail, StoryList, StorySummary, SuggestedCategory,
 )
 from app.routers.options import help_offers_for
 from app.services import anonymize
 from app.services.categorize import suggest_categories
+from app.services.story_filters import StoryFilters
 
 router = APIRouter(prefix="/stories", tags=["stories"])
 
@@ -191,4 +193,97 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn)):
     return StoryCreated(
         id=story_id, text=text, masked=text != story.text,
         categories=public_names, help_offers=offers,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Lesen
+# ---------------------------------------------------------------------------
+PREVIEW_LENGTH = 200  # Zeichen fuer die Vorschau in der Liste
+
+# Teilabfragen fuer die Namen einer Geschichte (s = story). Von Liste und Detail genutzt.
+CATEGORIES_SQL = """ARRAY(
+    SELECT DISTINCT CASE WHEN c.approved THEN c.name ELSE 'Sonstige' END
+    FROM story_category sc JOIN category c ON c.id = sc.category_id
+    WHERE sc.story_id = s.id ORDER BY 1)"""
+PLATFORMS_SQL = """ARRAY(
+    SELECT p.name FROM story_platform sp JOIN platform p ON p.id = sp.platform_id
+    WHERE sp.story_id = s.id ORDER BY p.name)"""
+HELP_SOURCES_SQL = """ARRAY(
+    SELECT h.name FROM story_help_source sh JOIN help_source h ON h.id = sh.help_source_id
+    WHERE sh.story_id = s.id ORDER BY h.id)"""
+
+
+def _preview(text: str) -> str:
+    """Anfang des Textes, an einer Wortgrenze abgeschnitten."""
+    if len(text) <= PREVIEW_LENGTH:
+        return text
+    cut = text[:PREVIEW_LENGTH].rsplit(" ", 1)[0]  # nicht mitten im Wort abschneiden
+    return cut.rstrip(" ,.;:") + " …"
+
+
+@router.get("", response_model=StoryList)
+def list_stories(
+    filters: StoryFilters = Depends(),
+    limit: int = Query(default=20, ge=1, le=100),  # max. 100 pro Seite
+    offset: int = Query(default=0, ge=0),
+    conn: connection = Depends(get_conn),
+):
+    """Liste veroeffentlichter Geschichten mit Filtern, Freitextsuche und Seiten."""
+    where, params = filters.where()
+
+    # Sortierung: bei Freitextsuche die passendsten zuerst, sonst die neuesten
+    if filters.q:
+        order = "ts_rank(s.search_vector, websearch_to_tsquery('german', %s)) DESC, s.id DESC"
+        order_params = [filters.q]
+    else:
+        order, order_params = "s.created_on DESC, s.id DESC", []
+
+    with conn.cursor() as cur:
+        cur.execute(f"SELECT count(*) FROM story s WHERE {where}", params)
+        total = cur.fetchone()[0]
+
+        cur.execute(
+            f"""
+            SELECT s.id, s.text, s.created_on, {CATEGORIES_SQL}, {PLATFORMS_SQL}
+            FROM story s
+            WHERE {where}
+            ORDER BY {order}
+            LIMIT %s OFFSET %s
+            """,
+            params + order_params + [limit, offset],
+        )
+        items = [
+            StorySummary(id=r[0], preview=_preview(r[1]), created_on=r[2],
+                         categories=r[3], platforms=r[4])
+            for r in cur.fetchall()
+        ]
+    return StoryList(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/{story_id}", response_model=StoryDetail)
+def get_story(story_id: int, conn: connection = Depends(get_conn)):
+    """Eine vollstaendige Geschichte mit allen Angaben (404, wenn es sie nicht gibt)."""
+    with conn.cursor() as cur:
+        # LEFT JOIN: Geschichten ohne z. B. Altersangabe trotzdem finden
+        cur.execute(
+            f"""
+            SELECT s.id, s.text, s.created_on, g.name, a.name, r.name, t.name, s.only_digital,
+                   {CATEGORIES_SQL}, {PLATFORMS_SQL}, {HELP_SOURCES_SQL}
+            FROM story s
+            LEFT JOIN gender g               ON g.id = s.gender_id
+            LEFT JOIN age_group a            ON a.id = s.age_group_id
+            LEFT JOIN perpetrator_relation r ON r.id = s.perpetrator_relation_id
+            LEFT JOIN time_since t           ON t.id = s.time_since_id
+            WHERE s.id = %s AND s.status = 'published'
+            """,
+            (story_id,),
+        )
+        row = cur.fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Diese Geschichte gibt es nicht.")
+    return StoryDetail(
+        id=row[0], text=row[1], created_on=row[2], gender=row[3], age_group=row[4],
+        perpetrator_relation=row[5], time_since=row[6], only_digital=row[7],
+        categories=row[8], platforms=row[9], help_sources=row[10],
     )

@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import CORS_ORIGINS
 from app.db import close_pool, init_pool
-from app.routers import health, options, stories
+from app.routers import health, options, stats, stories
 from app.services import anonymize
 
 # Log-Ausgaben im Terminal anzeigen (z. B. ob die DB-Verbindung geklappt hat)
@@ -38,3 +38,4 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(options.router)
 app.include_router(stories.router)
+app.include_router(stats.router)

@@ -46,8 +46,11 @@ INSERT INTO category (name) VALUES
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- Keywords pro Kategorie. Postgres reduziert sie auf Wortstaemme,
--- "verfolgt" trifft also auch "verfolgen" und "Verfolgung".
+-- Keywords pro Kategorie. Postgres reduziert sie auf Wortstaemme:
+-- "verfolgen" trifft auch "Verfolgung" (beides -> verfolg).
+-- ACHTUNG: Partizipien werden NICHT gekuerzt ("verfolgt" bleibt verfolgt).
+-- Deshalb Partizip UND Grundform eintragen, z. B. "verfolgt" und "verfolgen".
+-- Pruefen mit: SELECT to_tsvector('german', 'Wort');
 -- Zuordnung ueber den Kategorie-Namen statt ueber feste IDs.
 -- ---------------------------------------------------------------------------
 INSERT INTO keyword (category_id, word)
@@ -56,10 +59,13 @@ FROM (VALUES
     ('Cyberstalking', 'verfolgt'), ('Cyberstalking', 'Standort'), ('Cyberstalking', 'beobachtet'),
     ('Cyberstalking', 'auflauern'), ('Cyberstalking', 'ständig Nachrichten'), ('Cyberstalking', 'Tracker'),
     ('Cyberstalking', 'AirTag'), ('Cyberstalking', 'Stalking'),
+    ('Cyberstalking', 'verfolgen'), ('Cyberstalking', 'beobachten'), ('Cyberstalking', 'Stalker'),
 
     ('Cybermobbing', 'gemobbt'), ('Cybermobbing', 'Mobbing'), ('Cybermobbing', 'ausgelacht'),
     ('Cybermobbing', 'bloßgestellt'), ('Cybermobbing', 'Gerüchte'), ('Cybermobbing', 'beleidigt'),
     ('Cybermobbing', 'ausgeschlossen'), ('Cybermobbing', 'Gruppenchat'),
+    ('Cybermobbing', 'mobben'), ('Cybermobbing', 'Beleidigung'), ('Cybermobbing', 'auslachen'),
+    ('Cybermobbing', 'bloßstellen'), ('Cybermobbing', 'ausschließen'),
 
     ('Doxxing', 'Doxxing'), ('Doxxing', 'Adresse veröffentlicht'), ('Doxxing', 'Wohnort'),
     ('Doxxing', 'Telefonnummer veröffentlicht'), ('Doxxing', 'private Daten'), ('Doxxing', 'Klarname'),
@@ -73,10 +79,11 @@ FROM (VALUES
     ('Hassrede & Drohungen', 'bedroht'), ('Hassrede & Drohungen', 'Drohung'),
     ('Hassrede & Drohungen', 'Morddrohung'), ('Hassrede & Drohungen', 'Hetze'),
     ('Hassrede & Drohungen', 'Shitstorm'),
+    ('Hassrede & Drohungen', 'Bedrohung'), ('Hassrede & Drohungen', 'drohen'),
 
     ('Identitätsdiebstahl', 'Fake-Profil'), ('Identitätsdiebstahl', 'gehackt'),
     ('Identitätsdiebstahl', 'Account übernommen'), ('Identitätsdiebstahl', 'in meinem Namen'),
-    ('Identitätsdiebstahl', 'Identität'),
+    ('Identitätsdiebstahl', 'Identität'), ('Identitätsdiebstahl', 'Hacker'),
 
     ('Sextortion', 'erpresst'), ('Sextortion', 'Erpressung'), ('Sextortion', 'Sextortion'),
     ('Sextortion', 'Geld gefordert'), ('Sextortion', 'drohte zu veröffentlichen'),
@@ -84,7 +91,8 @@ FROM (VALUES
     ('Überwachung & Spyware', 'Spyware'), ('Überwachung & Spyware', 'Stalkerware'),
     ('Überwachung & Spyware', 'Handy kontrolliert'), ('Überwachung & Spyware', 'Nachrichten gelesen'),
     ('Überwachung & Spyware', 'mitgelesen'), ('Überwachung & Spyware', 'Ortung'),
-    ('Überwachung & Spyware', 'überwacht')
+    ('Überwachung & Spyware', 'überwacht'),
+    ('Überwachung & Spyware', 'Überwachung'), ('Überwachung & Spyware', 'mitlesen')
 ) AS k(category_name, word)
 JOIN category c ON c.name = k.category_name
 ON CONFLICT DO NOTHING;
