@@ -27,6 +27,13 @@ INSERT INTO help_source (name) VALUES
     ('Meldung bei der Plattform'), ('Therapie'), ('keine Hilfe geholt')
 ON CONFLICT DO NOTHING;
 
+-- Plattformen (Mehrfachauswahl); Sammelwerte statt jeder einzelnen App
+INSERT INTO platform (name) VALUES
+    ('Instagram'), ('TikTok'), ('WhatsApp'), ('Snapchat'), ('Facebook'), ('X (Twitter)'),
+    ('YouTube'), ('Telegram'), ('Discord'), ('Reddit'), ('Dating-App'), ('Online-Gaming'),
+    ('E-Mail'), ('SMS / Anrufe'), ('andere')
+ON CONFLICT DO NOTHING;
+
 -- ---------------------------------------------------------------------------
 -- Kategorien (Arten digitaler Gewalt)
 -- ---------------------------------------------------------------------------

@@ -115,3 +115,20 @@ CREATE TABLE IF NOT EXISTS story_help_source (
     help_source_id  INT NOT NULL REFERENCES help_source(id),
     PRIMARY KEY (story_id, help_source_id)
 );
+
+-- ---------------------------------------------------------------------------
+-- Plattformen, auf denen die Gewalt passiert ist (Mehrfachauswahl)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS platform (
+    id    SERIAL PRIMARY KEY,
+    name  VARCHAR(100) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS story_platform (
+    story_id     INT NOT NULL REFERENCES story(id) ON DELETE CASCADE,
+    platform_id  INT NOT NULL REFERENCES platform(id),
+    PRIMARY KEY (story_id, platform_id)
+);
+
+-- Fuer den Filter "alle Geschichten auf Plattform X" (wie bei story_category)
+CREATE INDEX IF NOT EXISTS story_platform_platform_idx ON story_platform (platform_id);

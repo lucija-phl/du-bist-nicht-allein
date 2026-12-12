@@ -19,9 +19,9 @@ SQL_FILES = ["schema.sql", "seed.sql"]
 
 # Tabellen, deren Anzahl Eintraege am Ende angezeigt wird
 TABLES = [
-    "gender", "age_group", "perpetrator_relation", "time_since", "help_source",
+    "gender", "age_group", "perpetrator_relation", "time_since", "help_source", "platform",
     "category", "keyword", "help_offer", "category_help_offer",
-    "story", "story_category", "story_help_source",
+    "story", "story_category", "story_help_source", "story_platform",
 ]
 
 
