@@ -92,3 +92,48 @@ uvicorn app.main:app --reload
 | `No such file or directory` | Falscher Ordner, Schritt 2 wiederholen |
 | `/health` meldet einen Datenbankfehler | VPN prüfen (Schritt 4) und prüfen, ob die `.pgpass` im Projektordner liegt |
 | `Address already in use` | Der Server läuft schon in einem anderen Terminal. Dort mit `Ctrl + C` beenden |
+
+## Datenbank in der IDE ansehen (IntelliJ IDEA Ultimate / PyCharm Professional)
+
+Damit lassen sich die Tabellen direkt in der Seitenleiste der IDE ansehen.
+Das Datenbank-Fenster gibt es nur in IntelliJ IDEA Ultimate und PyCharm Professional.
+
+1. **Datenbank-Fenster öffnen**: rechts in der Seitenleiste auf **Database** (Zylinder-Symbol) klicken.
+   Falls nicht sichtbar: Menü **View → Tool Windows → Database**.
+
+2. **Neue Verbindung anlegen**: im Database-Fenster auf **+** → **Data Source** → **PostgreSQL** klicken.
+
+3. **Reiter „General“ ausfüllen**:
+
+   | Feld | Wert |
+   |---|---|
+   | Host | `ocean-pg.f4.htw-berlin.de` |
+   | Port | `5432` |
+   | Authentication | User & Password |
+   | User | `du_bist_nicht_allein_team` |
+   | Password | Team-Passwort (letzter Teil der Zeile in der eigenen `.pgpass`) |
+   | Save | Forever |
+   | Database | `du_bist_nicht_allein` |
+
+4. **Treiber laden**: steht unten „Download missing driver files“, darauf klicken.
+
+5. **Reiter „SSH/SSL“: SSL einschalten** (wie in der App):
+   - Haken bei **Use SSL**
+   - **Mode**: `Verify full`
+   - **CA file**: die Zertifikatsliste von certifi aus der eigenen `.venv`. Den Pfad zeigt dieser Befehl an (virtuelle Umgebung vorher aktivieren):
+
+     ```bash
+     python -c "import certifi; print(certifi.where())"
+     ```
+
+     Auf dem Mac sieht er ungefähr so aus: `…/du_bist_nicht_allein/.venv/lib/python3.15/site-packages/certifi/cacert.pem`
+
+6. **Verbindung testen**: unten auf **Test Connection** klicken. Bei „Succeeded“ mit **OK** speichern.
+   Außerhalb des HTW-Netzes vorher das HTW-VPN verbinden.
+
+7. **Tabellen ansehen**: im Database-Fenster `du_bist_nicht_allein` → `schemas` → `public` → `tables` aufklappen. Doppelklick auf eine Tabelle zeigt die Daten.
+   Fehlt das Schema: Rechtsklick auf die Verbindung → **Properties** → Reiter **Schemas** → `public` anhaken.
+
+Hinweise:
+- Das Passwort speichert die IDE im Schlüsselbund des Betriebssystems. Die Verbindungseinstellungen liegen in `.idea/dataSources.xml`. `.idea` steht in der `.gitignore`, es kommt also nichts davon ins Repo.
+- Scheitert **Test Connection** mit einem SSL-Fehler, testweise den Mode auf `Require` stellen.
