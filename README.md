@@ -1,12 +1,20 @@
 # du-bist-nicht-allein
 
-Backend mit FastAPI und PostgreSQL (HTW-Server `ocean-pg.f4.htw-berlin.de`).
+Projekt mit zwei Teilen:
 
-## Einrichten
+| Ordner | Inhalt |
+|---|---|
+| `backend/` | Python-Backend mit FastAPI und PostgreSQL (HTW-Server `ocean-pg.f4.htw-berlin.de`) |
+| `frontend/` | Angular-Frontend |
+
+Alle Befehle für das Backend werden im Ordner `backend/` ausgeführt, alle für das Frontend im Ordner `frontend/`.
+
+## Backend einrichten
 
 Windows (PowerShell):
 
 ```powershell
+cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -15,6 +23,7 @@ pip install -r requirements.txt
 Mac (Terminal):
 
 ```bash
+cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -24,8 +33,8 @@ pip install psycopg2-binary==2.9.13
 
 ## Datenbank-Passwort hinterlegen
 
-Das Passwort steht nur in der Datei `.pgpass` im Projektordner. Sie ist in `.gitignore` eingetragen und kommt **nie** ins Repo.
-Die App liest sie automatisch (siehe `app/config.py`). Die Datei anlegen bzw. bearbeiten:
+Das Passwort steht nur in der Datei `backend/.pgpass`. Sie ist in `.gitignore` eingetragen und kommt **nie** ins Repo.
+Die App liest sie automatisch (siehe `backend/app/config.py`). Die Datei anlegen bzw. bearbeiten:
 
 ```
 ocean-pg.f4.htw-berlin.de:5432:du_bist_nicht_allein:du_bist_nicht_allein_team:team-passwort
@@ -37,11 +46,12 @@ Enthält es `:` oder `\`, muss davor ein `\` stehen.
 Eine andere Datenbank kann über die Umgebungsvariable `DATABASE_URL` gesetzt werden.
 Außerhalb des HTW-Netzes ggf. vorher das HTW-VPN verbinden.
 
-## Starten
+## Backend starten
 
 Windows (PowerShell):
 
 ```powershell
+cd backend
 .\.venv\Scripts\Activate.ps1
 uvicorn app.main:app --reload
 ```
@@ -54,10 +64,10 @@ uvicorn app.main:app --reload
 1. **Terminal öffnen**: `Cmd + Leertaste`, „Terminal“ eingeben, Enter.
    (Oder in PyCharm unten auf den Reiter „Terminal“ klicken.)
 
-2. **In den Projektordner wechseln** (Pfad an den eigenen Speicherort anpassen):
+2. **In den Backend-Ordner wechseln** (Pfad an den eigenen Speicherort anpassen):
 
    ```bash
-   cd ~/Desktop/HTW/2_Jahr/WiSe26_27/DataScience/du_bist_nicht_allein
+   cd ~/Desktop/HTW/2_Jahr/WiSe26_27/DataScience/du_bist_nicht_allein/backend
    ```
 
 3. **Virtuelle Umgebung aktivieren**:
@@ -88,10 +98,31 @@ uvicorn app.main:app --reload
 
 | Meldung | Lösung |
 |---|---|
-| `command not found: uvicorn` | Schritt 3 vergessen, also `source .venv/bin/activate` ausführen |
-| `No such file or directory` | Falscher Ordner, Schritt 2 wiederholen |
-| `/health` meldet einen Datenbankfehler | VPN prüfen (Schritt 4) und prüfen, ob die `.pgpass` im Projektordner liegt |
+| `command not found: uvicorn` | Schritt 3 vergessen oder nicht im Ordner `backend/`, Schritt 2 und 3, wiederholen |
+| `No such file or directory` oder `Could not import module "app.main"` | Falscher Ordner, Schritt 2 wiederholen |
+| `/health` meldet einen Datenbankfehler | VPN prüfen (Schritt 4) und prüfen, ob die `.pgpass` im Ordner `backend/` liegt |
 | `Address already in use` | Der Server läuft schon in einem anderen Terminal. Dort mit `Ctrl + C` beenden |
+
+## Frontend einrichten und starten
+
+Voraussetzung: [Node.js](https://nodejs.org) (LTS-Version) ist installiert. Die Angular CLI ist im Projekt enthalten und muss nicht global installiert werden.
+
+Einmalig (und nach jeder Änderung an `package.json`) die Pakete installieren:
+
+```bash
+cd frontend
+npm install
+```
+
+Entwicklungsserver starten:
+
+```bash
+cd frontend
+npm start
+```
+
+Das Frontend läuft dann unter http://localhost:4200 und lädt bei Änderungen automatisch neu. Beenden mit `Ctrl + C`.
+Backend und Frontend laufen in zwei getrennten Terminals.
 
 ## Datenbank in der IDE ansehen (IntelliJ IDEA Ultimate / PyCharm Professional)
 
@@ -120,13 +151,13 @@ Das Datenbank-Fenster gibt es nur in IntelliJ IDEA Ultimate und PyCharm Professi
 5. **Reiter „SSH/SSL“: SSL einschalten** (wie in der App):
    - Haken bei **Use SSL**
    - **Mode**: `Verify full`
-   - **CA file**: die Zertifikatsliste von certifi aus der eigenen `.venv`. Den Pfad zeigt dieser Befehl an (virtuelle Umgebung vorher aktivieren):
+   - **CA file**: die Zertifikatsliste von certifi aus der eigenen `backend/.venv`. Den Pfad zeigt dieser Befehl an (im Ordner `backend/`, virtuelle Umgebung vorher aktivieren):
 
      ```bash
      python -c "import certifi; print(certifi.where())"
      ```
 
-     Auf dem Mac sieht er ungefähr so aus: `…/du_bist_nicht_allein/.venv/lib/python3.15/site-packages/certifi/cacert.pem`
+     Auf dem Mac sieht er ungefähr so aus: `…/du_bist_nicht_allein/backend/.venv/lib/python3.15/site-packages/certifi/cacert.pem`
 
 6. **Verbindung testen**: unten auf **Test Connection** klicken. Bei „Succeeded“ mit **OK** speichern.
    Außerhalb des HTW-Netzes vorher das HTW-VPN verbinden.
