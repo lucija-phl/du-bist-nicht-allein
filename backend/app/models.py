@@ -35,9 +35,13 @@ class HelpOffer(BaseModel):
 # Pruefmodul: POST /stories/check
 # ---------------------------------------------------------------------------
 class CheckRequest(BaseModel):
-    """Was das Formular zum Pruefen schickt. Es wird NICHTS gespeichert."""
+    """Was das Formular zum Pruefen schickt. Es wird NICHTS gespeichert.
+
+    Schritt "Geschichte": text schicken. Schritt "Kategorien": nur custom_category schicken,
+    dann wird nur der Name der eigenen Kategorie geprueft.
+    """
     # max. 5000 wie in der DB; kuerzer als 20 ist erlaubt, gibt aber einen Hinweis
-    text: str = Field(max_length=5000)
+    text: str | None = Field(default=None, max_length=5000)
     custom_category: str | None = Field(default=None, max_length=50)  # eigene Kategorie (optional)
 
 
@@ -62,7 +66,7 @@ class SuggestedCategory(BaseModel):
     id: int
     name: str
     matched_keywords: list[str]  # erklaert, warum die Kategorie vorgeschlagen wird
-    rank: float
+    rank: float                  # Anzahl getroffener Keywords (je hoeher, desto passender)
 
 
 class CheckResponse(BaseModel):
@@ -70,6 +74,23 @@ class CheckResponse(BaseModel):
     warnings: list[CheckWarning]
     suggested_categories: list[SuggestedCategory]
     ner_available: bool  # false = Namen/Orte konnten nicht geprueft werden (Modell fehlt)
+
+
+# ---------------------------------------------------------------------------
+# Automatisch anonymisieren: POST /stories/anonymize
+# ---------------------------------------------------------------------------
+class AnonymizeRequest(BaseModel):
+    """Die Person will ihren Text nicht selbst aendern -> automatisch anonymisieren."""
+    text: str = Field(max_length=5000)
+    # Fundtexte, die stehen bleiben sollen (Fehlalarme), z. B. ["Hoffnung"].
+    # Texte statt Positionen: Positionen stimmen nicht mehr, sobald sich der Text aendert.
+    keep: list[str] = []
+
+
+class AnonymizeResponse(BaseModel):
+    text: str                   # anonymisierter Text
+    replaced: list[FindingOut]  # was ersetzt wurde (Positionen beziehen sich auf den Originaltext)
+    ner_available: bool         # false = Namen/Orte konnten nicht erkannt werden (Modell fehlt)
 
 
 # ---------------------------------------------------------------------------

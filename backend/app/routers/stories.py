@@ -1,5 +1,5 @@
-# Endpunkte rund um Geschichten: Pruefen (POST /stories/check), Speichern (POST /stories),
-# Lesen (GET /stories, GET /stories/{id}).
+# Endpunkte rund um Geschichten: Pruefen (POST /stories/check), automatisch anonymisieren
+# (POST /stories/anonymize), Speichern (POST /stories), Lesen (GET /stories, GET /stories/{id}).
 # WICHTIG Datenschutz: Texte werden hier nie geloggt.
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg2 import errors
@@ -7,8 +7,8 @@ from psycopg2.extensions import connection, cursor
 
 from app.db import get_conn
 from app.models import (
-    CheckRequest, CheckResponse, CheckWarning, FindingOut, StoryCreate, StoryCreated,
-    StoryDetail, StoryList, StorySummary, SuggestedCategory,
+    AnonymizeRequest, AnonymizeResponse, CheckRequest, CheckResponse, CheckWarning, FindingOut,
+    StoryCreate, StoryCreated, StoryDetail, StoryList, StorySummary, SuggestedCategory,
 )
 from app.routers.options import help_offers_for
 from app.services import anonymize
@@ -27,13 +27,14 @@ WARNINGS_BY_TYPE = {
     "TELEFON": ("contains_phone",
                 "In deinem Text steht eine Telefonnummer. Sie wird beim Speichern automatisch durch [TELEFON] ersetzt."),
     "PERSON": ("contains_person",
-               "In deinem Text steht vermutlich ein Name. Bitte ersetze ihn, z. B. durch [PERSON], "
-               "damit niemand erkannt werden kann."),
+               "In deinem Text steht vermutlich ein Name. Damit niemand erkannt werden kann, "
+               "kannst du ihn selbst aendern oder automatisch durch [PERSON] ersetzen lassen."),
     "ORT": ("contains_location",
-            "In deinem Text steht vermutlich ein Ort. Ein genauer Ort kann verraten, wer du bist."),
+            "In deinem Text steht vermutlich ein Ort. Ein genauer Ort kann verraten, wer du bist. "
+            "Du kannst ihn selbst aendern oder automatisch durch [ORT] ersetzen lassen."),
     "ORGANISATION": ("contains_organisation",
                      "In deinem Text steht vermutlich eine Organisation, z. B. eine Schule oder ein Arbeitgeber. "
-                     "Sie kann Hinweise auf dich geben."),
+                     "Du kannst sie selbst aendern oder automatisch durch [ORGANISATION] ersetzen lassen."),
     "URL": ("contains_link",
             "In deinem Text steht ein Link. Ein Link kann auf dich oder andere Personen hinweisen."),
     "HANDLE": ("contains_handle",
@@ -48,27 +49,33 @@ def _platform_names(conn: connection) -> set[str]:
         return {row[0] for row in cur.fetchall()}
 
 
+def _findings_out(field: str, findings: list[anonymize.Finding]) -> list[FindingOut]:
+    """Interne Funde in das Antwort-Format umwandeln."""
+    return [
+        FindingOut(field=field, type=f.type, text=f.text, start=f.start, end=f.end,
+                   suggestion=f.suggestion, auto_masked=f.type in anonymize.HARD_PII_TYPES)
+        for f in findings
+    ]
+
+
 @router.post("/check", response_model=CheckResponse)
 def check_story(req: CheckRequest, conn: connection = Depends(get_conn)):
     """Prueft eine Geschichte VOR dem Veroeffentlichen. Speichert nichts.
 
     Liefert Fundstellen (zum Markieren), Hinweise und Kategorie-Vorschlaege.
+    Ohne text (nur custom_category) wird nur der Name der eigenen Kategorie geprueft.
     """
     ignore = _platform_names(conn)
 
     # 1) Fundstellen im Text und ggf. in der eigenen Kategorie suchen
     findings: list[FindingOut] = []
-    fields = {"text": req.text, "custom_category": req.custom_category or ""}
+    fields = {"text": req.text or "", "custom_category": req.custom_category or ""}
     for field, value in fields.items():
-        for f in anonymize.find_pii(value, ignore):
-            findings.append(FindingOut(
-                field=field, type=f.type, text=f.text, start=f.start, end=f.end,
-                suggestion=f.suggestion, auto_masked=f.type in anonymize.HARD_PII_TYPES,
-            ))
+        findings += _findings_out(field, anonymize.find_pii(value, ignore))
 
     # 2) Hinweise formulieren: pro Typ nur EINEN Hinweis (nicht bei 3 Namen dreimal)
     warnings: list[CheckWarning] = []
-    if len(req.text.strip()) < MIN_TEXT_LENGTH:
+    if req.text is not None and len(req.text.strip()) < MIN_TEXT_LENGTH:
         warnings.append(CheckWarning(
             code="too_short",
             message=f"Deine Geschichte ist noch sehr kurz. Sie braucht mindestens {MIN_TEXT_LENGTH} Zeichen.",
@@ -88,14 +95,33 @@ def check_story(req: CheckRequest, conn: connection = Depends(get_conn)):
                     "Bitte lies deinen Text selbst noch einmal durch.",
         ))
 
-    # 3) Kategorie-Vorschlaege per Volltextsuche
-    with conn.cursor() as cur:
-        suggestions = [SuggestedCategory(**vars(s)) for s in suggest_categories(cur, req.text)]
+    # 3) Kategorie-Vorschlaege per Volltextsuche (nur wenn ein Text geschickt wurde)
+    suggestions: list[SuggestedCategory] = []
+    if req.text:
+        with conn.cursor() as cur:
+            suggestions = [SuggestedCategory(**vars(s)) for s in suggest_categories(cur, req.text)]
 
     return CheckResponse(
         findings=findings,
         warnings=warnings,
         suggested_categories=suggestions,
+        ner_available=anonymize.model_loaded(),
+    )
+
+
+@router.post("/anonymize", response_model=AnonymizeResponse)
+def anonymize_story(req: AnonymizeRequest, conn: connection = Depends(get_conn)):
+    """Automatisch anonymisieren, wenn die Person ihren Text nicht selbst aendern will.
+
+    Die Funde werden hier NEU gesucht (nicht vom Frontend uebernommen). Ersetzt werden alle
+    ausser denen in keep (Fehlalarme, die die Person abgewaehlt hat). Speichert nichts.
+    """
+    keep = {k.strip().lower() for k in req.keep}  # Vergleich ohne Gross-/Kleinschreibung
+    findings = anonymize.find_pii(req.text, _platform_names(conn))
+    to_replace = [f for f in findings if f.text.strip().lower() not in keep]
+    return AnonymizeResponse(
+        text=anonymize.mask_findings(req.text, to_replace),
+        replaced=_findings_out("text", to_replace),
         ner_available=anonymize.model_loaded(),
     )
 
@@ -180,9 +206,7 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn)):
 
             # 6) Hilfsangebote; passt keins (z. B. nur eigene Kategorie), dann alle zeigen,
             #    damit jede Person nach dem Teilen Hilfe angezeigt bekommt
-            offers = help_offers_for(cur, category_ids) if category_ids else []
-            if not offers:
-                offers = help_offers_for(cur, None)
+            offers = help_offers_for(cur, category_ids, fallback_all=True)
     except errors.ForeignKeyViolation:
         # z. B. gender_id = 999: die DB lehnt unbekannte IDs ab -> verstaendliche Antwort statt 500
         raise HTTPException(status_code=422, detail="Eine der gewaehlten Antworten gibt es nicht.")
@@ -229,15 +253,8 @@ def list_stories(
     offset: int = Query(default=0, ge=0),
     conn: connection = Depends(get_conn),
 ):
-    """Liste veroeffentlichter Geschichten mit Filtern, Freitextsuche und Seiten."""
+    """Liste veroeffentlichter Geschichten mit Filtern und Seiten, neueste zuerst."""
     where, params = filters.where()
-
-    # Sortierung: bei Freitextsuche die passendsten zuerst, sonst die neuesten
-    if filters.q:
-        order = "ts_rank(s.search_vector, websearch_to_tsquery('german', %s)) DESC, s.id DESC"
-        order_params = [filters.q]
-    else:
-        order, order_params = "s.created_on DESC, s.id DESC", []
 
     with conn.cursor() as cur:
         cur.execute(f"SELECT count(*) FROM story s WHERE {where}", params)
@@ -248,10 +265,10 @@ def list_stories(
             SELECT s.id, s.text, s.created_on, {CATEGORIES_SQL}, {PLATFORMS_SQL}
             FROM story s
             WHERE {where}
-            ORDER BY {order}
+            ORDER BY s.created_on DESC, s.id DESC
             LIMIT %s OFFSET %s
             """,
-            params + order_params + [limit, offset],
+            params + [limit, offset],
         )
         items = [
             StorySummary(id=r[0], preview=_preview(r[1]), created_on=r[2],

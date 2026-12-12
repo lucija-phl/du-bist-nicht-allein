@@ -5,7 +5,7 @@ Ausfuehren im Ordner backend/:  python -m pytest
 import pytest
 
 from app.services import anonymize
-from app.services.anonymize import find_pii, mask_hard_pii
+from app.services.anonymize import Finding, find_pii, mask_findings, mask_hard_pii
 
 
 def types(text: str, ignore: set[str] | None = None) -> list[str]:
@@ -46,6 +46,26 @@ def test_sicherheitsnetz_ersetzt_keine_woerter():
     # Woerter wie "Hoffnung" oder Orte bleiben unveraendert
     text = "Ich hatte keine Hoffnung mehr, als ich in Berlin bei Anna war."
     assert mask_hard_pii(text) == text
+
+
+# ---------------------------------------------------------------------------
+# Automatisch anonymisieren (mask_findings): ersetzt genau die uebergebenen Funde
+# ---------------------------------------------------------------------------
+def test_mask_findings_ersetzt_mehrere_funde():
+    text = "Anna wohnt in Leipzig."
+    funde = [Finding("PERSON", "Anna", 0, 4, "[PERSON]"), Finding("ORT", "Leipzig", 14, 21, "[ORT]")]
+    # Reihenfolge der Funde egal, Positionen duerfen sich nicht verschieben
+    assert mask_findings(text, list(reversed(funde))) == "[PERSON] wohnt in [ORT]."
+
+
+def test_mask_findings_name_zweimal():
+    text = "Anna schrieb, dann rief Anna an."
+    funde = [Finding("PERSON", "Anna", 0, 4, "[PERSON]"), Finding("PERSON", "Anna", 24, 28, "[PERSON]")]
+    assert mask_findings(text, funde) == "[PERSON] schrieb, dann rief [PERSON] an."
+
+
+def test_mask_findings_ohne_funde():
+    assert mask_findings("Nichts zu ersetzen.", []) == "Nichts zu ersetzen."
 
 
 # ---------------------------------------------------------------------------

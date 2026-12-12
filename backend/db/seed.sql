@@ -48,8 +48,11 @@ ON CONFLICT DO NOTHING;
 -- ---------------------------------------------------------------------------
 -- Keywords pro Kategorie. Postgres reduziert sie auf Wortstaemme:
 -- "verfolgen" trifft auch "Verfolgung" (beides -> verfolg).
--- ACHTUNG: Partizipien werden NICHT gekuerzt ("verfolgt" bleibt verfolgt).
--- Deshalb Partizip UND Grundform eintragen, z. B. "verfolgt" und "verfolgen".
+-- Partizipien werden NICHT gekuerzt ("verfolgt" bleibt verfolgt). Die Vorschlaege
+-- (app/services/categorize.py) vergleichen Einzelwoerter deshalb per Praefix in beide
+-- Richtungen ab 5 Zeichen: "verfolgt" trifft dadurch auch "Verfolgung".
+-- Beide Formen trotzdem eintragen bei Partizipien mit "ge-" ("gemobbt" und "mobben")
+-- und bei kurzen Staemmen unter 5 Zeichen ("Hass" und "Hasskommentare").
 -- Pruefen mit: SELECT to_tsvector('german', 'Wort');
 -- Zuordnung ueber den Kategorie-Namen statt ueber feste IDs.
 -- ---------------------------------------------------------------------------

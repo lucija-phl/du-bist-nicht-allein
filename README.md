@@ -59,7 +59,12 @@ Das Skript lässt sich gefahrlos mehrfach ausführen: Vorhandene Tabellen und Ei
 Neue Keywords oder Kategorien also einfach in `seed.sql` ergänzen und das Skript erneut ausführen.
 
 **Tipp für Keywords:** Postgres kürzt Wörter auf ihren Stamm, „verfolgen“ und „Verfolgung“ werden beide zu `verfolg`.
-Partizipien wie „verfolgt“ bleiben aber unverändert. Deshalb beide Formen eintragen („verfolgt“ und „verfolgen“).
+Partizipien wie „verfolgt“ bleiben unverändert. Die Vorschläge vergleichen einzelne Wörter deshalb zusätzlich über den Wortanfang (ab 5 Zeichen), so trifft „verfolgt“ auch „Verfolgung“.
+In diesen Fällen trotzdem beide Formen eintragen:
+- Partizipien mit „ge-“ („gemobbt“ und „mobben“)
+- kurze Stämme unter 5 Zeichen („Hass“ und „Hasskommentare“)
+
+Phrasen mit kleinen Füllwörtern wie „in meinem Namen“ müssen wortgenau im Text stehen.
 Den Stamm eines Wortes zeigt: `SELECT to_tsvector('german', 'Wort');`
 
 ## API-Überblick
@@ -69,16 +74,30 @@ Alle Details (Felder, Beispiele, Ausprobieren) unter http://127.0.0.1:8000/docs.
 | Endpunkt | Wofür |
 |---|---|
 | `GET /options` | Alle Auswahlwerte für das Formular |
-| `GET /help-offers?category_id=..` | Hilfsangebote zu Kategorien |
-| `POST /stories/check` | Geschichte vor dem Veröffentlichen prüfen (Hinweise + Kategorie-Vorschläge), speichert nichts |
-| `POST /stories` | Geschichte speichern (Mail/Telefon werden automatisch ersetzt), liefert passende Hilfsangebote |
-| `GET /stories` | Liste mit Vorschau, Filtern, Freitextsuche (`q`) und Seiten (`limit`, `offset`) |
+| `GET /help-offers?category_id=..` | Hilfsangebote zu Kategorien. Passt keins (z. B. nur „Sonstige“), kommen alle |
+| `POST /stories/check` | Geschichte oder nur eigene Kategorie prüfen (Hinweise + Kategorie-Vorschläge), speichert nichts |
+| `POST /stories/anonymize` | Text automatisch anonymisieren (alle Funde außer denen in `keep`), speichert nichts |
+| `POST /stories` | Geschichte speichern und veröffentlichen (Mail/Telefon werden immer ersetzt), liefert passende Hilfsangebote |
+| `GET /stories` | Liste mit Vorschau, Filtern und Seiten (`limit`, `offset`), neueste zuerst |
 | `GET /stories/{id}` | Eine vollständige Geschichte mit allen Angaben |
 | `GET /stats?group_by=..` | Zahlen für die Grafiken, mit denselben Filtern wie `GET /stories` |
 
-Filter für `GET /stories` und `GET /stats`: `category_id`, `platform_id`, `gender_id`, `age_group_id`, `perpetrator_relation_id`, `time_since_id`, `only_digital`, `q`.
+Filter für `GET /stories` und `GET /stats`: `category_id`, `platform_id`, `gender_id`, `age_group_id`, `perpetrator_relation_id`, `time_since_id`, `only_digital`.
 Mehrere Werte desselben Filters sind ODER-verknüpft (`platform_id=1&platform_id=3`), verschiedene Filter UND-verknüpft.
 Selbst eingetragene Kategorien erscheinen öffentlich als „Sonstige“.
+
+## Ablauf im Frontend (Geschichte teilen)
+
+| Schritt | Endpunkt |
+|---|---|
+| 0. Formular laden | `GET /options`: Auswahlwerte für Alter, Geschlecht, Plattformen usw. |
+| 1. Geschichte schreiben → „Weiter“ | `POST /stories/check` mit `{"text": "..."}`. `findings` enthält Typ, Text und Position (`start`/`end`) zum Hervorheben, `warnings` die Hinweistexte. |
+| 2a. Person ändert den Text → „Weiter“ | wieder `POST /stories/check` (beliebig oft) |
+| 2b. Person ändert nicht → automatisch anonymisieren | `POST /stories/anonymize` mit `{"text": "...", "keep": ["Hoffnung"]}`. In `keep` stehen Funde, die die Person als Fehlalarm abgewählt hat. Den neuen `text` vor dem Weitergehen anzeigen. |
+| 3. Kategorien wählen | Vorschläge stehen in `suggested_categories` der letzten `/stories/check`-Antwort. Platzhalter wie `[PERSON]` stören die Vorschläge nicht. Alle Kategorien kommen aus `GET /options`. |
+| 3b. Eigene Kategorie → „Weiter“ | `POST /stories/check` mit nur `{"custom_category": "..."}`. Steht darin z. B. ein Name, kommt der Hinweis `custom_category_pii`. |
+| 4. Hilfsangebote | `GET /help-offers?category_id=1&category_id=4`. Bei nur eigener Kategorie ohne Parameter aufrufen, dann kommen alle. |
+| 5. „Absenden“ | `POST /stories` mit Text, Antworten, `category_ids` und `custom_category`. Die Geschichte ist sofort veröffentlicht. |
 
 ## Prüfmodul (Anonymisierung) und Tests
 
@@ -86,7 +105,8 @@ Selbst eingetragene Kategorien erscheinen öffentlich als „Sonstige“.
 - **Hinweise** auf Namen, Orte, Organisationen (spaCy-Modell `de_core_news_md`) sowie Mailadressen, Telefonnummern, Links und @Handles
 - **Kategorie-Vorschläge** über die Postgres-Volltextsuche, jeweils mit den Keywords, die getroffen haben
 
-Beim Speichern werden später nur Mailadressen und Telefonnummern automatisch ersetzt.
+`POST /stories/anonymize` ersetzt auf Wunsch alle Funde (z. B. durch `[PERSON]`, `[ORT]`), außer den abgewählten.
+Beim Speichern werden zusätzlich immer Mailadressen und Telefonnummern ersetzt, auch wenn das Frontend den Anonymisieren-Schritt überspringt.
 
 Das Sprachmodell steht in `requirements.txt` (ca. 50 MB). Nach einem `git pull` deshalb einmal erneut installieren:
 

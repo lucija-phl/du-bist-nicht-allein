@@ -1,7 +1,9 @@
 """Pruefmodul fuer potenziell doxxende Inhalte.
 
-Zwei getrennte Aufgaben:
+Aufgaben:
 - find_pii():      findet Fundstellen und liefert HINWEISE (Regex + spaCy). Die Person entscheidet selbst.
+- mask_findings(): ersetzt ausgewaehlte Funde, z. B. wenn die Person "automatisch anonymisieren" waehlt
+                   (Fehlalarme wie "Hoffnung" kann sie vorher abwaehlen).
 - mask_hard_pii(): kleines Sicherheitsnetz beim Speichern. Ersetzt NUR Mailadressen und
                    Telefonnummern (nur Regex, kein spaCy -> keine Fehler wie "Hoffnung" als Ort).
 """
@@ -145,10 +147,15 @@ def find_pii(text: str, ignore: set[str] | None = None) -> list[Finding]:
     return _remove_overlaps(_find_regex(text) + _find_entities(text, ignore))
 
 
+def mask_findings(text: str, findings: list[Finding]) -> str:
+    """Ersetzt die uebergebenen Funde durch ihren Vorschlag (z. B. "[PERSON]")."""
+    # von hinten ersetzen, damit sich die Positionen davor nicht verschieben
+    for f in sorted(findings, key=lambda f: f.start, reverse=True):
+        text = text[: f.start] + f.suggestion + text[f.end:]
+    return text
+
+
 def mask_hard_pii(text: str) -> str:
     """Sicherheitsnetz: ersetzt NUR Mailadressen und Telefonnummern (kein spaCy)."""
     hard = [f for f in _remove_overlaps(_find_regex(text)) if f.type in HARD_PII_TYPES]
-    # von hinten ersetzen, damit sich die Positionen davor nicht verschieben
-    for f in sorted(hard, key=lambda f: f.start, reverse=True):
-        text = text[: f.start] + f.suggestion + text[f.end:]
-    return text
+    return mask_findings(text, hard)

@@ -38,8 +38,22 @@ def get_options(conn: connection = Depends(get_conn)):
         )
 
 
-def help_offers_for(cur: cursor, category_ids: list[int] | None) -> list[HelpOffer]:
-    """Hilfsangebote zu Kategorien (None/leer: alle). Wird auch nach dem Speichern genutzt."""
+def help_offers_for(
+    cur: cursor, category_ids: list[int] | None, fallback_all: bool = False
+) -> list[HelpOffer]:
+    """Hilfsangebote zu Kategorien (None/leer: alle).
+
+    fallback_all=True: passt zu keiner Kategorie ein Angebot (z. B. nur "Sonstige"),
+    werden alle Angebote geliefert, damit niemand ohne Hilfe-Hinweis bleibt.
+    """
+    offers = _query_help_offers(cur, category_ids)
+    if not offers and fallback_all:
+        offers = _query_help_offers(cur, None)
+    return offers
+
+
+def _query_help_offers(cur: cursor, category_ids: list[int] | None) -> list[HelpOffer]:
+    """Die eigentliche Abfrage: Angebote zu den Kategorien, ohne Kategorien alle."""
     if category_ids:
         # DISTINCT: ein Angebot, das zu mehreren Kategorien passt, nur einmal liefern.
         # Die IDs gehen als Parameter (%s) an die DB, nie direkt in den SQL-Text.
@@ -64,6 +78,9 @@ def get_help_offers(
     category_id: list[int] | None = Query(default=None),
     conn: connection = Depends(get_conn),
 ):
-    """Hilfsangebote zu den gewaehlten Kategorien (ohne Parameter: alle)."""
+    """Hilfsangebote zu den gewaehlten Kategorien (Seite nach "Weiter").
+
+    Ohne Parameter oder ohne passendes Angebot (z. B. nur "Sonstige"): alle Angebote.
+    """
     with conn.cursor() as cur:
-        return help_offers_for(cur, category_id)
+        return help_offers_for(cur, category_id, fallback_all=True)

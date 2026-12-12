@@ -29,8 +29,6 @@ class StoryFilters:
         perpetrator_relation_id: list[int] | None = Query(default=None),
         time_since_id: list[int] | None = Query(default=None),
         only_digital: bool | None = Query(default=None),
-        q: str | None = Query(default=None, max_length=200,
-                              description='Freitextsuche, z. B. verfolgt oder "Standort geteilt"'),
     ):
         self.category_id = category_id
         self.platform_id = platform_id
@@ -39,7 +37,6 @@ class StoryFilters:
         self.perpetrator_relation_id = perpetrator_relation_id
         self.time_since_id = time_since_id
         self.only_digital = only_digital
-        self.q = q.strip() if q and q.strip() else None
 
     def where(self) -> tuple[str, list]:
         """Baut die WHERE-Bedingung fuer die Tabelle story (Alias s) und die Parameter dazu.
@@ -77,10 +74,5 @@ class StoryFilters:
                 "WHERE sp.story_id = s.id AND sp.platform_id = ANY(%s))"
             )
             params.append(self.platform_id)
-
-        # Freitextsuche ueber die vorberechnete Spalte (nutzt den GIN-Index)
-        if self.q:
-            parts.append("s.search_vector @@ websearch_to_tsquery('german', %s)")
-            params.append(self.q)
 
         return " AND ".join(parts), params
