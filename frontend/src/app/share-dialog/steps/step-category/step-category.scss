@@ -47,18 +47,18 @@
 // Unterkategorie: kleinere, schlankere Pill, umrandet in der Farbe ihrer Hauptkategorie
 .pill.sub {
   position: relative;
-  min-height: 32px;
-  padding: 4px 12px;
+  min-height: 28px;
+  padding: 3px 10px;
   border: 1.5px solid var(--pill-color, var(--text-muted));
-  border-radius: 16px;
+  border-radius: 14px;
   font-size: 13px;
   font-weight: 400;
 
-  // Beruehrflaeche trotzdem 44px hoch (32px + 2 x 6px)
+  // Beruehrflaeche trotzdem 44px hoch (28px + 2 x 8px)
   &::after {
     content: '';
     position: absolute;
-    inset: -6px 0;
+    inset: -8px 0;
   }
 
   &.selected {

@@ -206,3 +206,24 @@ def test_begriff_aus_der_datenbank(modell):
     # Woerter aus der Datenbank (Kategorien, Keywords) kommen ueber ignore dazu
     text = "Danach kam ein riesiger Flamewar gegen mich."
     assert all(text_ != "Flamewar" for _, text_ in pairs(text, {"flamewar"}))
+
+
+# ---------------------------------------------------------------------------
+# Namen, die spaCys Namenserkennung uebersieht (Wortart ist aber "Eigenname")
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("text", [
+    "Paul macht Cybermobbing.",
+    "Seit Monaten schreibt mir Paul jeden Tag Nachrichten.",
+    "paul hat mir geschrieben.",
+])
+def test_uebersehener_name_wird_gefunden(modell, text):
+    assert [(f.type, f.text.lower()) for f in find_pii(text)] == [("PERSON", "paul")]
+
+
+@pytest.mark.parametrize("text", [
+    "Ein Scammer hat mich angeschrieben.",
+    "Jemand hat mit Face-Swap ein Video von mir gemacht.",
+    "Beim Online-Spielen wurde ich beleidigt.",
+])
+def test_weitere_fachbegriffe_kein_name(modell, text):
+    assert find_pii(text) == []

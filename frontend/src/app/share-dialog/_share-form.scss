@@ -127,18 +127,19 @@ input:focus-visible + .checkbox {
 .pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
+// Antwort-Pillen kompakt, Rand eng am Text (32 px hoch, ueber der Mindestgroesse fuer Tippziele)
 .pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 8px 13px;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
   border: 1px solid var(--text-muted);
-  border-radius: 22px;
+  border-radius: 16px;
   background: none;
   font-size: 14px;
   font-weight: 500;

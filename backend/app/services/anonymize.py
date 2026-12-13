@@ -69,6 +69,7 @@ TERMS = {
     "fakeprofil", "fake-account", "revenge porn", "upskirting", "bodyshaming", "slutshaming", "outing",
     "swatting", "spyware", "stalkerware", "hashtag", "story", "stories", "reel", "reels", "post", "posts",
     "chat", "chats", "dm", "dms", "selfie", "selfies", "account", "accounts", "profil", "follower",
+    "online-spiel", "scam", "scammer", "face-swap", "faceswap",
 }
 
 # Ab dieser Laenge zaehlen auch Tippfehler ("Cybermobing") und Zusammensetzungen ("Cybermobbingfall")
@@ -177,8 +178,9 @@ def _find_entities(text: str, ignore: set[str]) -> list[Finding]:
         """Token liegt nicht in einem unserer Platzhalter."""
         return not any(s <= token.idx < e for s, e in placeholders)
 
+    doc = _nlp(text)
     findings = []
-    for ent in _nlp(text).ents:
+    for ent in doc.ents:
         if ent.label_ == "MISC":
             findings += _names_in_misc(ent, known, free)
             continue
@@ -193,6 +195,27 @@ def _find_entities(text: str, ignore: set[str]) -> list[Finding]:
             # Plattformen ("Instagram") und Fachbegriffe ("Hate Speech") verraten niemanden -> kein Hinweis
             if text[start:end].lower() not in ignore and not _is_term(text[start:end], known):
                 findings.append(Finding(typ, text[start:end], start, end, f"[{typ}]"))
+    return findings + _missed_names(doc, known, free)
+
+
+def _missed_names(doc, known: set[str], free) -> list[Finding]:
+    """Eigennamen, die die Namenserkennung uebersehen hat, trotzdem als PERSON melden.
+
+    spaCy erkennt die Wortart "Eigenname" (PROPN) zuverlaessiger als die Namen selbst:
+    In "Paul macht Cybermobbing." ist Paul PROPN, aber kein Treffer der Namenserkennung.
+    Aufeinanderfolgende Eigennamen werden zu einem Fund ("Paul Schmidt").
+    """
+    in_entity = {token.i for ent in doc.ents for token in ent}
+    findings, run = [], []
+    for token in list(doc) + [None]:  # None am Ende schliesst die letzte Gruppe ab
+        if (token is not None and token.pos_ == "PROPN" and token.i not in in_entity and free(token)
+                and sum(ch.isalpha() for ch in token.text) >= 2 and not _not_a_name(token, known)):
+            run.append(token)
+            continue
+        if run:
+            start, end = run[0].idx, run[-1].idx + len(run[-1].text)
+            findings.append(Finding("PERSON", doc.text[start:end], start, end, "[PERSON]"))
+            run = []
     return findings
 
 
