@@ -124,3 +124,33 @@ def test_verb_am_satzanfang_kein_name(modell):
 def test_plattformen_werden_ignoriert(modell):
     found = find_pii("Er hat mir auf Instagram geschrieben.", ignore={"instagram"})
     assert all(f.text != "Instagram" for f in found)
+
+
+# ---------------------------------------------------------------------------
+# Platzhalter wie "[PERSON]" sind kein Fund (sonst endlose Pruef-Schleife)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("text", [
+    "Mein Ex Thomas hat Bilder von mir an die Firma Müller GmbH geschickt. Lisa aus Berlin hat geholfen.",
+    "Seit Wochen schreibt mir Thomas Becker auf Instagram und weiß, wo ich in Leipzig wohne.",
+])
+def test_nach_dem_ersetzen_ist_ruhe(modell, text):
+    # hoechstens zweimal ersetzen (spaCy erkennt manche Namen erst im neuen Satz), dann nichts mehr
+    for _ in range(2):
+        text = mask_findings(text, find_pii(text, {"instagram"}))
+    assert find_pii(text, {"instagram"}) == []
+    assert "]PERSON]" not in text and "[[" not in text
+
+
+def test_platzhalter_in_jeder_schreibweise_kein_fund(modell):
+    text = "Mein Ex [Person] hat mich in [ort] bedroht, [PERSON] auch, Firma [ORGANISATION]."
+    assert find_pii(text) == []
+
+
+def test_name_neben_platzhalter_wird_gefunden(modell):
+    found = find_pii("Mein Ex hat mich bedroht, [PERSON] Becker auch.")
+    assert [(f.type, f.text) for f in found] == [("PERSON", "Becker")]
+
+
+def test_satzzeichen_teilen_keinen_ort(modell):
+    found = find_pii("Ich war mit Anna in St. Pauli.")
+    assert ("ORT", "St. Pauli") in [(f.type, f.text) for f in found]

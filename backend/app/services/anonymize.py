@@ -37,6 +37,10 @@ NAME_LIKE_POS = {"PROPN", "NOUN", "X"}
 # Typen, die das Sicherheitsnetz beim Speichern automatisch ersetzt
 HARD_PII_TYPES = {"EMAIL", "TELEFON"}
 
+# Unsere eigenen Platzhalter (z. B. "[PERSON]"). spaCy haelt Teile davon sonst fuer Namen
+# ("[" als Person, "ORT" als Organisation); dann wuerde nach jedem Ersetzen erneut etwas gefunden.
+PLACEHOLDER_RE = re.compile(r"\[(?:PERSON|ORT|ORGANISATION|EMAIL|TELEFON|LINK|HANDLE)\]", re.IGNORECASE)
+
 
 @dataclass
 class Finding:
@@ -98,21 +102,49 @@ def _find_entities(text: str, ignore: set[str]) -> list[Finding]:
     """Personen, Orte, Organisationen per spaCy (Named Entity Recognition)."""
     if _nlp is None:
         return []
+    placeholders = [(m.start(), m.end()) for m in PLACEHOLDER_RE.finditer(text)]
+
+    def free(token) -> bool:
+        """Token liegt nicht in einem unserer Platzhalter."""
+        return not any(s <= token.idx < e for s, e in placeholders)
+
     findings = []
     for ent in _nlp(text).ents:
         if ent.label_ == "MISC":
-            findings += _names_in_misc(ent, ignore)
+            findings += _names_in_misc(ent, ignore, free)
             continue
         typ = SPACY_LABELS.get(ent.label_)
-        if not typ or not any(t.pos_ in NAME_LIKE_POS for t in ent):
-            continue  # kein Name/Ort/Organisation oder nur ein Verb wie "Schreibt"
-        # Plattformnamen wie "Instagram" verraten niemanden -> kein Hinweis
-        if ent.text.strip().lower() not in ignore:
-            findings.append(Finding(typ, ent.text, ent.start_char, ent.end_char, f"[{typ}]"))
+        if not typ:
+            continue
+        # Treffer an Platzhaltern aufteilen: "[PERSON] Becker" -> "Becker"
+        for run in _runs(ent, free):
+            if not any(t.pos_ in NAME_LIKE_POS for t in run):
+                continue  # nur ein Verb wie "Schreibt"
+            start, end = run[0].idx, run[-1].idx + len(run[-1].text)
+            # Plattformnamen wie "Instagram" verraten niemanden -> kein Hinweis
+            if text[start:end].lower() not in ignore:
+                findings.append(Finding(typ, text[start:end], start, end, f"[{typ}]"))
     return findings
 
 
-def _names_in_misc(ent, ignore: set[str]) -> list[Finding]:
+def _runs(ent, free) -> list[list]:
+    """Zusammenhaengende Tokens eines Treffers, die free() erfuellen, ohne Satzzeichen am Rand."""
+    runs, run = [], []
+    for token in list(ent) + [None]:  # None am Ende schliesst die letzte Gruppe ab
+        if token is not None and free(token):
+            run.append(token)
+            continue
+        while run and run[0].is_punct:
+            run.pop(0)
+        while run and run[-1].is_punct:
+            run.pop()
+        if run:
+            runs.append(run)
+        run = []
+    return runs
+
+
+def _names_in_misc(ent, ignore: set[str], free=lambda token: True) -> list[Finding]:
     """Namen in MISC-Treffern finden.
 
     spaCy erkennt "Mein Ex Thomas Becker" oft als Ganzes als MISC statt "Thomas Becker" als PER.
@@ -121,7 +153,7 @@ def _names_in_misc(ent, ignore: set[str]) -> list[Finding]:
     """
     findings, run = [], []
     for token in list(ent) + [None]:  # None am Ende schliesst die letzte Gruppe ab
-        if token is not None and token.pos_ == "PROPN" and token.text.lower() not in ignore:
+        if token is not None and token.pos_ == "PROPN" and free(token) and token.text.lower() not in ignore:
             run.append(token)
             continue
         if run:
