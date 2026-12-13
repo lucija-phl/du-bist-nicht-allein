@@ -20,6 +20,15 @@ class CategoryOption(Option):
     description: str | None = None
 
 
+class CategoryGroup(CategoryOption):
+    """Hauptkategorie mit ihren Unterkategorien.
+
+    Gewaehlt werden die Unterkategorien. Hat eine Hauptkategorie keine (z. B. "Sonstige"),
+    wird sie selbst gewaehlt.
+    """
+    subcategories: list[CategoryOption]
+
+
 class OptionsResponse(BaseModel):
     """Alle Auswahlwerte, die das Formular zum Teilen einer Geschichte braucht."""
     genders: list[Option]
@@ -30,7 +39,7 @@ class OptionsResponse(BaseModel):
     help_sources: list[Option]     # Hilfe-Tabelle: Zeilen (Familie, Polizei, ...)
     help_ratings: list[Option]     # Hilfe-Tabelle: Spalten (hat geholfen, ...)
     platforms: list[Option]        # max. 3
-    categories: list[CategoryOption]  # nur freigegebene Kategorien, max. 3
+    categories: list[CategoryGroup]  # Hauptkategorien mit Unterkategorien (nur freigegebene), max. 3
 
 
 class HelpOffer(BaseModel):
@@ -74,7 +83,8 @@ class CheckWarning(BaseModel):
 
 class SuggestedCategory(BaseModel):
     id: int
-    name: str
+    name: str                    # Unterkategorie (bzw. "Sonstige")
+    parent: str | None           # Hauptkategorie, z. B. "Cybermobbing" fuer "Beleidigung"
     matched_keywords: list[str]  # erklaert, warum die Kategorie vorgeschlagen wird
     rank: float                  # Anzahl getroffener Keywords (je hoeher, desto passender)
 
@@ -122,7 +132,9 @@ class StoryCreate(BaseModel):
     ongoing: bool | None = None         # true = dauert noch an
     time_since_id: int | None = None    # nur, wenn ongoing nicht true ist
     frequency_id: int | None = None
-    category_ids: list[int] = []        # gewaehlte Kategorien (Vorschlaege und/oder eigene Auswahl)
+    # gewaehlte Unterkategorien (Vorschlaege und/oder eigene Auswahl); eine Hauptkategorie nur,
+    # wenn sie keine Unterkategorien hat ("Sonstige")
+    category_ids: list[int] = []
     custom_category: str | None = None  # selbst eingetragene Kategorie (optional, zaehlt zu den max. 3)
     help: list[HelpAnswer] = []         # Hilfe-Tabelle, jede Stelle hoechstens einmal
     platform_ids: list[int] = []        # max. 3
@@ -188,7 +200,8 @@ class StoryCreated(BaseModel):
     id: int
     text: str            # so wie gespeichert (Mail/Telefon ggf. ersetzt)
     masked: bool         # true = das Sicherheitsnetz hat etwas ersetzt
-    categories: list[str]  # oeffentliche Namen (eigene, nicht freigegebene -> "Sonstige")
+    categories: list[str]     # Hauptkategorien (eigene, nicht freigegebene -> "Sonstige")
+    subcategories: list[str]  # Unterkategorien (eigene erscheinen hier nicht)
     help_offers: list[HelpOffer]  # passende Hilfsangebote zu den Kategorien
     # Nur EINMAL in dieser Antwort sichtbar (die DB speichert nur den Hash).
     # Das Frontend muss ihn der Person anzeigen, damit sie die Geschichte spaeter loeschen kann.
@@ -209,7 +222,8 @@ class DeleteResponse(BaseModel):
 
 # ---------------------------------------------------------------------------
 # Lesen: GET /stories, GET /stories/{id}
-# Kategorien kommen immer mit oeffentlichem Namen (nicht freigegebene -> "Sonstige")
+# Kategorien kommen immer mit oeffentlichem Namen (nicht freigegebene -> "Sonstige"):
+# categories = Hauptkategorien, subcategories = Unterkategorien
 # ---------------------------------------------------------------------------
 class StorySummary(BaseModel):
     """Ein Eintrag in der Liste (knapp, damit die Liste schnell laedt)."""
@@ -217,6 +231,7 @@ class StorySummary(BaseModel):
     preview: str          # Anfang des Textes
     created_on: date
     categories: list[str]
+    subcategories: list[str]
     platforms: list[str]
 
 
@@ -224,8 +239,9 @@ class CloudPoint(BaseModel):
     """Ein Punkt der Wolke: nur was zum Zeichnen noetig ist. Den Text holt das Frontend
     erst beim Klick ueber GET /stories/{id} (spart Datenmenge beim Laden der Seite)."""
     id: int
-    categories: list[str]  # bestimmt, in welcher Wolke der Punkt liegt
-    created_on: date       # fuer die Listenansicht
+    categories: list[str]     # Hauptkategorien: bestimmen, in welcher Wolke der Punkt liegt
+    subcategories: list[str]  # fuer die Anzeige in der Liste
+    created_on: date          # fuer die Listenansicht
 
 
 class StoryList(BaseModel):
@@ -254,6 +270,7 @@ class StoryDetail(BaseModel):
     time_since: str | None
     frequency: str | None
     categories: list[str]
+    subcategories: list[str]
     platforms: list[str]
     help: list[HelpAnswerOut]
 
@@ -262,7 +279,9 @@ class StoryDetail(BaseModel):
 # Grafiken: GET /stats
 # ---------------------------------------------------------------------------
 StatsDimension = Literal[
-    "category", "platform",                                       # Mehrfachauswahl
+    "category",     # Hauptkategorien
+    "subcategory",  # Unterkategorien (und "Sonstige"); mit category_id-Filter z. B. nur Cybermobbing
+    "platform",                                                   # Mehrfachauswahl
     "gender", "age_group", "perpetrator_relation", "time_since", "frequency",  # Einfachauswahl
     "only_digital", "ongoing",                                    # ja/nein
     "help_source",  # wie oft jede Hilfe-Stelle genutzt wurde (ohne "nicht in Anspruch genommen")

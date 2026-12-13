@@ -9,12 +9,15 @@ Kombination:
 """
 from fastapi import Query
 
-# Bildet jede Kategorie auf ihre OEFFENTLICHE id ab: nicht freigegebene (eigene)
-# Kategorien zaehlen als "Sonstige". Wird von Filter und Statistik genutzt.
-PUBLIC_CATEGORY_ID = (
-    "CASE WHEN c.approved THEN c.id "
-    "ELSE (SELECT id FROM category WHERE name = 'Sonstige') END"
-)
+# id von "Sonstige" (Hauptkategorie ohne Unterkategorien, sammelt auch eigene Kategorien)
+SONSTIGE_ID = "(SELECT id FROM category WHERE name = 'Sonstige' AND parent_id IS NULL)"
+
+# Bausteine fuer eine Zeile c der Tabelle category, auf die eine Geschichte zeigt
+# (Unterkategorie, "Sonstige" oder eine eigene Kategorie). Von Filter, Liste und Statistik genutzt.
+# Oeffentliche id der gewaehlten Kategorie: nicht freigegebene (eigene) zaehlen als "Sonstige"
+PUBLIC_CATEGORY_ID = f"CASE WHEN c.approved THEN c.id ELSE {SONSTIGE_ID} END"
+# Oeffentliche id der Hauptkategorie: bei Unterkategorien die uebergeordnete
+PUBLIC_MAIN_ID = f"CASE WHEN c.approved THEN COALESCE(c.parent_id, c.id) ELSE {SONSTIGE_ID} END"
 
 # Bewertung in der Hilfe-Tabelle, die "Stelle nicht genutzt" bedeutet
 NOT_USED_RATING = "nicht in Anspruch genommen"
@@ -27,7 +30,10 @@ class StoryFilters:
 
     def __init__(
         self,
-        category_id: list[int] | None = Query(default=None, description="Kategorie(n), ODER-verknuepft"),
+        category_id: list[int] | None = Query(
+            default=None,
+            description="Haupt- oder Unterkategorie(n), ODER-verknuepft. Eine Hauptkategorie "
+                        "trifft alle Geschichten ihrer Unterkategorien"),
         platform_id: list[int] | None = Query(default=None, description="Plattform(en), ODER-verknuepft"),
         gender_id: list[int] | None = Query(default=None),
         age_group_id: list[int] | None = Query(default=None),
@@ -78,11 +84,12 @@ class StoryFilters:
 
         # Mehrfachauswahl ueber Verknuepfungstabellen: "gibt es eine passende Verknuepfung?"
         if self.category_id:
+            # passt, wenn die Unterkategorie ODER ihre Hauptkategorie gesucht ist
             parts.append(
                 "EXISTS (SELECT 1 FROM story_category sc JOIN category c ON c.id = sc.category_id "
-                f"WHERE sc.story_id = s.id AND {PUBLIC_CATEGORY_ID} = ANY(%s))"
+                f"WHERE sc.story_id = s.id AND ({PUBLIC_CATEGORY_ID} = ANY(%s) OR {PUBLIC_MAIN_ID} = ANY(%s)))"
             )
-            params.append(self.category_id)
+            params += [self.category_id, self.category_id]
         if self.platform_id:
             parts.append(
                 "EXISTS (SELECT 1 FROM story_platform sp "

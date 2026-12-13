@@ -15,7 +15,7 @@ from app.models import (
 from app.routers.options import help_offers_for
 from app.services import anonymize, delete_code
 from app.services.categorize import suggest_categories
-from app.services.story_filters import StoryFilters
+from app.services.story_filters import PUBLIC_MAIN_ID, SONSTIGE_ID, StoryFilters
 
 router = APIRouter(prefix="/stories", tags=["stories"])
 
@@ -134,16 +134,33 @@ def anonymize_story(req: AnonymizeRequest, conn: connection = Depends(get_conn, 
 def _get_or_create_category(cur: cursor, name: str) -> int:
     """Eigene Kategorie: vorhandene nutzen (Gross-/Kleinschreibung egal), sonst neu anlegen.
 
-    Neue Kategorien sind nicht freigegeben (approved = false) -> oeffentlich als "Sonstige".
+    Neue Kategorien sind nicht freigegeben (approved = false) und haengen unter "Sonstige"
+    -> oeffentlich als "Sonstige".
     """
     # ON CONFLICT greift auch beim Index auf lower(name) -> keine Dublette
     cur.execute(
-        "INSERT INTO category (name, user_created, approved) VALUES (%s, true, false) "
-        "ON CONFLICT DO NOTHING",
+        "INSERT INTO category (name, parent_id, user_created, approved) "
+        f"VALUES (%s, {SONSTIGE_ID}, true, false) ON CONFLICT DO NOTHING",
         (name,),
     )
     cur.execute("SELECT id FROM category WHERE lower(name) = lower(%s)", (name,))
     return cur.fetchone()[0]
+
+
+def _check_selectable(cur: cursor, category_ids: list[int]) -> None:
+    """Waehlbar sind nur freigegebene Kategorien ohne Unterkategorien: Unterkategorien und
+    "Sonstige". Eine Hauptkategorie wie "Cybermobbing" ist zu ungenau -> 422.
+    """
+    if not category_ids:
+        return
+    cur.execute(
+        "SELECT count(*) FROM category c WHERE c.id = ANY(%s) AND c.approved "
+        "AND NOT EXISTS (SELECT 1 FROM category k WHERE k.parent_id = c.id)",
+        (category_ids,),
+    )
+    if cur.fetchone()[0] != len(category_ids):
+        raise HTTPException(status_code=422,
+                            detail="Bitte waehle Unterkategorien (oder \"Sonstige\").")
 
 
 def _link(cur: cursor, table: str, column: str, story_id: int, ids: list[int]) -> None:
@@ -169,7 +186,8 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn, scope=
 
     try:
         with conn.cursor() as cur:
-            # 2) eigene Kategorie finden oder anlegen
+            # 2) Auswahl pruefen, eigene Kategorie finden oder anlegen
+            _check_selectable(cur, story.category_ids)
             category_ids = list(story.category_ids)
             if custom:
                 custom_id = _get_or_create_category(cur, custom)
@@ -209,12 +227,9 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn, scope=
             _link(cur, "story_platform", "platform_id", story_id, story.platform_ids)
 
             # 5) oeffentliche Kategorie-Namen (nicht freigegebene -> "Sonstige")
-            cur.execute(
-                "SELECT DISTINCT CASE WHEN approved THEN name ELSE 'Sonstige' END "
-                "FROM category WHERE id = ANY(%s) ORDER BY 1",
-                (category_ids,),
-            )
-            public_names = [r[0] for r in cur.fetchall()]
+            cur.execute(f"SELECT {CATEGORIES_SQL}, {SUBCATEGORIES_SQL} FROM story s WHERE s.id = %s",
+                        (story_id,))
+            main_names, sub_names = cur.fetchone()
 
             # 6) Hilfsangebote; passt keins (z. B. nur eigene Kategorie), dann alle zeigen,
             #    damit jede Person nach dem Teilen Hilfe angezeigt bekommt
@@ -228,7 +243,7 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn, scope=
 
     return StoryCreated(
         id=story_id, text=text, masked=text != story.text,
-        categories=public_names, help_offers=offers, delete_code=code,
+        categories=main_names, subcategories=sub_names, help_offers=offers, delete_code=code,
     )
 
 
@@ -273,11 +288,19 @@ def delete_story(req: DeleteRequest, conn: connection = Depends(get_conn, scope=
 # ---------------------------------------------------------------------------
 PREVIEW_LENGTH = 200  # Zeichen fuer die Vorschau in der Liste
 
-# Teilabfragen fuer die Namen einer Geschichte (s = story). Von Liste und Detail genutzt.
-CATEGORIES_SQL = """ARRAY(
-    SELECT DISTINCT CASE WHEN c.approved THEN c.name ELSE 'Sonstige' END
-    FROM story_category sc JOIN category c ON c.id = sc.category_id
-    WHERE sc.story_id = s.id ORDER BY 1)"""
+# Teilabfragen fuer die Namen einer Geschichte (s = story). Von Speichern, Liste und Detail genutzt.
+# Hauptkategorien (eigene, nicht freigegebene -> "Sonstige"), Reihenfolge wie in seed.sql
+CATEGORIES_SQL = f"""ARRAY(
+    SELECT m.name FROM category m
+    WHERE m.id IN (SELECT {PUBLIC_MAIN_ID}
+                   FROM story_category sc JOIN category c ON c.id = sc.category_id
+                   WHERE sc.story_id = s.id)
+    ORDER BY m.id)"""
+# Unterkategorien; eigene (nicht freigegebene) erscheinen nicht, nur ihre Hauptkategorie "Sonstige"
+SUBCATEGORIES_SQL = """ARRAY(
+    SELECT c.name FROM story_category sc JOIN category c ON c.id = sc.category_id
+    WHERE sc.story_id = s.id AND c.approved AND c.parent_id IS NOT NULL
+    ORDER BY c.id)"""
 PLATFORMS_SQL = """ARRAY(
     SELECT p.name FROM story_platform sp JOIN platform p ON p.id = sp.platform_id
     WHERE sp.story_id = s.id ORDER BY p.name)"""
@@ -314,7 +337,7 @@ def list_stories(
 
         cur.execute(
             f"""
-            SELECT s.id, s.text, s.created_on, {CATEGORIES_SQL}, {PLATFORMS_SQL}
+            SELECT s.id, s.text, s.created_on, {CATEGORIES_SQL}, {SUBCATEGORIES_SQL}, {PLATFORMS_SQL}
             FROM story s
             WHERE {where}
             ORDER BY s.created_on DESC, s.id DESC
@@ -324,7 +347,7 @@ def list_stories(
         )
         items = [
             StorySummary(id=r[0], preview=_preview(r[1]), created_on=r[2],
-                         categories=r[3], platforms=r[4])
+                         categories=r[3], subcategories=r[4], platforms=r[5])
             for r in cur.fetchall()
         ]
     return StoryList(items=items, total=total, limit=limit, offset=offset)
@@ -338,20 +361,23 @@ def cloud_points(
 ):
     """Alle Punkte fuer die Wolke in EINER Antwort: nur id, Kategorien und Datum, kein Text.
 
+    Die Wolke gruppiert nach Hauptkategorie (categories).
+
     Klein genug fuer alle Geschichten auf einmal; den Text laedt das Frontend erst beim Klick.
     """
     where, params = filters.where()
     with conn.cursor() as cur:
         cur.execute(
             f"""
-            SELECT s.id, {CATEGORIES_SQL}, s.created_on
+            SELECT s.id, {CATEGORIES_SQL}, {SUBCATEGORIES_SQL}, s.created_on
             FROM story s
             WHERE {where}
             ORDER BY s.created_on DESC, s.id DESC
             """,
             params,
         )
-        return [CloudPoint(id=r[0], categories=r[1], created_on=r[2]) for r in cur.fetchall()]
+        return [CloudPoint(id=r[0], categories=r[1], subcategories=r[2], created_on=r[3])
+                for r in cur.fetchall()]
 
 
 @router.get("/{story_id}", response_model=StoryDetail)
@@ -363,7 +389,7 @@ def get_story(story_id: int, conn: connection = Depends(get_conn, scope="functio
             f"""
             SELECT s.id, s.text, s.created_on, g.name, a.name, r.name, s.only_digital,
                    s.ongoing, t.name, fr.name,
-                   {CATEGORIES_SQL}, {PLATFORMS_SQL}, {HELP_SQL}
+                   {CATEGORIES_SQL}, {SUBCATEGORIES_SQL}, {PLATFORMS_SQL}, {HELP_SQL}
             FROM story s
             LEFT JOIN gender g               ON g.id = s.gender_id
             LEFT JOIN age_group a            ON a.id = s.age_group_id
@@ -380,6 +406,6 @@ def get_story(story_id: int, conn: connection = Depends(get_conn, scope="functio
     return StoryDetail(
         id=row[0], text=row[1], created_on=row[2], gender=row[3], age_group=row[4],
         perpetrator_relation=row[5], only_digital=row[6], ongoing=row[7],
-        time_since=row[8], frequency=row[9], categories=row[10], platforms=row[11],
-        help=[HelpAnswerOut(**h) for h in row[12]],
+        time_since=row[8], frequency=row[9], categories=row[10], subcategories=row[11],
+        platforms=row[12], help=[HelpAnswerOut(**h) for h in row[13]],
     )

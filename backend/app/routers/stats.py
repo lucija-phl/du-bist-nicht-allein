@@ -5,7 +5,7 @@ from psycopg2.extensions import connection, cursor
 
 from app.db import get_conn
 from app.models import StatsDimension, StatsGroup, StatsResponse
-from app.services.story_filters import HELP_USED, PUBLIC_CATEGORY_ID, StoryFilters
+from app.services.story_filters import HELP_USED, PUBLIC_CATEGORY_ID, PUBLIC_MAIN_ID, StoryFilters
 
 router = APIRouter(tags=["stats"])
 
@@ -111,20 +111,28 @@ def get_stats(
             )
             groups = _rows(cur)
 
-        else:  # category
+        else:  # category (Hauptkategorien) oder subcategory
             # nicht freigegebene (eigene) Kategorien zaehlen als "Sonstige";
-            # DISTINCT, damit eine Geschichte mit 2 eigenen Kategorien nur 1x bei "Sonstige" zaehlt
+            # DISTINCT, damit eine Geschichte nur 1x pro Gruppe zaehlt (z. B. 2 Unterkategorien
+            # derselben Hauptkategorie oder 2 eigene Kategorien)
+            if group_by == "category":
+                public_id = PUBLIC_MAIN_ID
+                groups_cond = "oc.parent_id IS NULL"
+            else:
+                # alle waehlbaren: Unterkategorien und "Sonstige" (Hauptkategorie ohne Unterkategorien)
+                public_id = PUBLIC_CATEGORY_ID
+                groups_cond = "NOT EXISTS (SELECT 1 FROM category k WHERE k.parent_id = oc.id)"
             cur.execute(
                 f"""{with_f}
                 SELECT oc.name, count(DISTINCT x.story_id) FROM category oc
                 LEFT JOIN (
-                    SELECT sc.story_id, {PUBLIC_CATEGORY_ID} AS public_id
+                    SELECT sc.story_id, {public_id} AS public_id
                     FROM story_category sc
                     JOIN category c ON c.id = sc.category_id
                     JOIN f ON f.id = sc.story_id
                 ) x ON x.public_id = oc.id
-                WHERE oc.approved
-                GROUP BY oc.id, oc.name ORDER BY oc.id""",
+                WHERE oc.approved AND {groups_cond}
+                GROUP BY oc.id, oc.name ORDER BY COALESCE(oc.parent_id, oc.id), oc.id""",
                 params,
             )
             groups = _rows(cur)

@@ -51,40 +51,85 @@ INSERT INTO platform (name) VALUES
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- Kategorien (Arten digitaler Gewalt) mit Glossar-Erklaerung
+-- Kategorien (Arten digitaler Gewalt) mit Glossar-Erklaerung, zwei Ebenen.
+-- Hauptkategorien: parent_id = NULL. Reihenfolge = Reihenfolge in Wolke und Grafiken.
 -- ---------------------------------------------------------------------------
 INSERT INTO category (name, description) VALUES
     ('Cybermobbing',
-     'Wenn dich jemand online immer wieder beleidigt, bloßstellt, Gerüchte über dich verbreitet '
-     'oder dich bewusst ausschließt, zum Beispiel in Gruppenchats.'),
-    ('Hassrede & Bedrohung',
+     'Wenn dich jemand online immer wieder beleidigt, bloßstellt, bedroht oder bewusst ausschließt, '
+     'zum Beispiel in Gruppenchats oder Kommentaren.'),
+    ('Hatespeech',
      'Hasserfüllte, abwertende oder hetzende Inhalte gegen dich, oft wegen Herkunft, Geschlecht, '
-     'Religion, Sexualität oder Meinung, bis hin zu Gewalt- oder Morddrohungen.'),
-    ('Cyberstalking & Überwachung',
-     'Wenn dich jemand online verfolgt, dir ständig schreibt oder mit immer neuen Konten auftaucht. '
-     'Auch, wenn jemand dein Handy kontrolliert, deine Nachrichten mitliest oder dich heimlich ortet, '
-     'zum Beispiel mit Spyware oder AirTags.'),
-    ('Bildbasierte sexualisierte Gewalt',
-     'Wenn intime Bilder oder Videos von dir ohne dein Einverständnis gemacht, geteilt oder gefälscht '
-     'werden (Deepfakes). Auch ungewollt zugeschickte sexuelle Bilder oder Nachrichten, zum Beispiel Dickpics.'),
-    ('Sextortion',
-     'Wenn dich jemand mit intimen Bildern oder Videos erpresst, zum Beispiel um Geld oder weitere '
-     'Bilder zu bekommen.'),
-    ('Cybergrooming',
-     'Wenn Erwachsene online gezielt Kontakt zu Kindern oder Jugendlichen aufnehmen, Vertrauen aufbauen '
-     'und sie sexuell manipulieren oder missbrauchen wollen.'),
-    ('Doxxing & Identitätsmissbrauch',
-     'Wenn private Daten wie Adresse, Telefonnummer oder dein echter Name ohne dein Einverständnis '
-     'veröffentlicht werden. Auch, wenn sich jemand als dich ausgibt, zum Beispiel mit einem Fake-Profil '
-     'oder über dein gehacktes Konto.'),
-    -- Sammelkategorie: hierunter erscheinen oeffentlich alle selbst eingetragenen,
-    -- noch nicht freigegebenen Kategorien
+     'Religion, Sexualität oder anderer Merkmale.'),
+    ('Cyberstalking',
+     'Wenn dich jemand online verfolgt, dich ständig kontaktiert, belästigt oder heimlich ortet.'),
+    ('Datenmissbrauch',
+     'Wenn deine Daten oder deine Identität ohne dein Einverständnis veröffentlicht, gestohlen oder '
+     'missbraucht werden.'),
+    ('Bildmissbrauch',
+     'Wenn Bilder oder Videos von dir ohne dein Einverständnis geteilt, verändert oder gefälscht werden.'),
+    ('Sexualisierte Gewalt',
+     'Wenn dich jemand online sexuell erpresst, manipuliert oder ausnutzt.'),
+    -- Sammelkategorie ohne Unterkategorien: wird direkt gewaehlt. Hierunter haengen auch
+    -- alle selbst eingetragenen Kategorien (oeffentlich als "Sonstige")
     ('Sonstige',
      'Alles, was in keine der anderen Kategorien passt. Hier erscheinen auch selbst eingetragene Kategorien.')
 ON CONFLICT DO NOTHING;
 
+-- Unterkategorien: parent_id = Hauptkategorie (Zuordnung ueber den Namen)
+INSERT INTO category (name, parent_id, description)
+SELECT v.name, p.id, v.description
+FROM (VALUES
+    ('Beleidigung', 'Cybermobbing',
+     'Wenn du online beschimpft, lächerlich gemacht oder bloßgestellt wirst.'),
+    ('Ausgrenzung', 'Cybermobbing',
+     'Wenn du gezielt aus Gruppen, Chats oder Communitys ausgeschlossen wirst.'),
+    ('Gewaltandrohung', 'Cybermobbing',
+     'Wenn dir online Gewalt angedroht wird, bis hin zu Mord- oder Vergewaltigungsdrohungen.'),
+    ('Shitstorm', 'Cybermobbing',
+     'Wenn sehr viele Menschen in kurzer Zeit Hass und Beleidigungen gegen dich richten.'),
+    ('Rassismus', 'Hatespeech',
+     'Abwertung oder Hetze wegen deiner Herkunft, Hautfarbe oder Religion.'),
+    ('Frauenhass', 'Hatespeech',
+     'Abwertung, Hetze oder Drohungen, weil du eine Frau bist (Misogynie, Sexismus).'),
+    ('Diskriminierung', 'Hatespeech',
+     'Benachteiligung oder Abwertung wegen eines Merkmals, z. B. Sexualität, Behinderung oder Alter.'),
+    ('Entmenschlichung', 'Hatespeech',
+     'Wenn dir dein Wert als Mensch abgesprochen wird, z. B. durch Vergleiche mit Tieren oder Dingen.'),
+    ('Ortung', 'Cyberstalking',
+     'Wenn jemand heimlich deinen Standort verfolgt oder dein Handy überwacht, z. B. mit Spyware oder AirTags.'),
+    ('Spam', 'Cyberstalking',
+     'Wenn du mit Nachrichten, Anrufen oder Kontaktversuchen überflutet wirst, oft über immer neue Konten.'),
+    ('Belästigung', 'Cyberstalking',
+     'Wenn dich jemand gegen deinen Willen immer wieder anschreibt, verfolgt oder bedrängt.'),
+    ('Doxxing', 'Datenmissbrauch',
+     'Wenn private Daten wie Adresse, Telefonnummer oder Arbeitsort ohne dein Einverständnis veröffentlicht werden.'),
+    ('Fake-Profil', 'Datenmissbrauch',
+     'Wenn jemand ein gefälschtes Profil mit deinem Namen oder deinen Bildern anlegt.'),
+    ('Phishing', 'Datenmissbrauch',
+     'Wenn jemand dich mit gefälschten Links oder Nachrichten dazu bringt, Passwörter oder Daten preiszugeben.'),
+    ('Identitätsmissbrauch', 'Datenmissbrauch',
+     'Wenn sich jemand als dich ausgibt, z. B. in deinem Namen schreibt, bestellt oder Verträge abschließt.'),
+    ('Bildbasierte Gewalt', 'Bildmissbrauch',
+     'Wenn intime Bilder oder Videos von dir ohne dein Einverständnis gemacht oder geteilt werden. '
+     'Auch ungewollt zugeschickte sexuelle Bilder, zum Beispiel Dickpics.'),
+    ('Deepfakes', 'Bildmissbrauch',
+     'Mit KI gefälschte Bilder oder Videos, die dich in Situationen zeigen, die nie passiert sind.'),
+    ('Face-Swap', 'Bildmissbrauch',
+     'Wenn dein Gesicht in andere Bilder oder Videos montiert wird, z. B. in pornografisches Material.'),
+    ('Sextortion', 'Sexualisierte Gewalt',
+     'Wenn dich jemand mit intimen Bildern oder Videos erpresst, z. B. um Geld oder weitere Bilder zu bekommen.'),
+    ('Romance Scam', 'Sexualisierte Gewalt',
+     'Wenn dir jemand online Liebe vortäuscht, um dich emotional abhängig zu machen und auszunutzen.'),
+    ('Cybergrooming', 'Sexualisierte Gewalt',
+     'Wenn Erwachsene online gezielt Kontakt zu Kindern oder Jugendlichen aufnehmen, Vertrauen aufbauen '
+     'und sie sexuell manipulieren oder missbrauchen wollen.')
+) AS v(name, parent, description)
+JOIN category p ON p.name = v.parent AND p.parent_id IS NULL
+ON CONFLICT DO NOTHING;
+
 -- ---------------------------------------------------------------------------
--- Keywords pro Kategorie. Postgres reduziert sie auf Wortstaemme:
+-- Keywords pro Unterkategorie (bzw. "Sonstige"). Postgres reduziert sie auf Wortstaemme:
 -- "verfolgen" trifft auch "Verfolgung" (beides -> verfolg).
 -- Partizipien werden NICHT gekuerzt ("verfolgt" bleibt verfolgt). Die Vorschlaege
 -- (app/services/categorize.py) vergleichen Einzelwoerter deshalb per Praefix in beide
@@ -92,72 +137,118 @@ ON CONFLICT DO NOTHING;
 -- Beide Formen trotzdem eintragen bei Partizipien mit "ge-" ("gemobbt" und "mobben")
 -- und bei kurzen Staemmen unter 5 Zeichen ("Hass" und "Hasskommentare").
 -- Phrasen mit Fuellwoertern ("in meinem Namen") muessen wortgenau im Text stehen.
+-- Vorsicht bei Woertern, deren Stamm einem haeufigen Wort gleicht ("Würde" -> wurd wie "wurde"):
+-- dann als Phrase eintragen ("meine Würde").
 -- Pruefen mit: SELECT to_tsvector('german', 'Wort');
 -- Zuordnung ueber den Kategorie-Namen statt ueber feste IDs.
 -- ---------------------------------------------------------------------------
 INSERT INTO keyword (category_id, word)
 SELECT c.id, k.word
 FROM (VALUES
-    ('Cybermobbing', 'gemobbt'), ('Cybermobbing', 'mobben'), ('Cybermobbing', 'Mobbing'),
-    ('Cybermobbing', 'ausgelacht'), ('Cybermobbing', 'auslachen'),
-    ('Cybermobbing', 'bloßgestellt'), ('Cybermobbing', 'bloßstellen'),
-    ('Cybermobbing', 'Gerüchte'), ('Cybermobbing', 'beleidigt'), ('Cybermobbing', 'Beleidigung'),
-    ('Cybermobbing', 'beleidigende'), ('Cybermobbing', 'ausgeschlossen'), ('Cybermobbing', 'ausschließen'),
-    ('Cybermobbing', 'Gruppenchat'), ('Cybermobbing', 'Memes'), ('Cybermobbing', 'lächerlich'),
+    ('Beleidigung', 'beleidigt'), ('Beleidigung', 'Beleidigung'), ('Beleidigung', 'beleidigende'),
+    ('Beleidigung', 'beschimpft'), ('Beleidigung', 'Beschimpfung'),
+    ('Beleidigung', 'gemobbt'), ('Beleidigung', 'mobben'), ('Beleidigung', 'Mobbing'),
+    ('Beleidigung', 'ausgelacht'), ('Beleidigung', 'auslachen'),
+    ('Beleidigung', 'bloßgestellt'), ('Beleidigung', 'bloßstellen'),
+    ('Beleidigung', 'gedemütigt'), ('Beleidigung', 'Gerüchte'), ('Beleidigung', 'Memes'),
+    ('Beleidigung', 'lächerlich'),
 
-    ('Hassrede & Bedrohung', 'Hass'), ('Hassrede & Bedrohung', 'Hasskommentare'),
-    ('Hassrede & Bedrohung', 'Hassnachrichten'), ('Hassrede & Bedrohung', 'Hatespeech'),
-    ('Hassrede & Bedrohung', 'Hetze'), ('Hassrede & Bedrohung', 'Shitstorm'),
-    ('Hassrede & Bedrohung', 'bedroht'), ('Hassrede & Bedrohung', 'Bedrohung'),
-    ('Hassrede & Bedrohung', 'drohen'), ('Hassrede & Bedrohung', 'droht'), ('Hassrede & Bedrohung', 'Drohung'),
-    ('Hassrede & Bedrohung', 'Drohnachrichten'),
-    ('Hassrede & Bedrohung', 'Morddrohung'), ('Hassrede & Bedrohung', 'Vergewaltigungsdrohung'),
-    ('Hassrede & Bedrohung', 'rassistisch'), ('Hassrede & Bedrohung', 'beschimpft'),
-    ('Hassrede & Bedrohung', 'Beschimpfung'),
+    ('Ausgrenzung', 'ausgeschlossen'), ('Ausgrenzung', 'ausschließen'), ('Ausgrenzung', 'Ausgrenzung'),
+    ('Ausgrenzung', 'ausgegrenzt'), ('Ausgrenzung', 'isoliert'), ('Ausgrenzung', 'Gruppenchat'),
+    ('Ausgrenzung', 'niemand mehr mit mir'),
 
-    ('Cyberstalking & Überwachung', 'verfolgt'), ('Cyberstalking & Überwachung', 'verfolgen'),
-    ('Cyberstalking & Überwachung', 'Stalking'), ('Cyberstalking & Überwachung', 'Stalker'),
-    ('Cyberstalking & Überwachung', 'beobachtet'), ('Cyberstalking & Überwachung', 'beobachten'),
-    ('Cyberstalking & Überwachung', 'Standort'), ('Cyberstalking & Überwachung', 'auflauern'),
-    ('Cyberstalking & Überwachung', 'ständig Nachrichten'), ('Cyberstalking & Überwachung', 'Tracker'),
-    ('Cyberstalking & Überwachung', 'AirTag'), ('Cyberstalking & Überwachung', 'Ortung'),
-    ('Cyberstalking & Überwachung', 'Spyware'), ('Cyberstalking & Überwachung', 'Stalkerware'),
-    ('Cyberstalking & Überwachung', 'überwacht'), ('Cyberstalking & Überwachung', 'Überwachung'),
-    ('Cyberstalking & Überwachung', 'Handy kontrolliert'), ('Cyberstalking & Überwachung', 'kontrollierte'),
-    ('Cyberstalking & Überwachung', 'mitgelesen'), ('Cyberstalking & Überwachung', 'mitlesen'),
-    ('Cyberstalking & Überwachung', 'Nachrichten gelesen'),
+    ('Gewaltandrohung', 'bedroht'), ('Gewaltandrohung', 'Bedrohung'),
+    ('Gewaltandrohung', 'drohen'), ('Gewaltandrohung', 'droht'), ('Gewaltandrohung', 'Drohung'),
+    ('Gewaltandrohung', 'Drohnachrichten'), ('Gewaltandrohung', 'Drohanrufe'),
+    ('Gewaltandrohung', 'Gewaltandrohung'), ('Gewaltandrohung', 'Morddrohung'),
+    ('Gewaltandrohung', 'Vergewaltigungsdrohung'), ('Gewaltandrohung', 'Todesangst'),
+    ('Gewaltandrohung', 'Gewalt anzutun'), ('Gewaltandrohung', 'Prügel'),
 
-    ('Bildbasierte sexualisierte Gewalt', 'Nacktbilder'), ('Bildbasierte sexualisierte Gewalt', 'Nacktfotos'),
-    ('Bildbasierte sexualisierte Gewalt', 'Nudes'), ('Bildbasierte sexualisierte Gewalt', 'intime Bilder'),
-    ('Bildbasierte sexualisierte Gewalt', 'intime Fotos'), ('Bildbasierte sexualisierte Gewalt', 'intimer'),
-    ('Bildbasierte sexualisierte Gewalt', 'Fotos verbreitet'), ('Bildbasierte sexualisierte Gewalt', 'heimlich gefilmt'),
-    ('Bildbasierte sexualisierte Gewalt', 'Upskirting'), ('Bildbasierte sexualisierte Gewalt', 'Deepfake'),
-    ('Bildbasierte sexualisierte Gewalt', 'Dickpic'), ('Bildbasierte sexualisierte Gewalt', 'Penisbilder'),
-    ('Bildbasierte sexualisierte Gewalt', 'sexuelle Nachrichten'), ('Bildbasierte sexualisierte Gewalt', 'anzügliche'),
+    ('Shitstorm', 'Shitstorm'), ('Shitstorm', 'Hass'), ('Shitstorm', 'Hasswelle'),
+    ('Shitstorm', 'Hasskommentare'), ('Shitstorm', 'Hassnachrichten'),
+    ('Shitstorm', 'Hetze'), ('Shitstorm', 'Hetzkampagne'),
+
+    ('Rassismus', 'rassistisch'), ('Rassismus', 'Rassismus'), ('Rassismus', 'Herkunft'),
+    ('Rassismus', 'Hautfarbe'),
+
+    ('Frauenhass', 'Frauenhass'), ('Frauenhass', 'frauenfeindlich'), ('Frauenhass', 'misogyn'),
+    ('Frauenhass', 'sexistisch'), ('Frauenhass', 'Sexismus'),
+
+    ('Diskriminierung', 'diskriminiert'), ('Diskriminierung', 'Diskriminierung'),
+    ('Diskriminierung', 'diskriminierende'), ('Diskriminierung', 'Vorurteile'),
+    ('Diskriminierung', 'Hatespeech'), ('Diskriminierung', 'queerfeindlich'),
+    ('Diskriminierung', 'homophob'), ('Diskriminierung', 'transfeindlich'),
+
+    ('Entmenschlichung', 'entmenschlicht'), ('Entmenschlichung', 'entmenschlichend'),
+    ('Entmenschlichung', 'Entmenschlichung'), ('Entmenschlichung', 'Existenzrecht'),
+    ('Entmenschlichung', 'meine Würde'), ('Entmenschlichung', 'Menschenwürde'),
+
+    ('Ortung', 'Standort'), ('Ortung', 'Ortung'), ('Ortung', 'geortet'), ('Ortung', 'AirTag'),
+    ('Ortung', 'Tracker'), ('Ortung', 'Spyware'), ('Ortung', 'Stalkerware'), ('Ortung', 'Spy-App'),
+    ('Ortung', 'überwacht'), ('Ortung', 'Überwachung'), ('Ortung', 'überwachen'),
+    ('Ortung', 'Bewegungsprofil'), ('Ortung', 'Handy kontrolliert'), ('Ortung', 'kontrollierte'),
+    ('Ortung', 'mitgelesen'), ('Ortung', 'mitlesen'), ('Ortung', 'Nachrichten gelesen'),
+
+    ('Spam', 'Spam'), ('Spam', 'zugespamt'), ('Spam', 'ständig Nachrichten'),
+    ('Spam', 'hunderte Nachrichten'), ('Spam', 'Kontaktversuche'), ('Spam', 'neue Konten'),
+
+    ('Belästigung', 'belästigt'), ('Belästigung', 'Belästigung'), ('Belästigung', 'belästigen'),
+    ('Belästigung', 'verfolgt'), ('Belästigung', 'verfolgen'),
+    ('Belästigung', 'Stalking'), ('Belästigung', 'Stalker'),
+    ('Belästigung', 'beobachtet'), ('Belästigung', 'beobachten'), ('Belästigung', 'auflauern'),
+    ('Belästigung', 'kein Nein'),
+
+    ('Doxxing', 'Doxxing'), ('Doxxing', 'Adresse veröffentlicht'), ('Doxxing', 'Wohnadresse'),
+    ('Doxxing', 'Wohnort'), ('Doxxing', 'Telefonnummer veröffentlicht'), ('Doxxing', 'Handynummer'),
+    ('Doxxing', 'private Daten'), ('Doxxing', 'Klarname'), ('Doxxing', 'Kontaktdaten'),
+    ('Doxxing', 'geleakt'), ('Doxxing', 'private Informationen'), ('Doxxing', 'Arbeitsort'),
+    ('Doxxing', 'Arbeitsstelle'),
+
+    ('Fake-Profil', 'Fake-Profil'), ('Fake-Profil', 'Fake-Account'),
+    ('Fake-Profil', 'gefälschtes Profil'), ('Fake-Profil', 'gefälschte Profile'),
+    ('Fake-Profil', 'gefälschte Accounts'),
+
+    ('Phishing', 'Phishing'), ('Phishing', 'Zugangsdaten'), ('Phishing', 'Passwörter'),
+    ('Phishing', 'Passwort'), ('Phishing', 'gehackt'), ('Phishing', 'Hacker'),
+    ('Phishing', 'Account übernommen'), ('Phishing', 'gefälschter Link'),
+
+    ('Identitätsmissbrauch', 'Identität'), ('Identitätsmissbrauch', 'Identitätsdiebstahl'),
+    ('Identitätsmissbrauch', 'Identitätsmissbrauch'), ('Identitätsmissbrauch', 'in meinem Namen'),
+    ('Identitätsmissbrauch', 'als meine Person'), ('Identitätsmissbrauch', 'als mich ausgegeben'),
+
+    ('Bildbasierte Gewalt', 'Nacktbilder'), ('Bildbasierte Gewalt', 'Nacktfotos'),
+    ('Bildbasierte Gewalt', 'Nudes'), ('Bildbasierte Gewalt', 'intime Bilder'),
+    ('Bildbasierte Gewalt', 'intime Fotos'), ('Bildbasierte Gewalt', 'intimen Bilder'),
+    ('Bildbasierte Gewalt', 'intimste Aufnahmen'), ('Bildbasierte Gewalt', 'intimer'),
+    ('Bildbasierte Gewalt', 'Fotos verbreitet'), ('Bildbasierte Gewalt', 'heimlich gefilmt'),
+    ('Bildbasierte Gewalt', 'Upskirting'), ('Bildbasierte Gewalt', 'Dickpic'),
+    ('Bildbasierte Gewalt', 'Penisbilder'), ('Bildbasierte Gewalt', 'sexuelle Nachrichten'),
+    ('Bildbasierte Gewalt', 'Bildbasierte Gewalt'),
+
+    ('Deepfakes', 'Deepfake'), ('Deepfakes', 'Deepfakes'), ('Deepfakes', 'KI'),
+    ('Deepfakes', 'gefälschte Nacktbilder'), ('Deepfakes', 'gefälschte Videos'),
+
+    ('Face-Swap', 'Face-Swap'), ('Face-Swap', 'hineineditiert'), ('Face-Swap', 'montiert'),
+    ('Face-Swap', 'mein Gesicht'), ('Face-Swap', 'anzügliche'),
 
     ('Sextortion', 'erpresst'), ('Sextortion', 'erpressen'), ('Sextortion', 'Erpressung'),
-    ('Sextortion', 'Sextortion'), ('Sextortion', 'Geld gefordert'),
-    ('Sextortion', 'drohte zu veröffentlichen'), ('Sextortion', 'Webcam'),
+    ('Sextortion', 'erpresserische'), ('Sextortion', 'Sextortion'), ('Sextortion', 'Geld gefordert'),
+    ('Sextortion', 'drohte zu veröffentlichen'), ('Sextortion', 'Androhung der Veröffentlichung'),
+    ('Sextortion', 'Webcam'),
+
+    ('Romance Scam', 'Romance Scam'), ('Romance Scam', 'Romance Scammer'),
+    ('Romance Scam', 'Liebesbetrug'), ('Romance Scam', 'Liebe vorgetäuscht'),
+    ('Romance Scam', 'Liebe vor'), ('Romance Scam', 'Gefühlsnetz'),
+    ('Romance Scam', 'emotional abhängig'), ('Romance Scam', 'Geld zu verlangen'),
 
     ('Cybergrooming', 'Grooming'), ('Cybergrooming', 'Cybergrooming'), ('Cybergrooming', 'Groomer'),
     ('Cybergrooming', 'älterer Mann'), ('Cybergrooming', 'viel älter'), ('Cybergrooming', 'minderjährig'),
     ('Cybergrooming', 'Geheimnis'), ('Cybergrooming', 'treffen wollte'), ('Cybergrooming', 'Komplimente'),
-    ('Cybergrooming', 'gezielt Kontakt'), ('Cybergrooming', 'Gleichaltrige'), ('Cybergrooming', 'ältere Person'),
+    ('Cybergrooming', 'gezielt Kontakt'), ('Cybergrooming', 'gezielt angeschrieben'),
+    ('Cybergrooming', 'Gleichaltrige'), ('Cybergrooming', 'ältere Person'),
     -- "Vertrauen" allein wuerde per Praefix auch "Vertrauenslehrerin" treffen, deshalb als Phrase
-    ('Cybergrooming', 'mein Vertrauen'), ('Cybergrooming', 'emotional abhängig'),
-    ('Cybergrooming', 'falschen Vorwänden'),
-
-    ('Doxxing & Identitätsmissbrauch', 'Doxxing'), ('Doxxing & Identitätsmissbrauch', 'Adresse veröffentlicht'),
-    ('Doxxing & Identitätsmissbrauch', 'Wohnort'), ('Doxxing & Identitätsmissbrauch', 'Telefonnummer veröffentlicht'),
-    ('Doxxing & Identitätsmissbrauch', 'Handynummer'), ('Doxxing & Identitätsmissbrauch', 'private Daten'),
-    ('Doxxing & Identitätsmissbrauch', 'Klarname'), ('Doxxing & Identitätsmissbrauch', 'Fake-Profil'),
-    ('Doxxing & Identitätsmissbrauch', 'gehackt'), ('Doxxing & Identitätsmissbrauch', 'Account übernommen'),
-    ('Doxxing & Identitätsmissbrauch', 'in meinem Namen'), ('Doxxing & Identitätsmissbrauch', 'Identität'),
-    ('Doxxing & Identitätsmissbrauch', 'Identitätsdiebstahl'), ('Doxxing & Identitätsmissbrauch', 'Hacker'),
-    ('Doxxing & Identitätsmissbrauch', 'Kontaktdaten'), ('Doxxing & Identitätsmissbrauch', 'geleakt'),
-    ('Doxxing & Identitätsmissbrauch', 'private Informationen'), ('Doxxing & Identitätsmissbrauch', 'Arbeitsort'),
-    ('Doxxing & Identitätsmissbrauch', 'gefälschte Profile'), ('Doxxing & Identitätsmissbrauch', 'gefälschte Accounts'),
-    ('Doxxing & Identitätsmissbrauch', 'Zugangsdaten')
+    ('Cybergrooming', 'mein Vertrauen'), ('Cybergrooming', 'falschen Vorwänden'),
+    ('Cybergrooming', 'sexuell auszubeuten')
 ) AS k(category_name, word)
 JOIN category c ON c.name = k.category_name
 ON CONFLICT DO NOTHING;
@@ -186,7 +277,8 @@ INSERT INTO help_offer (name, url, description) VALUES
      'Hier kannst du rechtswidrige Inhalte im Netz melden.')
 ON CONFLICT DO NOTHING;
 
--- Welches Hilfsangebot passt zu welcher Kategorie (Zuordnung ueber Namen).
+-- Welches Hilfsangebot passt zu welcher Hauptkategorie (Zuordnung ueber Namen).
+-- Unterkategorien bekommen die Angebote ihrer Hauptkategorie (siehe app/routers/options.py).
 -- "Sonstige" bekommt bewusst keins: dann zeigt das Backend alle Angebote.
 INSERT INTO category_help_offer (category_id, help_offer_id)
 SELECT c.id, h.id
@@ -194,25 +286,23 @@ FROM (VALUES
     ('Cybermobbing', 'JUUUPORT'),
     ('Cybermobbing', 'Nummer gegen Kummer'),
     ('Cybermobbing', 'HateAid'),
-    ('Hassrede & Bedrohung', 'HateAid'),
-    ('Hassrede & Bedrohung', 'Internet-Beschwerdestelle'),
-    ('Hassrede & Bedrohung', 'WEISSER RING'),
-    ('Cyberstalking & Überwachung', 'aktiv gegen digitale Gewalt (bff)'),
-    ('Cyberstalking & Überwachung', 'Hilfetelefon Gewalt gegen Frauen'),
-    ('Cyberstalking & Überwachung', 'WEISSER RING'),
-    ('Bildbasierte sexualisierte Gewalt', 'StopNCII'),
-    ('Bildbasierte sexualisierte Gewalt', 'HateAid'),
-    ('Bildbasierte sexualisierte Gewalt', 'Hilfetelefon Gewalt gegen Frauen'),
-    ('Sextortion', 'StopNCII'),
-    ('Sextortion', 'JUUUPORT'),
-    ('Sextortion', 'Hilfetelefon Gewalt gegen Frauen'),
-    ('Cybergrooming', 'jugendschutz.net'),
-    ('Cybergrooming', 'Nummer gegen Kummer'),
-    ('Cybergrooming', 'JUUUPORT'),
-    ('Doxxing & Identitätsmissbrauch', 'HateAid'),
-    ('Doxxing & Identitätsmissbrauch', 'Internet-Beschwerdestelle'),
-    ('Doxxing & Identitätsmissbrauch', 'aktiv gegen digitale Gewalt (bff)')
+    ('Hatespeech', 'HateAid'),
+    ('Hatespeech', 'Internet-Beschwerdestelle'),
+    ('Hatespeech', 'WEISSER RING'),
+    ('Cyberstalking', 'aktiv gegen digitale Gewalt (bff)'),
+    ('Cyberstalking', 'Hilfetelefon Gewalt gegen Frauen'),
+    ('Cyberstalking', 'WEISSER RING'),
+    ('Datenmissbrauch', 'HateAid'),
+    ('Datenmissbrauch', 'Internet-Beschwerdestelle'),
+    ('Datenmissbrauch', 'aktiv gegen digitale Gewalt (bff)'),
+    ('Bildmissbrauch', 'StopNCII'),
+    ('Bildmissbrauch', 'HateAid'),
+    ('Bildmissbrauch', 'Hilfetelefon Gewalt gegen Frauen'),
+    ('Sexualisierte Gewalt', 'StopNCII'),
+    ('Sexualisierte Gewalt', 'jugendschutz.net'),
+    ('Sexualisierte Gewalt', 'Nummer gegen Kummer'),
+    ('Sexualisierte Gewalt', 'Hilfetelefon Gewalt gegen Frauen')
 ) AS m(category_name, help_offer_name)
-JOIN category c   ON c.name = m.category_name
+JOIN category c   ON c.name = m.category_name AND c.parent_id IS NULL
 JOIN help_offer h ON h.name = m.help_offer_name
 ON CONFLICT DO NOTHING;

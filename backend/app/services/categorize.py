@@ -1,6 +1,7 @@
 """Kategorie-Vorschlaege per Postgres-Volltextsuche.
 
-Jede Kategorie hat Keywords (Tabelle keyword). Postgres zerlegt Text und Keywords in
+Jede Unterkategorie hat Keywords (Tabelle keyword); vorgeschlagen werden also Unterkategorien,
+jeweils mit ihrer Hauptkategorie (parent). Postgres zerlegt Text und Keywords in
 deutsche Wortstaemme: "verfolgen" und "Verfolgung" werden beide zu "verfolg".
 Partizipien wie "verfolgt" werden aber NICHT gekuerzt. Deshalb vergleichen wir
 Einzelwort-Keywords zusaetzlich per Praefix in BEIDE Richtungen:
@@ -33,6 +34,7 @@ class CategorySuggestion:
     name: str
     matched_keywords: list[str]  # welche Keywords getroffen haben (macht den Vorschlag nachvollziehbar)
     rank: float                  # Anzahl getroffener Keywords (je hoeher, desto passender)
+    parent: str | None           # Hauptkategorie der vorgeschlagenen Unterkategorie
 
 
 SUGGEST_SQL = """
@@ -73,11 +75,12 @@ SUGGEST_SQL = """
                            AND left(kw.lexemes[1], length(d.lexeme)) = d.lexeme)
         END
     )
-    SELECT c.id, c.name, array_agg(h.word ORDER BY h.word), count(*)
+    SELECT c.id, c.name, array_agg(h.word ORDER BY h.word), count(*), p.name
     FROM hits h
     JOIN category c ON c.id = h.category_id
+    LEFT JOIN category p ON p.id = c.parent_id
     WHERE c.approved                -- nur freigegebene Kategorien vorschlagen
-    GROUP BY c.id, c.name
+    GROUP BY c.id, c.name, p.name
     ORDER BY count(*) DESC, c.name
 """
 
@@ -87,6 +90,6 @@ def suggest_categories(cur: cursor, text: str) -> list[CategorySuggestion]:
     # Text als Parameter -> kein SQL-Injection-Risiko
     cur.execute(SUGGEST_SQL, {"text": text, "min_len": MIN_PREFIX_LENGTH})
     return [
-        CategorySuggestion(id=r[0], name=r[1], matched_keywords=list(r[2]), rank=float(r[3]))
+        CategorySuggestion(id=r[0], name=r[1], matched_keywords=list(r[2]), rank=float(r[3]), parent=r[4])
         for r in cur.fetchall()
     ]

@@ -1,7 +1,7 @@
 import { Injectable, WritableSignal, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, switchMap, tap } from 'rxjs';
-import { Api, CheckResult, Finding, Option, Options, StoryCreated } from '../api';
+import { Api, CategoryOption, CheckResult, Finding, Option, Options, StoryCreated } from '../api';
 
 /** Grenzen wie im Backend */
 export const MIN_CHARS = 20;
@@ -63,6 +63,16 @@ export class ShareForm {
   // ---------- Text und Fragen ----------
   readonly options = signal<Options | null>(null);
   readonly optionsFailed = signal(false);
+
+  /** Waehlbare Kategorien: alle Unterkategorien, dazu Hauptkategorien ohne Unterkategorien
+   *  ("Sonstige"). parent = Name der Hauptkategorie (bestimmt die Farbe). */
+  readonly selectableCategories = computed<(CategoryOption & { parent: string })[]>(() =>
+    (this.options()?.categories ?? []).flatMap((g) =>
+      g.subcategories.length
+        ? g.subcategories.map((s) => ({ ...s, parent: g.name }))
+        : [{ id: g.id, name: g.name, description: g.description, parent: g.name }],
+    ),
+  );
   readonly story = signal('');
   readonly genderId = signal<number | null>(null);
   readonly ageGroupId = signal<number | null>(null);
@@ -153,7 +163,7 @@ export class ShareForm {
       .join(' · ');
     const custom = this.customCategory().trim();
     const categories = [
-      ...[...this.selectedCategories()].map((id) => name(o?.categories, id)),
+      ...[...this.selectedCategories()].map((id) => name(this.selectableCategories(), id)),
       ...(custom ? [`${custom} (eigene)`] : []),
     ];
     return [
@@ -226,10 +236,10 @@ export class ShareForm {
     return words.map((w) => `„${w}“`).join(', ');
   });
 
-  /** zuerst gewaehlte Kategorie fuer die Vorschau */
+  /** zuerst gewaehlte Kategorie fuer die Vorschau (mit Hauptkategorie fuer die Farbe) */
   readonly firstCategory = computed(() => {
     const [first] = this.selectedCategories();
-    return this.options()?.categories.find((c) => c.id === first);
+    return this.selectableCategories().find((c) => c.id === first);
   });
 
   /** Alles zuruecksetzen (neue Geschichte) */

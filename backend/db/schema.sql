@@ -72,10 +72,16 @@ CREATE INDEX IF NOT EXISTS story_frequency_idx    ON story (frequency_id);
 
 -- ---------------------------------------------------------------------------
 -- Arten digitaler Gewalt (Kategorien), max. 3 pro Geschichte (prueft das Backend)
+-- Zwei Ebenen: Hauptkategorien (parent_id NULL, z. B. "Cybermobbing") und
+-- Unterkategorien (parent_id = Hauptkategorie, z. B. "Beleidigung").
+-- Geschichten zeigen auf eine Unterkategorie; nur Hauptkategorien OHNE Unterkategorien
+-- ("Sonstige") werden direkt gewaehlt. Eigene Kategorien haengen unter "Sonstige".
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS category (
     id            SERIAL PRIMARY KEY,
     name          VARCHAR(100) NOT NULL UNIQUE,
+    -- NULL = Hauptkategorie; nur eine Ebene tief (Unterkategorien haben keine Unterkategorien)
+    parent_id     INT REFERENCES category(id) ON DELETE CASCADE,
     -- Glossar-Erklaerung; wird nur hier in der DB gepflegt (seed.sql), nie vom Frontend
     description   TEXT,
     -- true = von einer Person beim Teilen neu angelegt
@@ -87,10 +93,13 @@ CREATE TABLE IF NOT EXISTS category (
 -- Verhindert Dubletten unabhaengig von Gross-/Kleinschreibung:
 -- "cybermobbing" darf nicht neben "Cybermobbing" angelegt werden
 CREATE UNIQUE INDEX IF NOT EXISTS category_name_lower_idx ON category (lower(name));
+-- Fuer "alle Unterkategorien einer Hauptkategorie"
+CREATE INDEX IF NOT EXISTS category_parent_idx ON category (parent_id);
 
 CREATE TABLE IF NOT EXISTS story_category (
     story_id     INT NOT NULL REFERENCES story(id) ON DELETE CASCADE,
     category_id  INT NOT NULL REFERENCES category(id),
+    -- Unterkategorie (bzw. "Sonstige" oder eine eigene Kategorie), nie eine Hauptkategorie mit Unterkategorien
     -- true = die Volltextsuche hat diese Kategorie vorgeschlagen (zur Auswertung der Keywords)
     suggested    BOOLEAN NOT NULL DEFAULT false,
     PRIMARY KEY (story_id, category_id)
@@ -99,7 +108,7 @@ CREATE TABLE IF NOT EXISTS story_category (
 -- Der Primaerschluessel deckt story_id ab; fuer "alle Geschichten einer Kategorie" extra Index
 CREATE INDEX IF NOT EXISTS story_category_category_idx ON story_category (category_id);
 
--- Keywords fuer die Kategorie-Vorschlaege. Darf auch eine Phrase sein, z. B. "Standort geteilt"
+-- Keywords fuer die Kategorie-Vorschlaege (an Unterkategorien). Darf auch eine Phrase sein, z. B. "Standort geteilt"
 CREATE TABLE IF NOT EXISTS keyword (
     id           SERIAL PRIMARY KEY,
     category_id  INT NOT NULL REFERENCES category(id) ON DELETE CASCADE,
@@ -108,7 +117,7 @@ CREATE TABLE IF NOT EXISTS keyword (
 );
 
 -- ---------------------------------------------------------------------------
--- Hilfsangebote (werden passend zur Kategorie angezeigt)
+-- Hilfsangebote (werden passend zur Kategorie angezeigt; zugeordnet zu Hauptkategorien)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS help_offer (
     id           SERIAL PRIMARY KEY,

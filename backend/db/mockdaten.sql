@@ -1,13 +1,10 @@
 -- Laden: python -m scripts.reset_db --mockdaten (setzt die DB vorher neu auf)
--- 125 erfundene Geschichten zum Testen von Grafiken und Frontend.
--- Mockdaten fuer das neue Schema (generiert). Voraussetzung: seed.sql ist gelaufen.
+-- 250 erfundene Geschichten zum Testen von Grafiken und Frontend (generiert).
+-- Voraussetzung: seed.sql ist gelaufen (inkl. Haupt- und Unterkategorien).
+-- story_category zeigt auf die Unterkategorie (bzw. direkt auf 'Sonstige').
 -- Zuordnung ueber Namen; der Check unten bricht ab, falls ein Name nicht existiert.
 
 BEGIN;
-
--- Selbst eingetragene Kategorien (oeffentlich als "Sonstige")
-INSERT INTO category (name, user_created, approved) VALUES ('Missbrauch von Verträgen & Bestellungen', true, false) ON CONFLICT DO NOTHING;
-INSERT INTO category (name, user_created, approved) VALUES ('Smart-Home-Manipulation', true, false) ON CONFLICT DO NOTHING;
 
 -- Check: alle verwendeten Auswahlwerte muessen existieren
 DO $$
@@ -31,522 +28,545 @@ BEGIN
   SELECT string_agg(v, ', ') INTO missing FROM unnest(ARRAY['Andere', 'Familie', 'Freund*innen', 'Hilfsorganisation', 'Jugendamt', 'Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'Polizei']) v
     WHERE NOT EXISTS (SELECT 1 FROM help_source t WHERE t.name = v);
   IF missing IS NOT NULL THEN RAISE EXCEPTION 'help_source: fehlende Werte: %', missing; END IF;
-  SELECT string_agg(v, ', ') INTO missing FROM unnest(ARRAY['hat es noch schlimmer gemacht', 'hat geholfen', 'hat nicht geholfen', 'nicht in Anspruch genommen']) v
+  SELECT string_agg(v, ', ') INTO missing FROM unnest(ARRAY['hat es noch schlimmer gemacht', 'hat geholfen', 'hat nicht geholfen']) v
     WHERE NOT EXISTS (SELECT 1 FROM help_rating t WHERE t.name = v);
   IF missing IS NOT NULL THEN RAISE EXCEPTION 'help_rating: fehlende Werte: %', missing; END IF;
   SELECT string_agg(v, ', ') INTO missing FROM unnest(ARRAY['Discord', 'Facebook', 'Instagram', 'LinkedIn', 'Online Spiele', 'Only Fans', 'Pornographische Websites', 'Reddit', 'Snapchat', 'TikTok', 'WhatsApp', 'X (ehem. Twitter)', 'YouTube']) v
     WHERE NOT EXISTS (SELECT 1 FROM platform t WHERE t.name = v);
   IF missing IS NOT NULL THEN RAISE EXCEPTION 'platform: fehlende Werte: %', missing; END IF;
-  SELECT string_agg(v, ', ') INTO missing FROM unnest(ARRAY['Bildbasierte sexualisierte Gewalt', 'Cybergrooming', 'Cybermobbing', 'Cyberstalking & Überwachung', 'Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung', 'Missbrauch von Verträgen & Bestellungen', 'Sextortion', 'Smart-Home-Manipulation', 'Sonstige']) v
-    WHERE NOT EXISTS (SELECT 1 FROM category t WHERE t.name = v);
-  IF missing IS NOT NULL THEN RAISE EXCEPTION 'category: fehlende Werte: %', missing; END IF;
+  SELECT string_agg(v, ', ') INTO missing FROM unnest(ARRAY['Ausgrenzung', 'Beleidigung', 'Belästigung', 'Bildbasierte Gewalt', 'Cybergrooming', 'Deepfakes', 'Diskriminierung', 'Doxxing', 'Entmenschlichung', 'Face-Swap', 'Fake-Profil', 'Frauenhass', 'Gewaltandrohung', 'Identitätsmissbrauch', 'Ortung', 'Phishing', 'Rassismus', 'Romance Scam', 'Sextortion', 'Shitstorm', 'Sonstige', 'Spam']) v
+    WHERE NOT EXISTS (SELECT 1 FROM category t WHERE t.name = v
+                        AND NOT EXISTS (SELECT 1 FROM category k WHERE k.parent_id = t.id));
+  IF missing IS NOT NULL THEN RAISE EXCEPTION 'category: fehlende oder nicht waehlbare Werte: %', missing; END IF;
 END $$;
 
 -- Geschichte 1
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Online-Spielen wurde eine Gruppe erstellt, in der beleidigende Memes und herabwürdigende Kommentare über mich geteilt wurden. Die Mobbing-Attacken erfolgten vereinzelt. Hilfe fand ich schließlich bei meiner Familie.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-06-01')
+  VALUES ('In unserer Gruppe auf X wurde ich gezielt isoliert und aus allen gemeinsamen Chats ausgeschlossen. Mein Ex-Partner hat alle anderen gegen mich aufgehetzt. Das tut bis heute weh.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-06-01')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 2
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex kontrollierte während und nach der Beziehung meine Geräte per Spyware und erzwungenen Passwörtern. Er manipulierte sogar Vernetzungen in meiner Wohnung und erstellte Diffamierungs-Profile. Zudem entstand finanzieller Schaden. Die Kombination aus Anzeige, Rufnummerntausch und Schutzberatung half mir aus der Krise.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+  VALUES ('Auf Instagram tauchte ein Fake-Account von mir auf. Mein Ex-Partner hat dort meine Fotos hochgeladen und Unwahrheiten verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-06-03')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-06-04')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Doxxing & Identitätsmissbrauch', 'Sonstige'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Fake-Profil')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat es noch schlimmer gemacht')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 3
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach der Trennung von meinem Ex-Partner hörte der Terror nicht auf. Er nutzte Facebook, um meinen Standort zu überwachen und schickte mir wöchentlich unzählige Nachrichten. Er wusste genau, wo ich mich aufhielt. Erst als ich mich an das Jugendamt wandte, konnte ich schrittweise Sicherheit zurückgewinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+  VALUES ('Der Spam auf LinkedIn hörte einfach nicht auf. Mein Ex-Partner schrieb mir wöchentlich und ließ mir keine ruhige Minute.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '14-17'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-06-08')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-06-04')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 4
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Aufgrund meiner Äußerungen auf YouTube geriet ich in das Visier einer Gruppe, die mich systematisch mit Hatespeech und Vernichtungswünschen überschüttete. Ich habe mich temporär zurückgezogen und das Jugendamt kontaktiert.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-06-15')
+  VALUES ('Über Xing wurde mein digitales Leben auf neuartige Weise sabotiert. Ein reiner Online-Kontakt blockierte mir den Zugang zu wichtigen Diensten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-06-08')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 5
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach einer Auseinandersetzung wurden meine private Adresse, Handynummer und persönliche Dokumente ohne meine Zustimmung auf YouTube veröffentlicht. Ich erhielt vereinzelt Hassnachrichten und Anrufe von Fremden. Schließlich half mir die Polizei.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-06-15')
+  VALUES ('Doxxing in Online-Spielen hat mein Leben komplett auf den Kopf gestellt. Mein Ex-Partner hat meine Adresse veröffentlicht, weshalb ich niemanden um Hilfe bat.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-06-14')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele');
 
 -- Geschichte 6
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Freund akzeptierte den Beziehungsstatus nicht. Er verschaffte sich unbefugt Zugang zu meinen Accounts, erstellte Fake-Profile mit meinen Kontaktdaten und drohte mir in unzähligen Nachrichten. Schließlich verbreitete er intime Bilder im Netz. Das hat mich isoliert und körperlich krank gemacht. Mit Unterstützung einer Beratungsstelle, einer Polizeianzeige und neuen Nummern konnte ich mich schrittweise befreien.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+  VALUES ('Auf Snapchat erlebte ich digitale Gewalt in Form von ständiger Manipulation und Konto-Sperrungen durch meinen Ex-Partner.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-06-15')
+    true, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-06-14')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt', 'Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat');
 
 -- Geschichte 7
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Reddit wurde eine Gruppe erstellt, in der beleidigende Memes und herabwürdigende Kommentare über mich geteilt wurden. Die Mobbing-Attacken erfolgten wöchentlich. Hilfe habe ich mir bisher keine geholt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-06-30')
+  VALUES ('Auf OnlyFans gab es immer wieder diskriminierende Angriffe auf meine Person. Eine Person aus meinem persönlichen Umfeld hat mich öffentlich bloßgestellt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-06-15')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit');
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Diskriminierung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 8
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein aktueller Freund verlangt die Einsicht in mein Smartphone und hat erzwungen, dass ich ihm alle Passwörter gebe. Er kontrolliert regelmäßig meine Konten. Noch gab es keine schweren Erpressungen, aber die soziale Isolation nimmt zu und ich fühle mich unwohl.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-07-01')
+  VALUES ('Über Discord wurde ein Gefühlsnetz gesponnen, das mich finanziell und emotional ruinierte.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-06-17')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Romance Scam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 9
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Mann spionierte mein Smartphone mit GPS-Software aus und erstellte gefälschte Profile im Internet, um mich bei meinem Arbeitgeber [PERSON] und Freunden schlechtzumachen. Außerdem schickte er mir bedrohliche Mails. Erst mit Hilfe der Polizei, Sperrung der Konten und Beratung hörte das Stalking auf.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-07-02')
+  VALUES ('Gegen mich wurde in Online-Spielen ein massiver Shitstorm entfacht. Ein reiner Online-Kontakt rief hunderte Fremde dazu auf, mich zu attackieren. Mein Posteingang lief über mit Hassnachrichten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-06-18')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele');
 
 -- Geschichte 10
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach der Trennung von meinem Ex-Partner hörte der Terror nicht auf. Er nutzte Xing, um meinen Standort zu überwachen und schickte mir mehrmals pro Woche unzählige Nachrichten. Er wusste genau, wo ich mich aufhielt. Erst als ich mich an eine andere Stelle wandte, konnte ich schrittweise Sicherheit zurückgewinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-07-05')
+  VALUES ('Ich wurde auf TikTok mit hunderten Nachrichten und Anrufen von einer Person aus meinem persönlichen Umfeld sprichwörtlich zugespamt. Selbst nach Blockieren erstellte er neue Konten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-06-18')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 11
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein aktueller Partner kontrolliert mein gesamtes digitales Leben. Er erzwang meine Passwörter, liest alle meine Nachrichten und manipuliert sogar die Smart-Home-Geräte in unserer Wohnung, um mich einzuschüchtern. Er droht mir damit, private intime Fotos zu verbreiten, wenn ich gehe. Wegen der finanziellen Abhängigkeit und ständigen Angst habe ich bisher noch keine Anzeige erstattet, aber ich suche heimlich Hilfe bei einer Beratung.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+  VALUES ('Meine Identität wurde auf pornografischen Websites gestohlen. Mein Ex-Partner [PERSON] schloss in meinem Namen Verträge ab und belästigte Kontakte.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-07-10')
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-06-19')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Sextortion', 'Smart-Home-Manipulation'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 12
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf WhatsApp wurde eine Gruppe erstellt, in der beleidigende Memes und herabwürdigende Kommentare über mich geteilt wurden. Die Mobbing-Attacken erfolgten wöchentlich. Hilfe fand ich schließlich bei einer Lehrerin.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+  VALUES ('Auf pornografischen Websites wurde ich kontinuierlich von meinem Ex-Partner belästigt. Grenzen setzen musste ich ganz allein.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-07-11')
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-06-19')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites');
 
 -- Geschichte 13
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf X wurde ich unter falschen Vorwänden von einem Kontakt angeschrieben, der versuchte, mich emotional abhängig zu machen und intimes Material zu erpressen. Ich habe den Kontakt blockiert und eine andere Stelle informiert.',
+  VALUES ('Der Identitätsmissbrauch auf Discord führte zu großen finanziellen und seelischen Schäden. Unterstützung holte ich mir bei dem Jugendamt.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-07-11')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-06-19')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming', 'Sextortion')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 14
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner [PERSON] stellte private Informationen und vertrauliche Nachrichten von mir öffentlich auf TikTok. Ich fühlte mich schutzlos und bedroht. Seit einem Monat kämpfe ich mit den Folgen und habe Unterstützung bei einer anderen Stelle gesucht.',
+  VALUES ('Auf Snapchat wurde ich kontinuierlich von meinem Ex-Partner belästigt. Erst mit Hilfe von einer Lehrkraft konnte ich Grenzen setzen.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-07-13')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-06-21')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 15
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Jemand hat Fotos von meinem Profil auf Online-Spielen genommen und mithilfe von KI gefälschte Nacktbilder von mir erstellt. Diese gefälschten Bilder wurden dann weiterverbreitet. Der Schock war riesig. Ich habe sofort eine andere Stelle eingeschaltet.',
+  VALUES ('Auf TikTok veröffentlichte mein Ex-Partner meine private Wohnadresse und Telefonnummer. Ich bekam danach Drohanrufe von Unbekannten.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-07-16')
+    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-06-21')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 16
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf pornografischen Websites tauchte plötzlich ein gefälschtes Video von mir auf, das mich in einer kompromittierenden Situation zeigte. Es war ein Deepfake, erstellt von einer unbekannten Person. Ich schämte mich zutiefst und suchte Hilfe bei einer anderen Stelle.',
-    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-07-16')
+  VALUES ('Mein Ex-Partner [PERSON] nutzte die Standortfunktion von X, um mein Bewegungsprofil zu überwachen. Ich musste mein Smartphone komplett zurücksetzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-06-21')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 17
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf WhatsApp tauchte plötzlich ein gefälschtes Video von mir auf, das mich in einer kompromittierenden Situation zeigte. Es war ein Deepfake, erstellt von meinem Ex-Partner. Ich schämte mich zutiefst und suchte Hilfe bei einer Hilfsorganisation.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+  VALUES ('Ich wurde auf TikTok mit hunderten Nachrichten und Anrufen von meinem Ex-Partner sprichwörtlich zugespamt. Selbst nach Blockieren erstellte er neue Konten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-07-21')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-06-24')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat nicht geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok');
 
 -- Geschichte 18
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf TikTok wurde ich Opfer einer massiven Hasskampagne. Unter meinen Beiträgen wurden wöchentlich beleidigende, frauenfeindliche und bedrohliche Kommentare hinterlassen. Ich fühlte mich psychisch extrem belastet und suchte Hilfe bei dem Jugendamt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+  VALUES ('In Online-Spielen wurde eine Hetzkampagne gestartet, um mich aus der Gruppe auszuschließen. Ich fühlte mich komplett einsam und hilflos.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-07-23')
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-06-25')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 19
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf WhatsApp wurden meine Kontaktdaten und mein Arbeitsort geleakt mit dem Aufruf, mich zu belästigen. Es war eine extrem belastende Situation. Ich wandte mich an meine Familie.',
-    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-07-26')
+  VALUES ('Auf Facebook wurde eine Hetzkampagne gestartet, um mich aus der Gruppe auszuschließen. Ich fühlte mich komplett einsam und hilflos.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-06-28')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 20
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner stellte private Informationen und vertrauliche Nachrichten von mir öffentlich auf Xing. Ich fühlte mich schutzlos und bedroht. An eine Stelle habe ich mich bisher nicht gewandt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-07-28')
-  RETURNING id)
-INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung');
+  VALUES ('Auf Snapchat wurde ich kontinuierlich von einer unbekannten Person belästigt. Erst mit Hilfe von einer Lehrkraft konnte ich Grenzen setzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-06-28')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 21
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ein Bekannter aus dem Online-Umfeld stellte mir nach und drohte mir mit der Veröffentlichung gefälschter intimer Bilder. Er erstellte Hetz-Profile mit meinem Namen. Die seelische Belastung war enorm. Durch eine Anzeige bei der Polizei und konsequente Unterstützung durch eine Beratungsstelle konnte die Person ermittelt werden.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-01')
+  VALUES ('Rassistische Beleidigungen auf Reddit gehören leider zu meinem Alltag, aber der Vorfall mit einer Person aus meinem persönlichen Umfeld war besonders heftig.',
+    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-06-29')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion', 'Bildbasierte sexualisierte Gewalt', 'Doxxing & Identitätsmissbrauch'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Rassismus')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 22
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit einem halben Jahr werde ich auf Xing gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Ich habe mich an eine Hilfsorganisation gewendet.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-02')
+  VALUES ('Auf Reddit erhielt ich ununterbrochen Kontaktversuche von einem reinen Online-Kontakt. Meine Benachrichtigungen liefen Tag und Nacht heiß.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-07-01')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit');
 
 -- Geschichte 23
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Über Snapchat wurden systematisch Gerüchte und Unwahrheiten über mich verbreitet, um mein soziales Umfeld gegen mich aufzuhetzen. Mein Ex-Partner nutzte gefälschte Accounts dafür. Ich wandte mich verzweifelt an die Polizei.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-04')
+  VALUES ('Der Spam auf Reddit hörte einfach nicht auf. Eine Person aus meinem persönlichen Umfeld schrieb mir täglich und ließ mir keine ruhige Minute.',
+    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-07-03')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing', 'Doxxing & Identitätsmissbrauch')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 24
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Freund verfolgte mich mit GPS-Tracking und erstellte Fake-Profile, auf denen er intime Fotos von mir hochlud. Die Drohnachrichten kamen stündlich. Nach einer Anzeige bei der Polizei, Unterstützung durch das Frauenhaus und einer neuen Nummer konnte der Täter gestoppt werden.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+  VALUES ('Über LinkedIn wurde mir ein gefälschter Link geschickt. Meine Zugangsdaten wurden abgefangen und missbraucht.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-05')
+    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-07-05')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Bildbasierte sexualisierte Gewalt', 'Hassrede & Bedrohung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 25
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf LinkedIn wurde ich Opfer einer massiven Hasskampagne. Unter meinen Beiträgen wurden monatlich beleidigende, frauenfeindliche und bedrohliche Kommentare hinterlassen. Bisher habe ich mit niemandem darüber gesprochen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-07')
+  VALUES ('Ich wurde auf Facebook mit Vergleichen konfrontiert, die mich zutiefst entmenschlichten. Ein reiner Online-Kontakt hat jeglichen Respekt vermissen lassen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-07-08')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn');
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 26
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit einem halben Jahr werde ich auf Instagram gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Ich habe mich an eine Hilfsorganisation gewendet.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-08-07')
+  VALUES ('Auf X geriet ich in eine Sextortion-Falle. Eine Person aus meinem persönlichen Umfeld verlangte Geld und intime Aufnahmen unter Androhung der Veröffentlichung.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-07-10')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 27
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Mann [PERSON] hatte zu Beziehungszeiten alle meine Passwörter abgepresst. Nach der Scheidung nutzte er dies, um in meinem Namen kostenpflichtige Verträge und Bestellungen im Internet aufzugeben. Dazu kamen ständige Droh-E-Mails. Die finanziellen Schäden waren enorm und führten zu Schlafstörungen. Nach einem vollständigen Passwortwechsel und Beratung konnte ich die Verträge anfechten.',
+  VALUES ('Ich wurde auf Reddit Opfer von digitaler erpresserischer Nötigung mit intimen Fotos. Ich wandte mich schlussendlich an eine Lehrkraft.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-08')
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-07-11')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Missbrauch von Verträgen & Bestellungen', 'Hassrede & Bedrohung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 28
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf pornografischen Websites wurde eine Gruppe erstellt, in der beleidigende Memes und herabwürdigende Kommentare über mich geteilt wurden. Die Mobbing-Attacken erfolgten täglich. Hilfe habe ich mir bisher keine geholt.',
+  VALUES ('Die Kommentare auf Reddit von einer unbekannten Person waren absolut entmenschlichend. Mir wurde das Existenzrecht abgesprochen.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-12')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-07-12')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites');
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 29
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf YouTube wurde ich von einem Fremden gestalkt, der immer wieder neue Fake-Profile erstellte. Er wusste persönliche Details über mein Leben. Die Stalking-Versuche laufen seit einem Jahr. Unterstützung fand ich bei einer Hilfsorganisation.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-13')
+  VALUES ('Seit Wochen werde ich auf Facebook von einer Person aus meinem persönlichen Umfeld belästigt. Er akzeptiert kein Nein und verfolgt jeden meiner Schritte im Netz.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-07-12')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Doxxing & Identitätsmissbrauch')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 30
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Facebook wurde eine Gruppe erstellt, in der beleidigende Memes und herabwürdigende Kommentare über mich geteilt wurden. Die Mobbing-Attacken erfolgten täglich. Hilfe fand ich schließlich bei meinen Freundinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-14')
+  VALUES ('Ich erlebte auf WhatsApp schwere Diskriminierung durch meinen Ex-Partner. Es wurden gezielt Vorurteile geschürt, um mich abzuwerten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-07-14')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Diskriminierung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 31
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf pornografischen Websites wurde eine Gruppe erstellt, in der beleidigende Memes und herabwürdigende Kommentare über mich geteilt wurden. Die Mobbing-Attacken erfolgten wöchentlich. Hilfe fand ich schließlich bei einer Hilfsorganisation.',
+  VALUES ('Auf X trat mein Ex-Partner [PERSON] als meine Person auf und ruinierte meinen Ruf bei Freunden und Kollegen.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-16')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-07-15')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
@@ -554,121 +574,121 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
 -- Geschichte 32
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit zwei Jahren werde ich auf Facebook gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Bisher habe ich mit niemandem darüber gesprochen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-08-16')
+  VALUES ('Auf Reddit wurden intimste Aufnahmen von mir verbreitet. Mein Ex-Partner [PERSON] wollte mich damit zerstören.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-07-15')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook');
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte Gewalt')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 33
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf X wurden meine Kontaktdaten und mein Arbeitsort in [ORT] geleakt mit dem Aufruf, mich zu belästigen. Es war eine extrem belastende Situation. Ich wandte mich an eine andere Stelle.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-08-18')
+  VALUES ('Gegen mich wurde auf Facebook ein massiver Shitstorm entfacht. Ein reiner Online-Kontakt rief hunderte Fremde dazu auf, mich zu attackieren. Mein Posteingang lief über mit Hassnachrichten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-07-16')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook');
 
 -- Geschichte 34
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich wurde über Snapchat Opfer von Cyber-Stalking. Mein Standort und meine Posts wurden permanent überwacht. Seit einem Jahr leide ich unter Ängsten und habe schließlich Hilfe bei dem Jugendamt gesucht.',
+  VALUES ('Auf LinkedIn tauchten Deepfake-Videos auf, die mich in kompromittierenden Situationen zeigten. Eine Person aus meinem persönlichen Umfeld streitet alles ab.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-20')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-07-17')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 35
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Only Fans wurde eine Gruppe erstellt, in der beleidigende Memes und herabwürdigende Kommentare über mich geteilt wurden. Die Mobbing-Attacken erfolgten vereinzelt. Hilfe fand ich schließlich bei einer Lehrerin.',
-    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-22')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 36
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Im Chat auf WhatsApp suchte ein Fremder gezielt Kontakt zu mir. Er schickte mir Geschenke in Spielen und verlangte im Gegenzug private Bilder. Meine Eltern und eine Hilfsorganisation haben mir geholfen, den Kontakt abzubrechen.',
+  VALUES ('Über Instagram fand Cybergrooming statt. Ein reiner Online-Kontakt baute systematisch Kontakt auf, um mich sexuell auszubeuten.',
     (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-23')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-07-20')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
   SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 36
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Rassistische Beleidigungen auf Reddit gehören leider zu meinem Alltag, aber der Vorfall mit einem reinen Online-Kontakt war besonders heftig.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-07-20')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Rassismus')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 37
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Instagram wurde ich Opfer einer massiven Hasskampagne. Unter meinen Beiträgen wurden vereinzelt beleidigende, frauenfeindliche und bedrohliche Kommentare hinterlassen. Ich fühlte mich psychisch extrem belastet und suchte Hilfe bei meiner Familie.',
+  VALUES ('Die digitale Belästigung auf Facebook durch einen reinen Online-Kontakt nahm extrem überhand. Ich fühlte mich in meinem eigenen digitalen Raum nicht mehr sicher.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-23')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-07-21')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 38
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Obwohl wir seit Monaten getrennt sind, lässt mich mein Ex-Partner nicht in Ruhe. Er kontrollierte mein Profil auf TikTok und schickte mir täglich Drohungen. Dass die Gewalt auch analog stattfand, machte mir enorme Angst. Ich habe Unterstützung bei einer anderen Stelle gesucht.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-24')
+  VALUES ('Durch Face-Swap in Online-Spielen wurde mein Aussehen missbraucht, um mich vor Bekannten bloßzustellen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-07-23')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
@@ -676,332 +696,347 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
 -- Geschichte 39
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Im Chat auf TikTok suchte ein Fremder gezielt Kontakt zu mir. Er schickte mir Geschenke in Spielen und verlangte im Gegenzug private Bilder. Meine Eltern und meine Freundinnen haben mir geholfen, den Kontakt abzubrechen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+  VALUES ('Meine sensiblen Daten wurden auf LinkedIn geleakt. Ein reiner Online-Kontakt stellte meine Arbeitsstelle und Kontaktdaten online, um mich zu schädigen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-24')
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-07-23')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 40
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Mein Gesicht wurde auf Facebook in pornografisches Material hineineditiert. Eine Person aus meinem persönlichen Umfeld hat das Bild in Gruppen geteilt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-07-26')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook');
+
+-- Geschichte 41
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Facebook wurde ich aufgrund meiner Herkunft rassistisch beleidigt und herabgewürdigt. Die Angriffe von einer Person aus meinem persönlichen Umfeld waren extrem verletzend.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-07-30')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Rassismus')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 42
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über pornografische Websites fand Cybergrooming statt. Mein Ex-Partner baute systematisch Kontakt auf, um mich sexuell auszubeuten.',
+    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-07-30')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
   SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat es noch schlimmer gemacht')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 40
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Onkel [PERSON] verschaffte sich Zugang zu meinen Accounts und erpresste Passwörter, um mich familiär unter Druck zu setzen. Er erstellte gefälschte Profile mit privaten Details. Die Situation ist weiterhin andauernd und sehr belastend, aber ich nutze inzwischen professionelle Beratung.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-24')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Cyberstalking & Überwachung'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 41
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner [PERSON] hat heimlich meine Zugänge auf Discord ausspioniert und meinen Standort nachverfolgt. Er kontrollierte jede meiner Aktivitäten. Seit einer Woche versuche ich mich zu schützen. Ich fühlte mich ständig beobachtet und wandte mich schließlich an das Jugendamt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-25')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 42
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf X wurde ich Opfer einer massiven Hasskampagne. Unter meinen Beiträgen wurden täglich beleidigende, frauenfeindliche und bedrohliche Kommentare hinterlassen. Hilfe habe ich mir bisher keine geholt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-25')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)');
 
 -- Geschichte 43
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner [PERSON] hat heimlich meine Zugänge auf Only Fans ausspioniert und meinen Standort nachverfolgt. Er kontrollierte jede meiner Aktivitäten. Seit einem Monat versuche ich mich zu schützen. Ich fühlte mich ständig beobachtet und wandte mich schließlich an eine andere Stelle.',
+  VALUES ('Über WhatsApp wurde ich von meinem Ex-Partner erpresst: Wenn ich keine weiteren intimen Bilder schicke, werden bestehende Fotos veröffentlicht.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-28')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-07-31')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 44
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Freund drohte mir mit der Weitergabe privater Fotos und nutzte meine Zugangsdaten, um in meinem Namen gefälschte Profile zu betreiben. Ich konnte die Accounts mit Hilfe des Supports sperren, wechselte meine SIM-Karte und ließ mich juristisch beraten.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+  VALUES ('Ich habe Nachrichten auf Snapchat bekommen, in denen mir mit Prügel und Vernichtung gedroht wurde. Mein Ex-Partner wusste genau, wie er mir Angst machen kann. Ich habe eine Beratungsstelle eingeschaltet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-28')
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-07-31')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion', 'Doxxing & Identitätsmissbrauch'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 45
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit einem halben Jahr werde ich auf TikTok gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Ich habe mich an eine Lehrerin gewendet.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-29')
+  VALUES ('Über Discord wurde ein Gefühlsnetz gesponnen, das mich finanziell und emotional ruinierte.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-01')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Romance Scam')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat es noch schlimmer gemacht')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 46
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ehemann [PERSON] nutzt Stalking-Software und erzwungene Zugangsdaten, um mein Verhalten zu kontrollieren. Er schließt teure Online-Abo-Verträge über mein Konto ab und droht mir fortlaufend. Ich leide unter starken gesundheitlichen Folgen und habe mich verdeckt an eine Frauenberatungsstelle gewandt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-29')
+  VALUES ('Ich stellte fest, dass ein reiner Online-Kontakt meinen genauen Standort über eine Spy-App auf YouTube verfolgte. Er tauchte plötzlich überall dort auf, wo ich war.',
+    (SELECT id FROM gender WHERE name = 'andere'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-02')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 47
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Aufgrund meiner Äußerungen auf TikTok geriet ich in das Visier einer Gruppe, die mich systematisch mit Hatespeech und Vernichtungswünschen überschüttete. Ich habe mich temporär zurückgezogen und das Jugendamt kontaktiert.',
+  VALUES ('Innerhalb weniger Stunden rollte in Online-Spielen eine Hasswelle gegen mich. Es war unmöglich, mich alleine dagegen zu wehren.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-04')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-02')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele');
 
 -- Geschichte 48
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach der Trennung stellte sich heraus, dass mein Ex-Partner intime Aufnahmen von mir gespeichert hatte, mit deren Veröffentlichung er mich erpresste. Er hatte zudem Zugriff auf meine Social-Media-Accounts. Ich veränderte meine Passwörter, wechselte die Nummer und schaltete eine Fachberatung ein.',
+  VALUES ('Über YouTube wurde mein Standort ohne mein Wissen permanent geortet. Eine Person aus meinem persönlichen Umfeld wusste immer, mit wem ich unterwegs war. Ich hatte ständig Angst.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-09-07')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-08-02')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion', 'Doxxing & Identitätsmissbrauch'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 49
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit einer Woche werde ich auf Snapchat gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Ich habe mich an eine andere Stelle gewendet.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+  VALUES ('Rassistische Beleidigungen in Online-Spielen gehören leider zu meinem Alltag, aber der Vorfall mit meinem Ex-Partner war besonders heftig.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-09-10')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-03')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Rassismus')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 50
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Aufgrund meiner Äußerungen auf Reddit geriet ich in das Visier einer Gruppe, die mich systematisch mit Hatespeech und Vernichtungswünschen überschüttete. Ich habe mich temporär zurückgezogen und eine Hilfsorganisation kontaktiert.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-11')
+  VALUES ('Ich wurde auf Reddit öffentlich gedemütigt und wüst beschimpft. [PERSON] aus meinem persönlichen Umfeld hat systematisch versucht, meinen Ruf zu zerstören. Schließlich habe ich bei einer Beratungsstelle Unterstützung gesucht.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-04')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Beleidigung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
   SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 51
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach einer Auseinandersetzung wurden meine private Adresse, Handynummer und persönliche Dokumente ohne meine Zustimmung auf Instagram veröffentlicht. Ich erhielt wöchentlich Hassnachrichten und Anrufe von Fremden. An eine Stelle habe ich mich bisher nicht gewandt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-09-11')
+  VALUES ('Auf Snapchat wurde ich Opfer von Phishing. Mein Ex-Partner gelangte so an meine Passwörter und privaten Nachrichten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-04')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram');
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 52
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine unbekannte Person stellte private Informationen und vertrauliche Nachrichten von mir öffentlich auf TikTok. Ich fühlte mich schutzlos und bedroht. Seit zwei Jahren kämpfe ich mit den Folgen und habe Unterstützung bei dem Jugendamt gesucht.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-12')
+  VALUES ('Ich stellte fest, dass ein reiner Online-Kontakt meinen genauen Standort über eine Spy-App auf pornografischen Websites verfolgte. Er tauchte plötzlich überall dort auf, wo ich war.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-05')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 53
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner erstellte ein Deepfake-Foto von mir und drohte, es an meine Familie und meinen Arbeitgeber zu schicken. Diese digitale Demütigung hat mich schwer belastet. Ich wandte mich an meine Familie.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+  VALUES ('Innerhalb weniger Stunden rollte auf Snapchat eine Hasswelle gegen mich. Es war unmöglich, mich alleine dagegen zu wehren.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-09-14')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-06')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt', 'Sextortion')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 54
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Jemand hat Fotos von meinem Profil auf Reddit genommen und mithilfe von KI gefälschte Nacktbilder von mir erstellt. Diese gefälschten Bilder wurden dann weiterverbreitet. Der Schock war riesig. Ich habe sofort das Jugendamt eingeschaltet.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-15')
+  VALUES ('In Online-Spielen tauchten Deepfake-Videos auf, die mich in kompromittierenden Situationen zeigten. Eine Person aus meinem persönlichen Umfeld streitet alles ab.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-06')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 55
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine Person aus meinem Umfeld verfolgt mich systematisch über pornografischen Websites. Monatlich erhalte ich beängstigende Nachrichten und Kontrollversuche. Ich habe meine Passwörter geändert und mich an eine Hilfsorganisation gewandt.',
-    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-09-15')
+  VALUES ('Auf YouTube geriet ich in eine Sextortion-Falle. Mein Ex-Partner verlangte Geld und intime Aufnahmen unter Androhung der Veröffentlichung.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-07')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 56
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('In meiner Partnerschaft gibt es keine digitale Privatsphäre. Er verlangt alle Passwörter, ortet mein Smartphone via GPS und durchsucht täglich meine Chats. Wenn ich Widerstand leiste, droht er mir. Ich ziehe mich von Freunden zurück und leide unter Dauerstress. Aktuell befinde ich mich in Erstberatung, um Wege aus dieser Situation zu finden.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+  VALUES ('Meine Identität wurde auf Instagram gestohlen. Mein Ex-Partner schloss in meinem Namen Verträge ab und belästigte Kontakte.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-16')
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-07')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Hassrede & Bedrohung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 57
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Facebook wurden meine Kontaktdaten und mein Arbeitsort in [ORT] geleakt mit dem Aufruf, mich zu belästigen. Es war eine extrem belastende Situation. Bisher habe ich mit niemandem darüber gesprochen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-18')
+  VALUES ('Es fing harmlos an, aber dann wurde ich auf LinkedIn täglich beleidigt. Eine Person aus meinem persönlichen Umfeld hat Kommentare unter meinen Beiträgen hinterlassen, die einfach nur verletzend waren.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-08-07')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Beleidigung'))
 INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook');
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn');
 
 -- Geschichte 58
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf TikTok wurde ich Opfer einer massiven Hasskampagne. Unter meinen Beiträgen wurden vereinzelt beleidigende, frauenfeindliche und bedrohliche Kommentare hinterlassen. Ich fühlte mich psychisch extrem belastet und suchte Hilfe bei einer Lehrerin.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+  VALUES ('Rassistische Beleidigungen auf Facebook gehören leider zu meinem Alltag, aber der Vorfall mit meinem Ex-Partner war besonders heftig.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-21')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-08-08')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Rassismus')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
@@ -1009,67 +1044,71 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
 -- Geschichte 59
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Jemand hat Fotos von meinem Profil auf WhatsApp genommen und mithilfe von KI gefälschte Nacktbilder von mir erstellt. Diese gefälschten Bilder wurden dann weiterverbreitet. Der Schock war riesig. Ich habe sofort meine Familie eingeschaltet.',
+  VALUES ('Über TikTok wurde ich von einem reinen Online-Kontakt erpresst: Wenn ich keine weiteren intimen Bilder schicke, werden bestehende Fotos veröffentlicht.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-21')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-09')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 60
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine Person aus meinem Umfeld verfolgt mich systematisch über Reddit. Täglich erhalte ich beängstigende Nachrichten und Kontrollversuche. Hilfe habe ich mir bisher keine geholt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-23')
+  VALUES ('Ich erlebte eine Kombination aus verschiedenen digitalen Übergriffen in Online-Spielen durch eine Person aus meinem persönlichen Umfeld, was mich stark belastete.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-09')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit');
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 61
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit einer Woche werde ich auf LinkedIn gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Ich habe mich an meine Familie gewendet.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-23')
+  VALUES ('Auf Discord täuschte mir eine unbekannte Person monatelang Liebe vor, um mich emotional abhängig zu machen und schließlich Geld zu verlangen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-09')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Romance Scam')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 62
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine Person aus meinem Umfeld verfolgt mich systematisch über WhatsApp. Vereinzelt erhalte ich beängstigende Nachrichten und Kontrollversuche. Ich habe meine Passwörter geändert und mich an meine Familie gewandt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-29')
+  VALUES ('Durch Face-Swap auf LinkedIn wurde mein Aussehen missbraucht, um mich vor Bekannten bloßzustellen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-10')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
@@ -1077,136 +1116,204 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
 -- Geschichte 63
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich wurde über Snapchat Opfer von Cyber-Stalking. Mein Standort und meine Posts wurden permanent überwacht. Seit einem Monat leide ich unter Ängsten und habe schließlich Hilfe bei dem Jugendamt gesucht.',
-    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '14-17'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-09-30')
+  VALUES ('Unter meinem Namen wurde auf Discord ein gefälschtes Profil erstellt. Mein Ex-Partner nutzte es, um in meinem Namen peinliche Dinge zu schreiben.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-10')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Fake-Profil')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat es noch schlimmer gemacht')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 64
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf WhatsApp wurde ich von einem Fremden gestalkt, der immer wieder neue Fake-Profile erstellte. Er wusste persönliche Details über mein Leben. Die Stalking-Versuche laufen seit zwei Jahren. An eine Stelle habe ich mich bisher nicht gewandt.',
+  VALUES ('Auf TikTok wurde eine Hetzkampagne gestartet, um mich aus der Gruppe auszuschließen. Ich fühlte mich komplett einsam und hilflos.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-03')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-10')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Doxxing & Identitätsmissbrauch'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp');
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 65
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach der Trennung von meinem Ex-Partner hörte der Terror nicht auf. Er nutzte Only Fans, um meinen Standort zu überwachen und schickte mir vereinzelt unzählige Nachrichten. Er wusste genau, wo ich mich aufhielt. Erst als ich mich an eine Lehrerin wandte, konnte ich schrittweise Sicherheit zurückgewinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+  VALUES ('Auf TikTok wurde ich von meinem Ex-Partner wiederholt aufs Schärfste beleidigt und herabgewürdigt. Die Nachrichten kamen selten und haben mich psychisch massiv belastet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-04')
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-12')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Beleidigung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat es noch schlimmer gemacht')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 66
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ein Online-Kontakt, den ich über Instagram kennengelernt habe, begann mich auf Schritt und Tritt zu verfolgen. Er schrieb mir täglich Nachrichten und drohte mir. Ich wusste nicht mehr weiter und bat meine Freundinnen um Hilfe.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-05')
+  VALUES ('Auf Instagram wurde eine Hetzkampagne gestartet, um mich aus der Gruppe auszuschließen. Ich fühlte mich komplett einsam und hilflos.',
+    (SELECT id FROM gender WHERE name = 'andere'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-12')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
   SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 67
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Über Snapchat wurden systematisch Gerüchte und Unwahrheiten über mich verbreitet, um mein soziales Umfeld gegen mich aufzuhetzen. Ein Online-Kontakt nutzte gefälschte Accounts dafür. Ich wandte mich verzweifelt an meine Familie.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-05')
+  VALUES ('In unserer Gruppe auf WhatsApp wurde ich gezielt isoliert und aus allen gemeinsamen Chats ausgeschlossen. Mein Ex-Partner hat alle anderen gegen mich aufgehetzt. Das tut bis heute weh.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-12')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing', 'Doxxing & Identitätsmissbrauch')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 68
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Discord wurde eine Gruppe erstellt, in der beleidigende Memes und herabwürdigende Kommentare über mich geteilt wurden. Die Mobbing-Attacken erfolgten mehrmals pro Woche. Hilfe fand ich schließlich bei meinen Freundinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-10-06')
+  VALUES ('Auf OnlyFans verbreitete mein Ex-Partner Unwahrheiten über mich, was zu einer Welle von Hasskommentaren führte. Ich musste alle meine Accounts deaktivieren.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-12')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans');
 
 -- Geschichte 69
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach der Trennung von meinem Ex-Partner hörte der Terror nicht auf. Er nutzte X, um meinen Standort zu überwachen und schickte mir mehrmals pro Woche unzählige Nachrichten. Er wusste genau, wo ich mich aufhielt. Erst als ich mich an die Polizei wandte, konnte ich schrittweise Sicherheit zurückgewinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+  VALUES ('Meine Identität wurde auf Instagram gestohlen. Mein Ex-Partner [PERSON] schloss in meinem Namen Verträge ab und belästigte Kontakte.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-10-10')
+    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-13')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 70
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich erhielt auf Discord regelmäßig hasserfüllte Nachrichten und Abwertungen bezüglich meiner Person. Die Angriffe dauern seit mehr als zwei Jahren an. Schließlich holte ich mir Unterstützung bei einer Lehrerin.',
+  VALUES ('Auf TikTok wurde ich aufgrund meiner Herkunft rassistisch beleidigt und herabgewürdigt. Die Angriffe von einer Person aus meinem persönlichen Umfeld waren extrem verletzend.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-10')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-13')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Rassismus'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok');
+
+-- Geschichte 71
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde auf Discord öffentlich gedemütigt und wüst beschimpft. Mein Ex-Partner [PERSON] hat systematisch versucht, meinen Ruf zu zerstören. Schließlich habe ich bei der Polizei Unterstützung gesucht.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-13')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Beleidigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 72
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über Online-Spiele wurde mein Standort ohne mein Wissen permanent geortet. Ein reiner Online-Kontakt wusste immer, mit wem ich unterwegs war. Ich hatte ständig Angst.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-13')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 73
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Reddit wurde ich kontinuierlich von einer Person aus meinem persönlichen Umfeld belästigt. Erst mit Hilfe von meiner Familie konnte ich Grenzen setzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-14')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 74
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord versuchte eine ältere Person, mein Vertrauen zu gewinnen und intimste Fotos einzufordern. Zum Glück half mir eine Lehrkraft.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-14')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
   SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
@@ -1214,85 +1321,20 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
--- Geschichte 71
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine Person erschlich sich auf Facebook mein Vertrauen und versuchte mich zu intimen Handlungen vor der Kamera zu drängen. Ich habe den Vorfall gemeldet und Hilfe bei einer Lehrerin gesucht.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-11')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 72
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Only Fans wurde ich unter falschen Vorwänden von einem Kontakt angeschrieben, der versuchte, mich emotional abhängig zu machen und intimes Material zu erpressen. Bisher habe ich mit niemandem darüber gesprochen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-14')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming', 'Sextortion'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans');
-
--- Geschichte 73
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Online-Spielen wurde eine Gruppe erstellt, in der beleidigende Memes und herabwürdigende Kommentare über mich geteilt wurden. Die Mobbing-Attacken erfolgten einmalig. Hilfe fand ich schließlich bei meinen Freundinnen.',
-    (SELECT id FROM gender WHERE name = 'andere'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-10-16')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 74
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach dem Aus der Beziehung wurde mein Leben digital ruiniert. Mein Ex-Partner spionierte mich per Spyware aus, kaperte meine E-Mails, verbreitete intime Fotos und legte gefälschte Profile an, auf denen er mich verleumdete. Es gab auch wirtschaftliche Einbußen. Erst der Weg zur Polizei, ein Rufnummernwechsel und der Schutz im Frauenhaus brachten die Rettung.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-10-17')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Bildbasierte sexualisierte Gewalt', 'Doxxing & Identitätsmissbrauch'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
 -- Geschichte 75
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Als ich auf Online-Spielen unterwegs war, schrieb mich eine ältere Person an, die sich zunächst als Gleichaltrige ausgab. Nach und nach wurde der Ton immer drängender und es wurden intime Fotos gefordert. Ich habe mich schließlich vertrauensvoll an meine Freundinnen gewandt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-19')
+  VALUES ('Ich erhielt auf pornografischen Websites eine Phishing-Nachricht von meinem Ex-Partner, woraufhin mein Account gehackt und sensible Daten entwendet wurden.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-14')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
@@ -1300,197 +1342,47 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
 -- Geschichte 76
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf LinkedIn wurde ich unter falschen Vorwänden von einem Kontakt angeschrieben, der versuchte, mich emotional abhängig zu machen und intimes Material zu erpressen. Ich habe den Kontakt blockiert und die Polizei informiert.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-20')
+  VALUES ('Auf Xing wurde ich Opfer von Phishing. Ein reiner Online-Kontakt gelangte so an meine Passwörter und privaten Nachrichten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-15')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming', 'Sextortion')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 77
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf YouTube wurden meine Kontaktdaten und mein Arbeitsort geleakt mit dem Aufruf, mich zu belästigen. Es war eine extrem belastende Situation. Ich wandte mich an meine Freundinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-10-22')
+  VALUES ('Mein Gesicht wurde auf Snapchat in pornografisches Material hineineditiert. [PERSON] aus meinem persönlichen Umfeld hat das Bild in Gruppen geteilt.',
+    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-15')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 78
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine ehemalige Partnerin kaperte nach der Trennung einen meiner Online-Accounts und erstellte ein Fake-Profil, um Gerüchte über mich zu streuen. Ich sperrte die Konten rasch und änderte die Zugangsdaten. Ein verbleibendes Unbehagen blieb, aber die Angriffe hörten auf.',
-    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-10-23')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'nicht in Anspruch genommen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 79
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner [PERSON] erstellte ein Deepfake-Foto von mir und drohte, es an meine Familie und meinen Arbeitgeber zu schicken. Diese digitale Demütigung hat mich schwer belastet. Ich wandte mich an meine Freundinnen.',
+  VALUES ('Ich erlebte auf YouTube schwere Diskriminierung durch einen reinen Online-Kontakt. Es wurden gezielt Vorurteile geschürt, um mich abzuwerten.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-24')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt', 'Sextortion')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 80
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit mehr als zwei Jahren werde ich auf Snapchat gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Ich habe mich an das Jugendamt gewendet.',
-    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-10-25')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-16')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 81
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Über Instagram wurden systematisch Gerüchte und Unwahrheiten über mich verbreitet, um mein soziales Umfeld gegen mich aufzuhetzen. [PERSON] aus meinem Umfeld nutzte gefälschte Accounts dafür. Ich wandte mich verzweifelt an eine Lehrerin.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-25')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing', 'Doxxing & Identitätsmissbrauch')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 82
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf WhatsApp wurden meine Kontaktdaten und mein Arbeitsort geleakt mit dem Aufruf, mich zu belästigen. Es war eine extrem belastende Situation. Ich wandte mich an eine Hilfsorganisation.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-10-30')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 83
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Partner überwacht meine Standortdaten über Spyware und kontrolliert alle meine Geräte. Per Smart-Home regelt er aus der Ferne das Licht und die Temperatur, wenn ich alleine in unserer Wohnung in [ORT] bin, um Macht zu demonstrieren. Er droht mir täglich. Aus Angst habe ich noch keine rechtlichen Schritte eingeleitet, stehe aber in Kontakt mit einer Schutzeinrichtung.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-01')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Smart-Home-Manipulation', 'Hassrede & Bedrohung'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 84
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach der Trennung kaperte mein Ex meine Konten, kaufte auf meinen Namen im Internet ein und verleumdete mich über Fake-Profile. Per GPS wusste er immer, wo ich war. Ich erstattete Anzeige, holte mir Hilfe im Frauenhaus und konnte den Spuk beenden.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-01')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Cyberstalking & Überwachung'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 85
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner zog alle Register: Er nutzte GPS-Tracking, erpresste Passwörter, drohte mir, verbreitete Intimfotos, erstellte Fake-Profile und schloss Verträge auf meinen Namen ab. Er ruinierte mich finanziell und psychisch. Erst die Flucht ins Frauenhaus, ein kompletter Rufnummern- und Passwortwechsel sowie polizeiliche Ermittlungen beendeten den Albtraum.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-02')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Bildbasierte sexualisierte Gewalt', 'Doxxing & Identitätsmissbrauch'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 86
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine Person aus meinem Umfeld verfolgt mich systematisch über Xing. Einmal erhielt ich beängstigende Nachrichten und Kontrollversuche. Ich habe meine Passwörter geändert und mich an meine Freundinnen gewandt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-03')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 87
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach der Trennung von meinem Ex-Partner hörte der Terror nicht auf. Er nutzte YouTube, um meinen Standort zu überwachen und schickte mir wöchentlich unzählige Nachrichten. Er wusste genau, wo ich mich aufhielt. Erst als ich mich an das Jugendamt wandte, konnte ich schrittweise Sicherheit zurückgewinnen.',
-    (SELECT id FROM gender WHERE name = 'andere'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-04')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Diskriminierung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
   SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
@@ -1498,32 +1390,118 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
--- Geschichte 88
+-- Geschichte 79
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ein Ex-Partner verschaffte sich einmalig Zugang zu meiner E-Mail-Adresse und schickte mir beleidigende Nachrichten. Ich änderte umgehend alle Passwörter und holte mir bei einer Beratungsstelle Tipps zur digitalen Sicherheit.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-05')
+  VALUES ('Ein reiner Online-Kontakt nutzte die Standortfunktion von Xing, um mein Bewegungsprofil zu überwachen. Ich musste mein Smartphone komplett zurücksetzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-17')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
--- Geschichte 89
+-- Geschichte 80
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine Person erschlich sich auf Only Fans mein Vertrauen und versuchte mich zu intimen Handlungen vor der Kamera zu drängen. Ich habe den Vorfall gemeldet und Hilfe bei meinen Freundinnen gesucht.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-10')
+  VALUES ('Als Jugendliche/r wurde ich auf X von einer Person aus meinem persönlichen Umfeld gezielt angeschrieben und zu sexuellen Handlungen vor der Kamera gedrängt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-18')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)');
+
+-- Geschichte 81
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf WhatsApp erlebte ich Angriffe, die meine Würde als Mensch mit Füßen traten. Ich wandte mich schließlich an eine Beratungsstelle.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-18')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 82
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('In Online-Spielen schlug mir extremer misogyner Hass entgegen. Eine Person aus meinem persönlichen Umfeld bedrohte mich mit sexistischen Beleidigungen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-08-19')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Frauenhass')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 83
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Der Spam auf Reddit hörte einfach nicht auf. Ein reiner Online-Kontakt schrieb mir monatlich und ließ mir keine ruhige Minute.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-08-22')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 84
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Gegen mich wurde auf pornografischen Websites ein massiver Shitstorm entfacht. Mein Ex-Partner rief hunderte Fremde dazu auf, mich zu attackieren. Mein Posteingang lief über mit Hassnachrichten.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-08-22')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 85
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über OnlyFans wurde mein digitales Leben auf neuartige Weise sabotiert. Ein reiner Online-Kontakt blockierte mir den Zugang zu wichtigen Diensten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-08-22')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
   SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
@@ -1531,53 +1509,125 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
--- Geschichte 90
+-- Geschichte 86
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner [PERSON] hat heimlich meine Zugänge auf Discord ausspioniert und meinen Standort nachverfolgt. Er kontrollierte jede meiner Aktivitäten. Seit einer Woche versuche ich mich zu schützen. Ich fühlte mich ständig beobachtet und wandte mich schließlich an das Jugendamt.',
-    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '30-39'),
+  VALUES ('Auf Reddit verbreitete mein Ex-Partner [PERSON] Unwahrheiten über mich, was zu einer Welle von Hasskommentaren führte. Ich musste alle meine Accounts deaktivieren.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-11')
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-23')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 87
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('In unserer Gruppe auf X wurde ich gezielt isoliert und aus allen gemeinsamen Chats ausgeschlossen. Mein Ex-Partner hat alle anderen gegen mich aufgehetzt. Das tut bis heute weh.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-24')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 88
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Die Gewaltandrohungen auf Reddit kamen selten. Ein reiner Online-Kontakt schrieb, dass er weiß, wo ich wohne. Ich war völlig verzweifelt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-24')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 89
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Snapchat tauchten Deepfake-Videos auf, die mich in kompromittierenden Situationen zeigten. Mein Ex-Partner streitet alles ab.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-25')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 90
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über Online-Spiele schickte mir mein Ex-Partner [PERSON] konkrete Drohungen, mir körperliche Gewalt anzutun. Ich hatte Todesangst und traute mich kaum noch auf die Straße.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-26')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 91
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner [PERSON] hat heimlich meine Zugänge auf Only Fans ausspioniert und meinen Standort nachverfolgt. Er kontrollierte jede meiner Aktivitäten. Seit mehr als zwei Jahren versuche ich mich zu schützen. Ich fühlte mich ständig beobachtet und wandte mich schließlich an eine Hilfsorganisation.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+  VALUES ('Meine sensiblen Daten wurden auf Snapchat geleakt. Mein Ex-Partner stellte meine Arbeitsstelle und Kontaktdaten online, um mich zu schädigen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-12')
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-27')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 92
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich wurde über Snapchat Opfer von Cyber-Stalking. Mein Standort und meine Posts wurden permanent überwacht. Seit einem Monat leide ich unter Ängsten und habe schließlich Hilfe bei einer Lehrerin gesucht.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+  VALUES ('Auf Snapchat schlug mir extremer misogyner Hass entgegen. Eine Person aus meinem persönlichen Umfeld bedrohte mich mit sexistischen Beleidigungen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-12')
+    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-28')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Frauenhass')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
   SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
@@ -1588,100 +1638,107 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
 -- Geschichte 93
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ein Ex-Freund verschaffte sich Zugang zu meinen Social-Media-Konten und verschickte unter meinem Namen beleidigende Nachrichten, um Fake-Profile zu nähren und meinen Ruf zu schädigen. Er drohte mir fortlaufend. Ich änderte meine Konten, holte mir eine neue SIM-Karte und ließ mich fachlich beraten, woraufhin die Übergriffe aufhörten.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-12')
+  VALUES ('Auf WhatsApp verbreitete eine Person aus meinem persönlichen Umfeld Unwahrheiten über mich, was zu einer Welle von Hasskommentaren führte. Ich musste alle meine Accounts deaktivieren.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-28')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 94
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Jemand hat Fotos von meinem Profil auf Facebook genommen und mithilfe von KI gefälschte Nacktbilder von mir erstellt. Diese gefälschten Bilder wurden dann weiterverbreitet. Der Schock war riesig. Hilfe habe ich mir bisher keine geholt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-13')
+  VALUES ('Auf LinkedIn tauchten Deepfake-Videos auf, die mich in kompromittierenden Situationen zeigten. Mein Ex-Partner [PERSON] streitet alles ab.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-28')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook');
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 95
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf Reddit wurde ich von einem Fremden gestalkt, der immer wieder neue Fake-Profile erstellte. Er wusste persönliche Details über mein Leben. Die Stalking-Versuche laufen seit mehr als zwei Jahren. Unterstützung fand ich bei einer Lehrerin.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-14')
+  VALUES ('Auf YouTube täuschte mir mein Ex-Partner monatelang Liebe vor, um mich emotional abhängig zu machen und schließlich Geld zu verlangen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-08-29')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Doxxing & Identitätsmissbrauch')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Romance Scam')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 96
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner [PERSON] hat heimlich meine Zugänge auf Facebook ausspioniert und meinen Standort nachverfolgt. Er kontrollierte jede meiner Aktivitäten. Seit einem Jahr versuche ich mich zu schützen. Ich fühlte mich ständig beobachtet und wandte mich schließlich an eine andere Stelle.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-14')
+  VALUES ('Innerhalb weniger Stunden rollte auf Reddit eine Hasswelle gegen mich. Es war unmöglich, mich alleine dagegen zu wehren.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-08-29')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat es noch schlimmer gemacht')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat es noch schlimmer gemacht')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 97
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach einer Auseinandersetzung wurden meine private Adresse, Handynummer und persönliche Dokumente ohne meine Zustimmung auf Reddit veröffentlicht. Ich erhielt täglich Hassnachrichten und Anrufe von Fremden. Schließlich half mir eine andere Stelle.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-15')
+  VALUES ('Die Kommentare auf Discord von einem reinen Online-Kontakt waren absolut entmenschlichend. Mir wurde das Existenzrecht abgesprochen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-08-30')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 98
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich wurde über Instagram Opfer von Cyber-Stalking. Mein Standort und meine Posts wurden permanent überwacht. Seit einem Monat leide ich unter Ängsten und habe schließlich Hilfe bei der Polizei gesucht.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-15')
+  VALUES ('Die Gewaltandrohungen auf Snapchat kamen wöchentlich. Mein Ex-Partner [PERSON] schrieb, dass er weiß, wo ich wohne. Ich war völlig verzweifelt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-08-30')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
@@ -1689,289 +1746,283 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
 -- Geschichte 99
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Obwohl wir seit Monaten getrennt sind, lässt mich mein Ex-Partner nicht in Ruhe. Er kontrollierte mein Profil auf Xing und schickte mir monatlich Drohungen. Dass die Gewalt auch analog stattfand, machte mir enorme Angst. Ich habe Unterstützung bei einer anderen Stelle gesucht.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+  VALUES ('Ich wurde Opfer von Deepfakes auf Xing. Jemand hat mein Gesicht in fremde Videos montiert und verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-11-18')
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-02')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Hassrede & Bedrohung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 100
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit einer Woche werde ich auf YouTube gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Ich habe mich an eine Hilfsorganisation gewendet.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+  VALUES ('Mein Gesicht wurde in Online-Spielen in pornografisches Material hineineditiert. Ein reiner Online-Kontakt hat das Bild in Gruppen geteilt.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-19')
+    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-03')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat es noch schlimmer gemacht')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 101
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ein Online-Kontakt, den ich über pornografischen Websites kennengelernt habe, begann mich auf Schritt und Tritt zu verfolgen. Er schrieb mir täglich Nachrichten und drohte mir. Ich wusste nicht mehr weiter und bat die Polizei um Hilfe.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-20')
+  VALUES ('In Online-Spielen gab es immer wieder diskriminierende Angriffe auf meine Person. Eine Person aus meinem persönlichen Umfeld hat mich öffentlich bloßgestellt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-04')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Diskriminierung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 102
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich wurde über Online-Spielen Opfer von Cyber-Stalking. Mein Standort und meine Posts wurden permanent überwacht. Seit einem Monat leide ich unter Ängsten und habe schließlich Hilfe bei einer Hilfsorganisation gesucht.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-21')
+  VALUES ('Ich habe Nachrichten auf Discord bekommen, in denen mir mit Prügel und Vernichtung gedroht wurde. Ein reiner Online-Kontakt wusste genau, wie er mir Angst machen kann. Ich habe andere Stellen eingeschaltet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-09-04')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 103
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner drohte mir massiv, erpresserische Nachrichten und Intimfotos zu veröffentlichen. Er nutzte Spyware und Fake-Profile, um mich sozial zu isolieren. Erst durch das Eingreifen der Polizei, das Ändern aller Daten und den Schutz einer Frauenberatungsstelle fand ich wieder Sicherheit.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+  VALUES ('Auf X wurden intimste Aufnahmen von mir verbreitet. Mein Ex-Partner [PERSON] wollte mich damit zerstören.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-21')
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-05')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion', 'Bildbasierte sexualisierte Gewalt', 'Cyberstalking & Überwachung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte Gewalt')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 104
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner wendete fast jede Form digitaler Gewalt an: Spyware, erzwungene Passwörter, Erpressung, Verbreitung intimer Fotos und Fake-Profile. Ich war seelisch und finanziell am Ende. Die Flucht ins Frauenhaus, polizeiliche Schutzanordnungen und neue digitale Identitäten gaben mir mein Leben zurück.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+  VALUES ('Meine sensiblen Daten wurden auf Snapchat geleakt. Mein Ex-Partner stellte meine Arbeitsstelle und Kontaktdaten online, um mich zu schädigen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-22')
+    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-09-06')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Bildbasierte sexualisierte Gewalt', 'Sextortion'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 105
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Aufgrund meiner Äußerungen auf Instagram geriet ich in das Visier einer Gruppe, die mich systematisch mit Hatespeech und Vernichtungswünschen überschüttete. Ich habe mich temporär zurückgezogen und meine Familie kontaktiert.',
-    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = '14-17'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-22')
+  VALUES ('Ich habe Nachrichten auf Discord bekommen, in denen mir mit Prügel und Vernichtung gedroht wurde. Mein Ex-Partner wusste genau, wie er mir Angst machen kann. Ich habe eine Beratungsstelle eingeschaltet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-09-06')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 106
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Obwohl wir seit Monaten getrennt sind, lässt mich mein Ex-Partner nicht in Ruhe. Er kontrollierte mein Profil auf Facebook und schickte mir täglich Drohungen. Dass die Gewalt auch analog stattfand, machte mir enorme Angst. Bisher habe ich mit niemandem darüber gesprochen.',
-    (SELECT id FROM gender WHERE name = 'andere'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-22')
+  VALUES ('Innerhalb weniger Stunden rollte auf Discord eine Hasswelle gegen mich. Es war unmöglich, mich alleine dagegen zu wehren.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-06')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Hassrede & Bedrohung'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook');
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 107
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Auf pornografischen Websites wurden meine Kontaktdaten und mein Arbeitsort geleakt mit dem Aufruf, mich zu belästigen. Es war eine extrem belastende Situation. Ich wandte mich an meine Freundinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+  VALUES ('Seit Wochen werde ich auf Discord von einem reinen Online-Kontakt belästigt. Er akzeptiert kein Nein und verfolgt jeden meiner Schritte im Netz.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '18-29'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-23')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-06')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat es noch schlimmer gemacht')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord');
 
 -- Geschichte 108
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine Person aus meinem Umfeld erstellte ein Deepfake-Foto von mir und drohte, es an meine Familie und meinen Arbeitgeber zu schicken. Diese digitale Demütigung hat mich schwer belastet. Ich wandte mich an eine andere Stelle.',
+  VALUES ('Auf Snapchat wurde ich kontinuierlich von meinem Ex-Partner belästigt. Grenzen setzen musste ich ganz allein.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-11-24')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-09-07')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt', 'Sextortion')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat');
 
 -- Geschichte 109
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach einer Auseinandersetzung wurden meine private Adresse in [ORT], Handynummer und persönliche Dokumente ohne meine Zustimmung auf WhatsApp veröffentlicht. Ich erhielt einmalig Hassnachrichten und Anrufe von Fremden. Schließlich half mir meine Familie.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-24')
+  VALUES ('Mithilfe von KI hat eine Person aus meinem persönlichen Umfeld gefälschte Nacktbilder von mir erstellt und auf OnlyFans hochgeladen. Ich war schockiert und gedemütigt.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-08')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 110
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Jemand hat Fotos von meinem Profil auf Instagram genommen und mithilfe von KI gefälschte Nacktbilder von mir erstellt. Diese gefälschten Bilder wurden dann weiterverbreitet. Der Schock war riesig. Ich habe sofort die Polizei eingeschaltet.',
-    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '18-29'),
+  VALUES ('Ich habe Nachrichten auf YouTube bekommen, in denen mir mit Prügel und Vernichtung gedroht wurde. Mein Ex-Partner wusste genau, wie er mir Angst machen kann. Ich habe eine Lehrkraft eingeschaltet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-25')
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-09')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 111
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine Person aus meinem Umfeld verfolgt mich systematisch über Xing. Wöchentlich erhalte ich beängstigende Nachrichten und Kontrollversuche. Ich habe meine Passwörter geändert und mich an das Jugendamt gewandt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-27')
+  VALUES ('Ich erlebte in Online-Spielen schwere Diskriminierung durch meinen Ex-Partner. Es wurden gezielt Vorurteile geschürt, um mich abzuwerten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-09')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat es noch schlimmer gemacht')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Diskriminierung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele');
 
 -- Geschichte 112
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich erhielt auf Facebook regelmäßig hasserfüllte Nachrichten und Abwertungen bezüglich meiner Person. Die Angriffe dauern seit mehr als zwei Jahren an. Schließlich holte ich mir Unterstützung bei einer Lehrerin.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-27')
+  VALUES ('Auf Discord wurden intimste Aufnahmen von mir verbreitet. Ein reiner Online-Kontakt wollte mich damit zerstören.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-09')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte Gewalt')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 113
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich erhielt auf YouTube regelmäßig hasserfüllte Nachrichten und Abwertungen bezüglich meiner Person. Die Angriffe dauern seit einer Woche an. Schließlich holte ich mir Unterstützung bei meiner Familie.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-27')
+  VALUES ('Auf Xing verbreitete eine Person aus meinem persönlichen Umfeld Unwahrheiten über mich, was zu einer Welle von Hasskommentaren führte. Ich musste alle meine Accounts deaktivieren.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-09')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 114
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Über Online-Spielen wurden systematisch Gerüchte und Unwahrheiten über mich verbreitet, um mein soziales Umfeld gegen mich aufzuhetzen. [PERSON] aus meinem Umfeld nutzte gefälschte Accounts dafür. Ich wandte mich verzweifelt an die Polizei.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-27')
+  VALUES ('Ich fiel auf Instagram auf einen Romance Scammer herein. Mein Ex-Partner [PERSON] nutzte mein Vertrauen aus und erpresste mich später.',
+    (SELECT id FROM gender WHERE name = 'andere'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-10')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing', 'Doxxing & Identitätsmissbrauch')),
-l1 AS (
-  INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Romance Scam'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram');
 
 -- Geschichte 115
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach der Trennung von meinem Ex-Partner hörte der Terror nicht auf. Er nutzte Snapchat, um meinen Standort zu überwachen und schickte mir mehrmals pro Woche unzählige Nachrichten. Er wusste genau, wo ich mich aufhielt. Erst als ich mich an meine Familie wandte, konnte ich schrittweise Sicherheit zurückgewinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-27')
+  VALUES ('Auf Reddit wurden Bilder mit Face-Swap-Technologie von mir verbreitet. Ein reiner Online-Kontakt montierte mein Gesicht auf anzügliche Fotos.',
+    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-09-11')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
@@ -1979,80 +2030,1381 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
 -- Geschichte 116
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit mehr als zwei Jahren werde ich auf YouTube gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Ich habe mich an die Polizei gewendet.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-30')
+  VALUES ('Mein Gesicht wurde auf Snapchat in pornografisches Material hineineditiert. Eine unbekannte Person hat das Bild in Gruppen geteilt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-09-13')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 117
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('[PERSON] aus meinem Umfeld erstellte ein Deepfake-Foto von mir und drohte, es an meine Familie und meinen Arbeitgeber zu schicken. Diese digitale Demütigung hat mich schwer belastet. Ich wandte mich an eine Hilfsorganisation.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-12-01')
+  VALUES ('Ein reiner Online-Kontakt nutzte die Standortfunktion von LinkedIn, um mein Bewegungsprofil zu überwachen. Ich musste mein Smartphone komplett zurücksetzen.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-14')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt', 'Sextortion')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 118
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Eine Person aus meinem Umfeld verfolgt mich systematisch über Xing. Täglich erhalte ich beängstigende Nachrichten und Kontrollversuche. Ich habe meine Passwörter geändert und mich an meine Freundinnen gewandt.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-12-01')
+  VALUES ('Auf LinkedIn versuchte eine ältere Person, mein Vertrauen zu gewinnen und intimste Fotos einzufordern. Zum Glück half mir eine Beratungsstelle.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-09-14')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 119
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Nach der Trennung von meinem Ex-Partner stand er plötzlich in [ORT] vor mir, an Orten, von denen er eigentlich nichts wissen konnte. Er hatte mir heimlich eine Stalking-App installiert und zuvor Passwörter erpresst. Im Internet legte er gefälschte Profile über mich an und bombardierte mich mit Drohungen. Ich hatte ständige Panikattacken. Erst als ich ins Frauenhaus flüchtete, meine SIM-Karte tauschte und Anzeige erstattete, fand der Terror ein Ende.',
+  VALUES ('Ich wurde auf LinkedIn mit Vergleichen konfrontiert, die mich zutiefst entmenschlichten. Eine unbekannte Person hat jeglichen Respekt vermissen lassen.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-12-02')
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-14')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'))
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 -- Geschichte 120
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich erhielt auf LinkedIn regelmäßig hasserfüllte Nachrichten und Abwertungen bezüglich meiner Person. Die Angriffe dauern seit einer Woche an. Schließlich holte ich mir Unterstützung bei meinen Freundinnen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-12-02')
+  VALUES ('Ich habe mich auf Reddit zu einem Thema geäußert und wurde sofort Ziel von sexistischem Frauenhass durch meinen Ex-Partner.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-14')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Hassrede & Bedrohung')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Frauenhass')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 121
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über Online-Spiele wurde mein Standort ohne mein Wissen permanent geortet. Eine unbekannte Person wusste immer, mit wem ich unterwegs war. Ich hatte ständig Angst.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-16')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 122
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Der Spam auf TikTok hörte einfach nicht auf. Mein Ex-Partner schrieb mir in einem einmaligen Vorfall und ließ mir keine ruhige Minute.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-16')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok');
+
+-- Geschichte 123
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Die Gewaltandrohungen auf YouTube kamen monatlich. Eine Person aus meinem persönlichen Umfeld schrieb, dass er weiß, dass ich in [ORT] wohne. Ich war völlig verzweifelt.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-09-19')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube');
+
+-- Geschichte 124
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Facebook erlebte ich digitale Gewalt in Form von ständiger Manipulation und Konto-Sperrungen durch eine Person aus meinem persönlichen Umfeld.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-19')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 125
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich erlebte auf pornografischen Websites schwere Diskriminierung durch meinen Ex-Partner. Es wurden gezielt Vorurteile geschürt, um mich abzuwerten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-19')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Diskriminierung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites');
+
+-- Geschichte 126
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord erhielt ich ununterbrochen Kontaktversuche von meinem Ex-Partner. Meine Benachrichtigungen liefen Tag und Nacht heiß.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-09-21')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 127
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich durfte plötzlich nicht mehr Teil der Community auf Facebook sein. Eine Person aus meinem persönlichen Umfeld hat dafür gesorgt, dass niemand mehr mit mir spricht und alle Inhalte vor mir verborgen werden.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-21')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 128
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord wurde ich Opfer von Phishing. Mein Ex-Partner [PERSON] gelangte so an meine Passwörter und privaten Nachrichten.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-09-23')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 129
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf WhatsApp erlebte ich Angriffe, die meine Würde als Mensch mit Füßen traten. Anvertraut habe ich mich bisher niemandem.',
+    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-09-23')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp');
+
+-- Geschichte 130
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord wurde ich kontinuierlich von meinem Ex-Partner belästigt. Erst mit Hilfe von meinen Freunden konnte ich Grenzen setzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-09-24')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 131
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Eine unbekannte Person nutzte die Standortfunktion von WhatsApp, um mein Bewegungsprofil zu überwachen. Ich musste mein Smartphone komplett zurücksetzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-09-24')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 132
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich durfte plötzlich nicht mehr Teil der Community auf pornografischen Websites sein. Mein Ex-Partner hat dafür gesorgt, dass niemand mehr mit mir spricht und alle Inhalte vor mir verborgen werden.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-09-24')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 133
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Der Spam auf YouTube hörte einfach nicht auf. Mein Ex-Partner [PERSON] schrieb mir selten und ließ mir keine ruhige Minute.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-27')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 134
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde auf Facebook öffentlich gedemütigt und wüst beschimpft. Ein reiner Online-Kontakt hat systematisch versucht, meinen Ruf zu zerstören. Schließlich habe ich bei dem Jugendamt Unterstützung gesucht.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-27')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Beleidigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 135
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Die Gewaltandrohungen in Online-Spielen kamen in einem einmaligen Vorfall. Mein Ex-Partner [PERSON] schrieb, dass er weiß, wo ich wohne. Ich war völlig verzweifelt.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-28')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 136
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über Snapchat wurde mein Standort ohne mein Wissen permanent geortet. Mein Ex-Partner [PERSON] wusste immer, mit wem ich unterwegs war. Ich hatte ständig Angst.',
+    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-09-28')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 137
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde auf TikTok mit hunderten Nachrichten und Anrufen von einem reinen Online-Kontakt sprichwörtlich zugespamt. Selbst nach Blockieren erstellte er neue Konten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-09-28')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 138
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Gegen mich wurde auf Xing ein massiver Shitstorm entfacht. Mein Ex-Partner rief hunderte Fremde dazu auf, mich zu attackieren. Mein Posteingang lief über mit Hassnachrichten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-09-29')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 139
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich erhielt auf YouTube eine Phishing-Nachricht von meinem Ex-Partner, woraufhin mein Account gehackt und sensible Daten entwendet wurden.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-09-29')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 140
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Mithilfe von KI hat eine Person aus meinem persönlichen Umfeld gefälschte Nacktbilder von mir erstellt und auf Facebook hochgeladen. Ich war schockiert und gedemütigt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-10-02')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 141
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Seit Wochen werde ich auf Snapchat von einer Person aus meinem persönlichen Umfeld belästigt. Er akzeptiert kein Nein und verfolgt jeden meiner Schritte im Netz.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-10-02')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 142
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde Opfer von Deepfakes auf OnlyFans. Jemand hat mein Gesicht in fremde Videos montiert und verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-10-06')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 143
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich fiel auf WhatsApp auf einen Romance Scammer herein. Eine Person aus meinem persönlichen Umfeld nutzte mein Vertrauen aus und erpresste mich später.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-07')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Romance Scam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 144
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Der Identitätsmissbrauch auf X führte zu großen finanziellen und seelischen Schäden. Unterstützung holte ich mir bei einer Beratungsstelle.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-09')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 145
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Mithilfe von KI hat mein Ex-Partner [PERSON] gefälschte Nacktbilder von mir erstellt und auf Xing hochgeladen. Ich war schockiert und gedemütigt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-11')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 146
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf pornografischen Websites wurden intimste Aufnahmen von mir verbreitet. Eine unbekannte Person wollte mich damit zerstören.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-10-11')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte Gewalt')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 147
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('In Online-Spielen erlebte ich digitale Gewalt in Form von ständiger Manipulation und Konto-Sperrungen durch eine Person aus meinem persönlichen Umfeld.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-12')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 148
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde auf OnlyFans mit hunderten Nachrichten und Anrufen von einem reinen Online-Kontakt sprichwörtlich zugespamt. Selbst nach Blockieren erstellte er neue Konten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-10-12')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 149
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Meine sensiblen Daten wurden auf pornografischen Websites geleakt. Mein Ex-Partner stellte meine Arbeitsstelle und Kontaktdaten online, um mich zu schädigen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-14')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 150
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde Opfer von Deepfakes auf pornografischen Websites. Jemand hat mein Gesicht in fremde Videos montiert und verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-10-14')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 151
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Snapchat wurde ich kontinuierlich von einem reinen Online-Kontakt belästigt. Erst mit Hilfe von dem Jugendamt konnte ich Grenzen setzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-10-15')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 152
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über Online-Spiele fand Cybergrooming statt. Eine Person aus meinem persönlichen Umfeld baute systematisch Kontakt auf, um mich sexuell auszubeuten.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-17')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 153
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf TikTok wurden Bilder mit Face-Swap-Technologie von mir verbreitet. Eine Person aus meinem persönlichen Umfeld montierte mein Gesicht auf anzügliche Fotos.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-17')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 154
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Eine Person aus meinem persönlichen Umfeld nutzte die Standortfunktion von LinkedIn, um mein Bewegungsprofil zu überwachen. Ich musste mein Smartphone komplett zurücksetzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-17')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn');
+
+-- Geschichte 155
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Der Identitätsmissbrauch auf Facebook führte zu großen finanziellen und seelischen Schäden. Angezeigt habe ich es bisher nicht.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-19')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook');
+
+-- Geschichte 156
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Rassistische Beleidigungen in Online-Spielen gehören leider zu meinem Alltag, aber der Vorfall mit meinem Ex-Partner war besonders heftig.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-20')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Rassismus')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 157
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über WhatsApp wurde mein Standort ohne mein Wissen permanent geortet. Eine Person aus meinem persönlichen Umfeld wusste immer, mit wem ich unterwegs war. Ich hatte ständig Angst.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-10-20')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 158
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Die digitale Belästigung auf Reddit durch eine Person aus meinem persönlichen Umfeld nahm extrem überhand. Ich fühlte mich in meinem eigenen digitalen Raum nicht mehr sicher.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-21')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 159
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf X erlebte ich Angriffe, die meine Würde als Mensch mit Füßen traten. Ich wandte mich schließlich an eine Lehrkraft.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-21')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 160
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord wurde ich von einem reinen Online-Kontakt wiederholt aufs Schärfste beleidigt und herabgewürdigt. Die Nachrichten kamen selten und haben mich psychisch massiv belastet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-22')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Beleidigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 161
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich habe Nachrichten auf Reddit bekommen, in denen mir mit Prügel und Vernichtung gedroht wurde. Mein Ex-Partner [PERSON] wusste genau, wie er mir Angst machen kann. Ich habe meine Familie eingeschaltet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-10-23')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 162
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf LinkedIn trat mein Ex-Partner [PERSON] als meine Person auf und ruinierte meinen Ruf bei Freunden und Kollegen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-10-24')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 163
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Meine Identität wurde in Online-Spielen gestohlen. Mein Ex-Partner schloss in meinem Namen Verträge ab und belästigte Kontakte.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-24')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele');
+
+-- Geschichte 164
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Meine Identität wurde auf WhatsApp gestohlen. Mein Ex-Partner [PERSON] schloss in meinem Namen Verträge ab und belästigte Kontakte.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-24')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 165
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Reddit trat eine Person aus meinem persönlichen Umfeld als meine Person auf und ruinierte meinen Ruf bei Freunden und Kollegen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-25')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 166
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich habe mich auf LinkedIn zu einem Thema geäußert und wurde sofort Ziel von sexistischem Frauenhass durch eine Person aus meinem persönlichen Umfeld.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-26')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Frauenhass')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 167
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde auf OnlyFans öffentlich gedemütigt und wüst beschimpft. Mein Ex-Partner hat systematisch versucht, meinen Ruf zu zerstören. Schließlich habe ich bei der Polizei Unterstützung gesucht.',
+    (SELECT id FROM gender WHERE name = 'andere'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-10-26')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Beleidigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 168
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf X wurde eine Hetzkampagne gestartet, um mich aus der Gruppe auszuschließen. Ich fühlte mich komplett einsam und hilflos.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-27')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 169
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf OnlyFans tauchte ein Fake-Account von mir auf. Eine Person aus meinem persönlichen Umfeld hat dort meine Fotos hochgeladen und Unwahrheiten verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-27')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Fake-Profil')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 170
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf TikTok erlebte ich digitale Gewalt in Form von ständiger Manipulation und Konto-Sperrungen durch meinen Ex-Partner.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-29')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 171
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich durfte plötzlich nicht mehr Teil der Community auf pornografischen Websites sein. Mein Ex-Partner [PERSON] hat dafür gesorgt, dass niemand mehr mit mir spricht und alle Inhalte vor mir verborgen werden.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-30')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 172
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf OnlyFans tauchte ein Fake-Account von mir auf. [PERSON] aus meinem persönlichen Umfeld hat dort meine Fotos hochgeladen und Unwahrheiten verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-10-31')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Fake-Profil')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 173
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich erhielt auf TikTok eine Phishing-Nachricht von einer Person aus meinem persönlichen Umfeld, woraufhin mein Account gehackt und sensible Daten entwendet wurden.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-10-31')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 174
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich erlebte eine Kombination aus verschiedenen digitalen Übergriffen auf Discord durch eine Person aus meinem persönlichen Umfeld, was mich stark belastete.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-01')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 175
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf pornografischen Websites veröffentlichte eine Person aus meinem persönlichen Umfeld meine private Wohnadresse und Telefonnummer. Ich bekam danach Drohanrufe von Unbekannten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-02')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 176
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Meine Identität wurde auf WhatsApp gestohlen. Mein Ex-Partner schloss in meinem Namen Verträge ab und belästigte Kontakte.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-04')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 177
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde Opfer von Deepfakes auf YouTube. Jemand hat mein Gesicht in fremde Videos montiert und verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-04')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 178
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord wurden intimste Aufnahmen von mir verbreitet. Mein Ex-Partner wollte mich damit zerstören.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-04')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte Gewalt')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 179
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über LinkedIn wurde mein digitales Leben auf neuartige Weise sabotiert. Eine Person aus meinem persönlichen Umfeld blockierte mir den Zugang zu wichtigen Diensten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-05')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 180
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Innerhalb weniger Stunden rollte auf Reddit eine Hasswelle gegen mich. Es war unmöglich, mich alleine dagegen zu wehren.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-06')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Shitstorm')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 181
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde Opfer von Deepfakes auf X. Jemand hat mein Gesicht in fremde Videos montiert und verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-06')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 182
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf WhatsApp wurde ich von einer Person aus meinem persönlichen Umfeld wiederholt aufs Schärfste beleidigt und herabgewürdigt. Die Nachrichten kamen selten und haben mich psychisch massiv belastet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-06')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Beleidigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 183
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ein reiner Online-Kontakt nutzte die Standortfunktion von X, um mein Bewegungsprofil zu überwachen. Ich musste mein Smartphone komplett zurücksetzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-07')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)');
+
+-- Geschichte 184
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf YouTube wurde ich Opfer von Phishing. Mein Ex-Partner gelangte so an meine Passwörter und privaten Nachrichten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-07')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 185
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Mein Gesicht wurde auf YouTube in pornografisches Material hineineditiert. [PERSON] aus meinem persönlichen Umfeld hat das Bild in Gruppen geteilt.',
+    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-08')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube');
+
+-- Geschichte 186
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Doxxing auf WhatsApp hat mein Leben komplett auf den Kopf gestellt. Mein Ex-Partner [PERSON] hat meine Adresse veröffentlicht, weshalb ich die Polizei um Hilfe bat.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-08')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 187
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf pornografischen Websites tauchte ein Fake-Account von mir auf. Mein Ex-Partner hat dort meine Fotos hochgeladen und Unwahrheiten verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-11-09')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Fake-Profil')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 188
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Xing wurde ich Opfer von Phishing. Mein Ex-Partner [PERSON] gelangte so an meine Passwörter und privaten Nachrichten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-09')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 189
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Seit Wochen werde ich auf Xing von meinem Ex-Partner belästigt. Er akzeptiert kein Nein und verfolgt jeden meiner Schritte im Netz.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-10')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 190
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf YouTube gab es immer wieder diskriminierende Angriffe auf meine Person. Eine Person aus meinem persönlichen Umfeld hat mich öffentlich bloßgestellt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-11-11')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Diskriminierung'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube');
+
+-- Geschichte 191
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde Opfer von Deepfakes auf X. Jemand hat mein Gesicht in fremde Videos montiert und verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-11')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 192
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über Reddit wurde mein Standort ohne mein Wissen permanent geortet. Ein reiner Online-Kontakt wusste immer, mit wem ich unterwegs war. Ich hatte ständig Angst.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-13')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 193
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('In Online-Spielen wurde ich Opfer von Phishing. Mein Ex-Partner gelangte so an meine Passwörter und privaten Nachrichten.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-14')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 194
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Der Identitätsmissbrauch auf Xing führte zu großen finanziellen und seelischen Schäden. Unterstützung holte ich mir bei einer Lehrkraft.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-15')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 195
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Unter meinem Namen wurde auf LinkedIn ein gefälschtes Profil erstellt. Ein reiner Online-Kontakt nutzte es, um in meinem Namen peinliche Dinge zu schreiben.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-15')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Fake-Profil')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
   SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
@@ -2060,84 +3412,981 @@ INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
--- Geschichte 121
+-- Geschichte 196
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('In meiner jetzigen Partnerschaft installiert mein Freund [PERSON] heimlich Überwachungstools und schaltet per Smart-Home Geräte ab, um mich zu verunsichern. Er verlangt ständig meine Passwörter. Ich habe große Angst, traue mich aber bisher nicht zur Polizei. Ich stehe im Kontakt mit einer Beraterin.',
+  VALUES ('Ich erlebte eine Kombination aus verschiedenen digitalen Übergriffen auf Instagram durch eine Person aus meinem persönlichen Umfeld, was mich stark belastete.',
     (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-12-05')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cyberstalking & Überwachung', 'Smart-Home-Manipulation'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'nicht in Anspruch genommen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 122
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Ich erhielt plötzlich Rechnungen für Online-Bestellungen, die ich nie getätigt hatte. Mein Ex-Partner hatte mein Passwort erzwungen und Nutzerkonten gehackt. Einmalig schickte er mir massive Drohungen. Ich erstattete Anzeige, sperrte alle Zugänge und konnte den finanziellen Schaden mithilfe einer Frauenberatung regeln.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-12-06')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing & Identitätsmissbrauch', 'Missbrauch von Verträgen & Bestellungen'))
-INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen'), ('Polizei', 'hat geholfen')) v(src, rating)
-  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
-
--- Geschichte 123
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Mein Ex-Partner erstellte ein Deepfake-Foto von mir und drohte, es an meine Familie und meinen Arbeitgeber zu schicken. Diese digitale Demütigung hat mich schwer belastet. Bisher habe ich mit niemandem darüber gesprochen.',
-    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-12-06')
-  RETURNING id),
-l0 AS (
-  INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte sexualisierte Gewalt', 'Sextortion'))
-INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans');
-
--- Geschichte 124
-WITH s AS (
-  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Als ich auf WhatsApp unterwegs war, schrieb mich eine ältere Person an, die sich zunächst als Gleichaltrige ausgab. Nach und nach wurde der Ton immer drängender und es wurden intime Fotos gefordert. Ich habe mich schließlich vertrauensvoll an meine Freundinnen gewandt.',
-    (SELECT id FROM gender WHERE name = 'nicht-binär'), (SELECT id FROM age_group WHERE name = '14-17'),
     (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
-    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-12-07')
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-16')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 197
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Bildbasierte Gewalt auf TikTok hat mir den Boden unter den Füßen weggezogen. Eine Person aus meinem persönlichen Umfeld hat meine intimen Bilder weitergeleitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-16')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Bildbasierte Gewalt')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('TikTok'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 198
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf WhatsApp erlebte ich Angriffe, die meine Würde als Mensch mit Füßen traten. Ich wandte mich schließlich an eine Lehrkraft.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-17')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 199
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Xing trat mein Ex-Partner als meine Person auf und ruinierte meinen Ruf bei Freunden und Kollegen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-17')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 200
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord versuchte eine ältere Person, mein Vertrauen zu gewinnen und intimste Fotos einzufordern. Zum Glück half mir eine Beratungsstelle.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-11-17')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
   SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybergrooming')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
-  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 201
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('In unserer Gruppe in Online-Spielen wurde ich gezielt isoliert und aus allen gemeinsamen Chats ausgeschlossen. Mein Ex-Partner [PERSON] hat alle anderen gegen mich aufgehetzt. Das tut bis heute weh.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-17')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 202
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Reddit tauchte ein Fake-Account von mir auf. Mein Ex-Partner [PERSON] hat dort meine Fotos hochgeladen und Unwahrheiten verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-19')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Fake-Profil')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 203
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Mithilfe von KI hat eine Person aus meinem persönlichen Umfeld gefälschte Nacktbilder von mir erstellt und auf Reddit hochgeladen. Ich war schockiert und gedemütigt.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-19')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 204
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über Discord schickte mir eine unbekannte Person konkrete Drohungen, mir körperliche Gewalt anzutun. Ich hatte Todesangst und traute mich kaum noch auf die Straße.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Woche'), (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-20')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 205
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('In unserer Gruppe auf Reddit wurde ich gezielt isoliert und aus allen gemeinsamen Chats ausgeschlossen. Mein Ex-Partner hat alle anderen gegen mich aufgehetzt. Das tut bis heute weh.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-20')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 206
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich fiel auf pornografischen Websites auf einen Romance Scammer herein. Mein Ex-Partner nutzte mein Vertrauen aus und erpresste mich später.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-21')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Romance Scam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Pornographische Websites'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 207
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Mein Gesicht wurde auf Reddit in pornografisches Material hineineditiert. Eine Person aus meinem persönlichen Umfeld hat das Bild in Gruppen geteilt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-22')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 208
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Facebook erlebte ich digitale Gewalt in Form von ständiger Manipulation und Konto-Sperrungen durch eine Person aus meinem persönlichen Umfeld.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-23')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 209
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Als Frau wurde ich auf YouTube systematisch herabgewürdigt und mit frauenfeindlichen Aussagen attackiert. Mein Ex-Partner meinte, Frauen hätten in dem Bereich nichts zu suchen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-11-24')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Frauenhass')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 210
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Die Kommentare auf Discord von meinem Ex-Partner waren absolut entmenschlichend. Mir wurde das Existenzrecht abgesprochen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-25')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 211
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Es fing harmlos an, aber dann wurde ich auf YouTube täglich beleidigt. Eine Person aus meinem persönlichen Umfeld hat Kommentare unter meinen Beiträgen hinterlassen, die einfach nur verletzend waren.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-25')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Beleidigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
   SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
--- Geschichte 125
+-- Geschichte 212
 WITH s AS (
   INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
-  VALUES ('Seit einem Jahr werde ich auf WhatsApp gezielt gedemütigt und aus sozialen Gruppen ausgeschlossen. Die ständigen Beschimpfungen haben mein Selbstwertgefühl zerstört. Ich habe mich an meine Familie gewendet.',
-    (SELECT id FROM gender WHERE name = 'andere'), (SELECT id FROM age_group WHERE name = '14-17'),
-    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
-    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-12-08')
+  VALUES ('Meine Identität wurde auf Reddit gestohlen. Mein Ex-Partner [PERSON] schloss in meinem Namen Verträge ab und belästigte Kontakte.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-25')
   RETURNING id),
 l0 AS (
   INSERT INTO story_category (story_id, category_id, suggested)
-  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Cybermobbing')),
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 213
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Reddit geriet ich in eine Sextortion-Falle. Ein reiner Online-Kontakt verlangte Geld und intime Aufnahmen unter Androhung der Veröffentlichung.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '40-49'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-25')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 214
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Reddit geriet ich in eine Sextortion-Falle. Mein Ex-Partner verlangte Geld und intime Aufnahmen unter Androhung der Veröffentlichung.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-27')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 215
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('In Online-Spielen erlebte ich Angriffe, die meine Würde als Mensch mit Füßen traten. Ich wandte mich schließlich an eine Lehrkraft.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-27')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 216
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Meine Identität wurde auf LinkedIn gestohlen. Eine unbekannte Person schloss in meinem Namen Verträge ab und belästigte Kontakte.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<1 Monat'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-11-27')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Identitätsmissbrauch')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 217
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über Xing wurde ein Gefühlsnetz gesponnen, das mich finanziell und emotional ruinierte.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Unter 14'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-11-28')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Romance Scam'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 218
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf YouTube erlebte ich digitale Gewalt in Form von ständiger Manipulation und Konto-Sperrungen durch eine Person aus meinem persönlichen Umfeld.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-11-30')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 219
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde auf Facebook Opfer von digitaler erpresserischer Nötigung mit intimen Fotos. Ich wandte mich schlussendlich an eine Beratungsstelle.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-11-30')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 220
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord erlebte ich Angriffe, die meine Würde als Mensch mit Füßen traten. Ich wandte mich schließlich an meine Freunde.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-11-30')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 221
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich erhielt auf X eine Phishing-Nachricht von meinem Ex-Partner, woraufhin mein Account gehackt und sensible Daten entwendet wurden.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<1 Jahr'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-11-30')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Phishing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 222
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich stellte fest, dass eine Person aus meinem persönlichen Umfeld meinen genauen Standort über eine Spy-App auf OnlyFans verfolgte. Er tauchte plötzlich überall dort auf, wo ich war.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-12-01')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Only Fans'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 223
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Seit Wochen werde ich auf Snapchat von einer unbekannten Person belästigt. Er akzeptiert kein Nein und verfolgt jeden meiner Schritte im Netz.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = 'Ab 50'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-12-01')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 224
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Xing erlebte ich Angriffe, die meine Würde als Mensch mit Füßen traten. Ich wandte mich schließlich an meine Familie.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-12-01')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 225
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über Discord schickte mir mein Ex-Partner [PERSON] konkrete Drohungen, mir körperliche Gewalt anzutun. Ich hatte Todesangst und traute mich kaum noch auf die Straße.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-12-02')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 226
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Durch Face-Swap in Online-Spielen wurde mein Aussehen missbraucht, um mich vor Bekannten bloßzustellen.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-12-02')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 227
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('In Online-Spielen erlebte ich digitale Gewalt in Form von ständiger Manipulation und Konto-Sperrungen durch eine unbekannte Person.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-12-02')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sonstige')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 228
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Facebook erlebte ich Angriffe, die meine Würde als Mensch mit Füßen traten. Ich wandte mich schließlich an meine Familie.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-12-03')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Entmenschlichung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 229
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Die digitale Belästigung auf LinkedIn durch einen reinen Online-Kontakt nahm extrem überhand. Ich fühlte mich in meinem eigenen digitalen Raum nicht mehr sicher.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-12-03')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 230
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Seit Wochen werde ich auf Snapchat von meinem Ex-Partner belästigt. Er akzeptiert kein Nein und verfolgt jeden meiner Schritte im Netz.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-12-04')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 231
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Durch Face-Swap auf LinkedIn wurde mein Aussehen missbraucht, um mich vor Bekannten bloßzustellen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-12-04')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 232
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich wurde auf Facebook Opfer von digitaler erpresserischer Nötigung mit intimen Fotos. Ich wandte mich schlussendlich an eine Beratungsstelle.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-12-04')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 233
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf LinkedIn tauchte ein Fake-Account von mir auf. Eine unbekannte Person hat dort meine Fotos hochgeladen und Unwahrheiten verbreitet.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-12-05')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Fake-Profil')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 234
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Über WhatsApp wurde ich von meinem Ex-Partner erpresst: Wenn ich keine weiteren intimen Bilder schicke, werden bestehende Fotos veröffentlicht.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-12-05')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
 l1 AS (
   INSERT INTO story_platform (story_id, platform_id)
   SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
 INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
-  SELECT s.id, h.id, r.id FROM s, (VALUES ('Familie', 'hat geholfen')) v(src, rating)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 235
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf WhatsApp veröffentlichte mein Ex-Partner [PERSON] meine private Wohnadresse und Telefonnummer. Ich bekam danach Drohanrufe von Unbekannten.',
+    (SELECT id FROM gender WHERE name = 'andere'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-12-05')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Doxxing')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('WhatsApp'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 236
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf LinkedIn tauchten Deepfake-Videos auf, die mich in kompromittierenden Situationen zeigten. [PERSON] aus meinem persönlichen Umfeld streitet alles ab.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-12-05')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 237
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('In Online-Spielen wurde ich kontinuierlich von einer Person aus meinem persönlichen Umfeld belästigt. Erst mit Hilfe von meinen Freunden konnte ich Grenzen setzen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-12-06')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 238
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Unter meinem Namen wurde auf YouTube ein gefälschtes Profil erstellt. Ein reiner Online-Kontakt nutzte es, um in meinem Namen peinliche Dinge zu schreiben.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-12-06')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Fake-Profil')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('YouTube'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 239
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Seit Wochen werde ich auf Instagram von einer unbekannten Person belästigt. Er akzeptiert kein Nein und verfolgt jeden meiner Schritte im Netz.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person/en ist/sind für mich fremd.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-12-06')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 240
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich stellte fest, dass mein Ex-Partner [PERSON] meinen genauen Standort über eine Spy-App auf Snapchat verfolgte. Er tauchte plötzlich überall dort auf, wo ich war.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'einmaliges Erlebnis'), 'published', '2026-12-06')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ortung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 241
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Durch Face-Swap in Online-Spielen wurde mein Aussehen missbraucht, um mich vor Bekannten bloßzustellen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-12-07')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Face-Swap')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Online Spiele'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 242
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Ich durfte plötzlich nicht mehr Teil der Community auf Reddit sein. Mein Ex-Partner hat dafür gesorgt, dass niemand mehr mit mir spricht und alle Inhalte vor mir verborgen werden.',
+    (SELECT id FROM gender WHERE name = 'divers'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-12-07')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Reddit'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Jugendamt', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 243
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Als Frau wurde ich auf Facebook systematisch herabgewürdigt und mit frauenfeindlichen Aussagen attackiert. Eine Person aus meinem persönlichen Umfeld meinte, Frauen hätten in dem Bereich nichts zu suchen.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<6 Monate'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-12-08')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Frauenhass'))
+INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Facebook');
+
+-- Geschichte 244
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Die Gewaltandrohungen auf Snapchat kamen monatlich. Ein reiner Online-Kontakt schrieb, dass er weiß, wo ich wohne. Ich war völlig verzweifelt.',
+    (SELECT id FROM gender WHERE name = 'männlich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-12-08')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Gewaltandrohung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 245
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Die digitale Belästigung auf Instagram durch meinen Ex-Partner nahm extrem überhand. Ich fühlte mich in meinem eigenen digitalen Raum nicht mehr sicher.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-12-08')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Belästigung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Instagram'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Lehrer*innen/Dozent*innen/Betreuer*innen/Sozialarbeiter*innen', 'hat es noch schlimmer gemacht')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 246
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord wurde eine Hetzkampagne gestartet, um mich aus der Gruppe auszuschließen. Ich fühlte mich komplett einsam und hilflos.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    true, false, (SELECT id FROM time_since WHERE name = '<2 Jahre'), (SELECT id FROM frequency WHERE name = 'mehrmals pro Monat'), 'published', '2026-12-09')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Ausgrenzung')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Freund*innen', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 247
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Mithilfe von KI hat mein Ex-Partner gefälschte Nacktbilder von mir erstellt und auf LinkedIn hochgeladen. Ich war schockiert und gedemütigt.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    false, true, NULL, (SELECT id FROM frequency WHERE name = 'mehrmals pro Woche'), 'published', '2026-12-10')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Deepfakes')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('LinkedIn'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 248
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf X erhielt ich ununterbrochen Kontaktversuche von meinem Ex-Partner. Meine Benachrichtigungen liefen Tag und Nacht heiß.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '18-29'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Die Person ist mein*e (Ex-)Partner*in'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'täglich'), 'published', '2026-12-10')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Spam')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('X (ehem. Twitter)'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Andere', 'hat geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 249
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Auf Discord geriet ich in eine Sextortion-Falle. [PERSON] aus meinem persönlichen Umfeld verlangte Geld und intime Aufnahmen unter Androhung der Veröffentlichung.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '14-17'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich bin der/den Person/en schon einmal persönlich begegnet.'),
+    false, false, (SELECT id FROM time_since WHERE name = '>2 Jahre'), (SELECT id FROM frequency WHERE name = 'etwa 1x/Woche'), 'published', '2026-12-10')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Sextortion')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Discord'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Hilfsorganisation', 'hat nicht geholfen')) v(src, rating)
+  JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
+
+-- Geschichte 250
+WITH s AS (
+  INSERT INTO story (text, gender_id, age_group_id, perpetrator_relation_id, only_digital, ongoing, time_since_id, frequency_id, status, created_on)
+  VALUES ('Rassistische Beleidigungen auf Snapchat gehören leider zu meinem Alltag, aber der Vorfall mit einem reinen Online-Kontakt war besonders heftig.',
+    (SELECT id FROM gender WHERE name = 'weiblich'), (SELECT id FROM age_group WHERE name = '30-39'),
+    (SELECT id FROM perpetrator_relation WHERE name = 'Ich kenne die Person/en gut aus dem digitalen Raum.'),
+    true, true, NULL, (SELECT id FROM frequency WHERE name = 'seltener'), 'published', '2026-12-11')
+  RETURNING id),
+l0 AS (
+  INSERT INTO story_category (story_id, category_id, suggested)
+  SELECT s.id, c.id, false FROM s, category c WHERE c.name IN ('Rassismus')),
+l1 AS (
+  INSERT INTO story_platform (story_id, platform_id)
+  SELECT s.id, p.id FROM s, platform p WHERE p.name IN ('Snapchat'))
+INSERT INTO story_help_source (story_id, help_source_id, help_rating_id)
+  SELECT s.id, h.id, r.id FROM s, (VALUES ('Polizei', 'hat es noch schlimmer gemacht')) v(src, rating)
   JOIN help_source h ON h.name = v.src JOIN help_rating r ON r.name = v.rating;
 
 COMMIT;

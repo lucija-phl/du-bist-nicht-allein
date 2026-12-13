@@ -8,6 +8,12 @@ import { quickExit } from './page';
 
 // ---------- Testdaten (so wie das Backend antwortet) ----------
 
+const SUBCATEGORIES: Record<string, string[]> = {
+  Cybermobbing: ['Beleidigung', 'Ausgrenzung'],
+  Cyberstalking: ['Ortung', 'Belästigung'],
+  Bildmissbrauch: ['Bildbasierte Gewalt', 'Deepfakes'],
+};
+
 const OPTIONS: Options = {
   genders: [{ id: 1, name: 'divers' }, { id: 3, name: 'weiblich' }],
   age_groups: [{ id: 3, name: '18-29' }],
@@ -17,18 +23,36 @@ const OPTIONS: Options = {
   help_sources: [{ id: 2, name: 'Freund*innen' }, { id: 6, name: 'Polizei' }],
   help_ratings: [{ id: 1, name: 'nicht in Anspruch genommen' }, { id: 2, name: 'hat geholfen' }],
   platforms: [{ id: 1, name: 'TikTok' }, { id: 2, name: 'Instagram' }, { id: 3, name: 'Snapchat' }, { id: 4, name: 'WhatsApp' }],
-  categories: CLOUD_CATEGORIES.map((c, i) => ({ id: i + 1, name: c.name, description: `Erklärung zu ${c.name}` })),
+  // Hauptkategorien wie in der Wolke, ein paar Unterkategorien; "Sonstige" hat keine
+  categories: CLOUD_CATEGORIES.map((c, i) => ({
+    id: i + 1,
+    name: c.name,
+    description: `Erklärung zu ${c.name}`,
+    subcategories: (SUBCATEGORIES[c.name] ?? []).map((name, j) => ({
+      id: 100 + i * 10 + j,
+      name,
+      description: `Erklärung zu ${name}`,
+    })),
+  })),
 };
-const categoryId = (name: string) => OPTIONS.categories.find((c) => c.name === name)!.id;
+/** id einer waehlbaren Kategorie (Unterkategorie oder "Sonstige") */
+const categoryId = (name: string) =>
+  OPTIONS.categories.flatMap((g) => [g, ...g.subcategories]).find((c) => c.name === name)!.id;
 
 // Punkte der Wolke: nur id, Kategorien und Datum (kein Text)
 const CLOUD: CloudPoint[] = [
   ...Array.from({ length: 25 }, (_, i) => ({
     id: i + 1,
     created_on: '2026-12-01',
-    categories: ['Bildbasierte sexualisierte Gewalt'],
+    categories: ['Bildmissbrauch'],
+    subcategories: ['Bildbasierte Gewalt'],
   })),
-  { id: 100, created_on: '2026-11-02', categories: ['Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'] },
+  {
+    id: 100,
+    created_on: '2026-11-02',
+    categories: ['Hatespeech', 'Datenmissbrauch'],
+    subcategories: ['Diskriminierung', 'Doxxing'],
+  },
 ];
 
 const HELP_OFFERS = [{ id: 1, name: 'HateAid', url: 'https://hateaid.org', description: 'Beratung' }];
@@ -138,13 +162,14 @@ describe('App', () => {
 
   it('should filter the story cloud by category and return to all', async () => {
     const { fixture, el } = await render();
-    expect(el.querySelectorAll('.stage .label').length).toBe(8);
+    // eine Wolke pro Hauptkategorie (6 + "Sonstige")
+    expect(el.querySelectorAll('.stage .label').length).toBe(7);
     const label = Array.from(el.querySelectorAll<HTMLButtonElement>('.stage .label')).find((b) =>
-      b.textContent?.includes('Doxxing'),
+      b.textContent?.includes('Datenmissbrauch'),
     )!;
     label.click();
     await fixture.whenStable();
-    expect(el.querySelector('.current')?.textContent).toContain('Doxxing & Identitätsmissbrauch');
+    expect(el.querySelector('.current')?.textContent).toContain('Datenmissbrauch');
 
     el.querySelector<HTMLButtonElement>('.back')!.click();
     await fixture.whenStable();
@@ -158,21 +183,24 @@ describe('App', () => {
     // ohne Filter jede Geschichte nur einmal (26), obwohl Geschichte 100 in zwei Wolken liegt
     expect(el.querySelectorAll('.list-wrap .list li').length).toBe(20);
     const chip = Array.from(el.querySelectorAll<HTMLButtonElement>('.chip')).find((b) =>
-      b.textContent?.includes('Bildbasierte sexualisierte Gewalt'),
+      b.textContent?.includes('Bildmissbrauch'),
     )!;
     chip.click();
     await fixture.whenStable();
     expect(el.querySelectorAll('.list-wrap .list li').length).toBe(20);
+    // die Liste nennt auch die Unterkategorie
+    expect(el.querySelector('.list-wrap .list li')?.textContent).toContain('Bildbasierte Gewalt');
 
     el.querySelector<HTMLButtonElement>('.list-wrap .list button')!.click();
     expectOne(http, 'GET', '/stories/1').flush({
       id: 1, text: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben.', created_on: '2026-12-01',
       gender: null, age_group: null, perpetrator_relation: null, only_digital: true, ongoing: true,
-      time_since: null, frequency: 'täglich', categories: ['Bildbasierte sexualisierte Gewalt'],
-      platforms: ['Instagram'], help: [],
+      time_since: null, frequency: 'täglich', categories: ['Bildmissbrauch'],
+      subcategories: ['Bildbasierte Gewalt'], platforms: ['Instagram'], help: [],
     });
     await fixture.whenStable();
-    expect(el.querySelector('.popup')?.textContent).toContain('Bildbasierte sexualisierte Gewalt');
+    expect(el.querySelector('.popup-meta')?.textContent).toContain('Bildmissbrauch');
+    expect(el.querySelector('.popup-meta')?.textContent).toContain('Bildbasierte Gewalt');
     el.querySelector<HTMLButtonElement>('.popup .reveal')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.popup-text')?.textContent).toContain('ohne mein Einverständnis');
@@ -231,7 +259,7 @@ describe('App', () => {
     expectOne(http, 'POST', '/stories/check').flush({
       findings: [{ field: 'text', type: 'PERSON', text: 'Thomas', start: 25, end: 31, suggestion: '[PERSON]', auto_masked: false }],
       warnings: [],
-      suggested_categories: [{ id: categoryId('Cyberstalking & Überwachung'), name: 'Cyberstalking & Überwachung', matched_keywords: ['Standort'], rank: 1 }],
+      suggested_categories: [{ id: categoryId('Ortung'), name: 'Ortung', parent: 'Cyberstalking', matched_keywords: ['Standort'], rank: 1 }],
       ner_available: true,
     });
     await fixture.whenStable();
@@ -249,7 +277,7 @@ describe('App', () => {
     anonymize.flush({ text: replaced, replaced: [], ner_available: true });
     expectOne(http, 'POST', '/stories/check').flush({
       findings: [], warnings: [],
-      suggested_categories: [{ id: categoryId('Cyberstalking & Überwachung'), name: 'Cyberstalking & Überwachung', matched_keywords: ['Standort'], rank: 1 }],
+      suggested_categories: [{ id: categoryId('Ortung'), name: 'Ortung', parent: 'Cyberstalking', matched_keywords: ['Standort'], rank: 1 }],
       ner_available: true,
     });
     await fixture.whenStable();
@@ -294,7 +322,13 @@ describe('App', () => {
     suggestion().click();
     await fixture.whenStable();
     expect(suggestion().classList).toContain('selected');
-    expect(el.querySelector('.preview-text')?.textContent).toContain('Erklärung zu Cyberstalking & Überwachung');
+    expect(el.querySelector('.preview')?.textContent).toContain('Bubble: Cyberstalking');
+    expect(el.querySelector('.preview')?.textContent).toContain('Erklärung zu Ortung');
+    // Hauptkategorien sind nur Ueberschriften, gewaehlt werden Unterkategorien und "Sonstige"
+    expect(pill('Cyberstalking')).toBeUndefined();
+    expect(pill('Belästigung')).toBeDefined();
+    expect(pill('Sonstige')).toBeDefined();
+    expect(el.querySelector('.category-group .group-name')?.textContent).toContain('Cybermobbing');
 
     // ueber die Leiste zurueck zu "Weitere Fragen" (beginnt mit "Über dich"): Antwort ist noch da
     stepButtons()[1].click();
@@ -314,7 +348,7 @@ describe('App', () => {
     expect(summary()).toContain('weiblich');
     expect(summary()).toContain('TikTok, Instagram, Snapchat');
     expect(summary()).toContain('Dauert noch an');
-    expect(summary()).toContain('Cyberstalking & Überwachung');
+    expect(summary()).toContain('Ortung');
 
     // "Ändern" fuehrt zur Frage, "Zur Übersicht" direkt zurueck
     el.querySelector<HTMLButtonElement>('[aria-label="Über dich ändern"]')!.click();
@@ -353,13 +387,13 @@ describe('App', () => {
         gender_id: null,
         ongoing: true,
         time_since_id: null,
-        category_ids: [categoryId('Cyberstalking & Überwachung')],
+        category_ids: [categoryId('Ortung')],
         custom_category: null,
         help: [{ help_source_id: 6, help_rating_id: 2 }],
         platform_ids: [1, 2, 3],
       }),
     );
-    create.flush({ id: 7, text: replaced, masked: false, categories: [], help_offers: HELP_OFFERS, delete_code: 'K7QX-M2PA-9RTE-HW4C' });
+    create.flush({ id: 7, text: replaced, masked: false, categories: [], subcategories: [], help_offers: HELP_OFFERS, delete_code: 'K7QX-M2PA-9RTE-HW4C' });
     await fixture.whenStable();
     expect(el.querySelector('.code')?.textContent).toContain('K7QX-M2PA-9RTE-HW4C');
     expect(el.querySelector('.offers')).toBeNull();

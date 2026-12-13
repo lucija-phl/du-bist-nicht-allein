@@ -25,6 +25,12 @@ export interface CategoryOption extends Option {
   description: string | null;
 }
 
+/** Hauptkategorie mit Unterkategorien. Gewaehlt werden die Unterkategorien;
+ *  eine Hauptkategorie ohne Unterkategorien ("Sonstige") wird selbst gewaehlt. */
+export interface CategoryGroup extends CategoryOption {
+  subcategories: CategoryOption[];
+}
+
 export interface Options {
   genders: Option[];
   age_groups: Option[];
@@ -34,7 +40,7 @@ export interface Options {
   help_sources: Option[];
   help_ratings: Option[];
   platforms: Option[];
-  categories: CategoryOption[];
+  categories: CategoryGroup[];
 }
 
 export interface HelpOffer {
@@ -66,7 +72,10 @@ export interface CheckWarning {
 
 export interface SuggestedCategory {
   id: number;
+  /** Unterkategorie (bzw. "Sonstige") */
   name: string;
+  /** Hauptkategorie, z. B. "Cybermobbing" fuer "Beleidigung" */
+  parent: string | null;
   matched_keywords: string[];
   rank: number;
 }
@@ -110,7 +119,9 @@ export interface StoryCreated {
   id: number;
   text: string;
   masked: boolean;
+  /** Hauptkategorien */
   categories: string[];
+  subcategories: string[];
   help_offers: HelpOffer[];
   /** wird nur einmal geliefert und muss der Person angezeigt werden */
   delete_code: string;
@@ -123,13 +134,16 @@ export interface StorySummary {
   preview: string;
   created_on: string;
   categories: string[];
+  subcategories: string[];
   platforms: string[];
 }
 
 /** Punkt der Wolke: nur id, Kategorien und Datum (der Text kommt erst beim Klick) */
 export interface CloudPoint {
   id: number;
+  /** Hauptkategorien: bestimmen die Wolke */
   categories: string[];
+  subcategories: string[];
   created_on: string;
 }
 
@@ -152,6 +166,7 @@ export interface StoryDetail {
   time_since: string | null;
   frequency: string | null;
   categories: string[];
+  subcategories: string[];
   platforms: string[];
   help: { source: string; rating: string }[];
 }

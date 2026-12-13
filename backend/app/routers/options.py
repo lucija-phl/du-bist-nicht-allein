@@ -4,7 +4,7 @@ from psycopg2 import sql
 from psycopg2.extensions import connection, cursor
 
 from app.db import get_conn
-from app.models import CategoryOption, HelpOffer, Option, OptionsResponse
+from app.models import CategoryGroup, CategoryOption, HelpOffer, Option, OptionsResponse
 
 router = APIRouter(tags=["options"])
 
@@ -24,9 +24,20 @@ def _fetch_options(cur: cursor, table: str) -> list[Option]:
 def get_options(conn: connection = Depends(get_conn, scope="function")):
     """Alle Auswahlwerte fuer das Formular in EINER Antwort."""
     with conn.cursor() as cur:
-        # Kategorien mit Glossartext; selbst angelegte erst nach Freigabe anzeigen
-        cur.execute("SELECT id, name, description FROM category WHERE approved ORDER BY id")
-        categories = [CategoryOption(id=r[0], name=r[1], description=r[2]) for r in cur.fetchall()]
+        # Kategorien mit Glossartext; selbst angelegte erst nach Freigabe anzeigen.
+        # Hauptkategorien zuerst (parent_id NULL), damit die Unterkategorien sie schon finden
+        cur.execute(
+            "SELECT id, name, description, parent_id FROM category WHERE approved "
+            "ORDER BY parent_id IS NOT NULL, id"
+        )
+        groups: dict[int, CategoryGroup] = {}
+        for cid, name, description, parent_id in cur.fetchall():
+            if parent_id is None:
+                groups[cid] = CategoryGroup(id=cid, name=name, description=description, subcategories=[])
+            elif parent_id in groups:  # Unterkategorie einer nicht freigegebenen Hauptkategorie: weglassen
+                groups[parent_id].subcategories.append(
+                    CategoryOption(id=cid, name=name, description=description))
+        categories = list(groups.values())
         return OptionsResponse(
             genders=_fetch_options(cur, "gender"),
             age_groups=_fetch_options(cur, "age_group"),
@@ -44,6 +55,8 @@ def help_offers_for(
     cur: cursor, category_ids: list[int] | None, fallback_all: bool = False
 ) -> list[HelpOffer]:
     """Hilfsangebote zu Kategorien (None/leer: alle).
+
+    Angebote haengen an den Hauptkategorien; eine Unterkategorie bekommt die ihrer Hauptkategorie.
 
     fallback_all=True: passt zu keiner Kategorie ein Angebot (z. B. nur "Sonstige"),
     werden alle Angebote geliefert, damit niemand ohne Hilfe-Hinweis bleibt.
@@ -64,7 +77,8 @@ def _query_help_offers(cur: cursor, category_ids: list[int] | None) -> list[Help
             SELECT DISTINCT h.id, h.name, h.url, h.description
             FROM help_offer h
             JOIN category_help_offer ch ON ch.help_offer_id = h.id
-            WHERE ch.category_id = ANY(%s)
+            JOIN category c ON ch.category_id IN (c.id, c.parent_id)
+            WHERE c.id = ANY(%s)
             ORDER BY h.name
             """,
             (category_ids,),

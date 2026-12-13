@@ -62,7 +62,7 @@ Neue Keywords oder Kategorien also einfach in `seed.sql` ergänzen und das Skrip
 
 ```bash
 python -m scripts.reset_db              # löscht alle Projekt-Tabellen und legt sie neu an
-python -m scripts.reset_db --mockdaten  # dazu 125 erfundene Geschichten aus db/mockdaten.sql laden
+python -m scripts.reset_db --mockdaten  # dazu 250 erfundene Geschichten aus db/mockdaten.sql laden
 ```
 
 Sind Geschichten gespeichert, bricht `reset_db` ab. Nur mit `--mit-geschichten` werden sie bewusst mitgelöscht.
@@ -83,14 +83,14 @@ Alle Details (Felder, Beispiele, Ausprobieren) unter http://127.0.0.1:8000/docs.
 
 | Endpunkt | Wofür |
 |---|---|
-| `GET /options` | Alle Antworten für das Formular, Kategorien mit Glossartext (`description`) |
-| `GET /help-offers?category_id=..` | Hilfsangebote zu Kategorien. Passt keins (z. B. nur „Sonstige“), kommen alle |
+| `GET /options` | Alle Antworten für das Formular. `categories` = Hauptkategorien mit `subcategories`, jeweils mit Glossartext (`description`) |
+| `GET /help-offers?category_id=..` | Hilfsangebote zu Kategorien (Unterkategorien bekommen die ihrer Hauptkategorie). Passt keins (z. B. nur „Sonstige“), kommen alle |
 | `POST /stories/check` | Geschichte oder nur eigene Kategorie prüfen (Hinweise + Kategorie-Vorschläge), speichert nichts |
 | `POST /stories/anonymize` | Text automatisch anonymisieren (alle Funde außer denen in `keep`), speichert nichts |
 | `POST /stories` | Geschichte speichern und veröffentlichen (Mail/Telefon werden immer ersetzt), liefert passende Hilfsangebote und den Lösch-Code |
 | `POST /stories/delete` | Geschichte mit `{"delete_code": "..."}` endgültig löschen (404 bei falschem Code) |
 | `GET /stories` | Liste mit Vorschau, Filtern und Seiten (`limit`, `offset`), neueste zuerst |
-| `GET /stories/cloud` | Alle Punkte für die Wolke in einer Anfrage: nur `id`, Kategorien und Datum, kein Text |
+| `GET /stories/cloud` | Alle Punkte für die Wolke in einer Anfrage: nur `id`, Haupt- und Unterkategorien und Datum, kein Text |
 | `GET /stories/{id}` | Eine vollständige Geschichte mit allen Angaben (lädt das Frontend erst beim Klick auf einen Punkt) |
 | `GET /stats?group_by=..` | Zahlen für die Grafiken, mit denselben Filtern wie `GET /stories` |
 
@@ -98,11 +98,18 @@ Filter für `GET /stories`, `GET /stories/cloud` und `GET /stats`: `category_id`
 Mehrere Werte desselben Filters sind ODER-verknüpft (`platform_id=1&platform_id=3`), verschiedene Filter UND-verknüpft.
 Selbst eingetragene Kategorien erscheinen öffentlich als „Sonstige“.
 
-`group_by` für `GET /stats`: `category`, `platform`, `gender`, `age_group`, `perpetrator_relation`, `time_since`, `frequency`, `only_digital`, `ongoing`, `help_source` (wie oft genutzt), `help_rating` (Bewertungen; mit `help_source_id` nur für diese Stelle, z. B. „Was hat die Polizei gebracht?“).
+**Kategorien haben zwei Ebenen:** Hauptkategorien (z. B. „Cybermobbing“) und Unterkategorien (z. B. „Beleidigung“), Tabelle `category` mit `parent_id`.
+Eine Geschichte zeigt auf Unterkategorien; nur „Sonstige“ (Hauptkategorie ohne Unterkategorien) wird direkt gewählt.
+In den Antworten steht `categories` für die Hauptkategorien und `subcategories` für die Unterkategorien.
+Der Filter `category_id` nimmt beides: Eine Hauptkategorie trifft alle Geschichten ihrer Unterkategorien.
+Keywords hängen an den Unterkategorien, Hilfsangebote an den Hauptkategorien.
+
+`group_by` für `GET /stats`: `category` (Hauptkategorien), `subcategory` (Unterkategorien und „Sonstige“, z. B. mit `category_id` nur die von Cybermobbing), `platform`, `gender`, `age_group`, `perpetrator_relation`, `time_since`, `frequency`, `only_digital`, `ongoing`, `help_source` (wie oft genutzt), `help_rating` (Bewertungen; mit `help_source_id` nur für diese Stelle, z. B. „Was hat die Polizei gebracht?“).
 
 Regeln beim Absenden (sonst 422):
 - höchstens 3 Plattformen
 - höchstens 3 Kategorien, eine eigene zählt mit
+- `category_ids` nur Unterkategorien oder „Sonstige“, keine Hauptkategorie mit Unterkategorien
 - bei `ongoing: true` kein `time_since_id`
 - in `help` jede Stelle nur einmal, als `[{"help_source_id": 6, "help_rating_id": 2}]`
 
@@ -114,7 +121,7 @@ Regeln beim Absenden (sonst 422):
 | 1. Geschichte schreiben → „Weiter“ | `POST /stories/check` mit `{"text": "..."}`. `findings` enthält Typ, Text und Position (`start`/`end`) zum Hervorheben, `warnings` die Hinweistexte. |
 | 2a. Person ändert den Text → „Weiter“ | wieder `POST /stories/check` (beliebig oft) |
 | 2b. Person ändert nicht → automatisch anonymisieren | `POST /stories/anonymize` mit `{"text": "...", "keep": ["Hoffnung"]}`. In `keep` stehen Funde, die die Person als Fehlalarm abgewählt hat. Den neuen `text` vor dem Weitergehen anzeigen. |
-| 3. Kategorien wählen | Vorschläge stehen in `suggested_categories` der letzten `/stories/check`-Antwort. Platzhalter wie `[PERSON]` stören die Vorschläge nicht. Alle Kategorien kommen aus `GET /options`. |
+| 3. Kategorien wählen | Vorschläge stehen in `suggested_categories` der letzten `/stories/check`-Antwort. Vorgeschlagen werden Unterkategorien, jeweils mit `parent` (Hauptkategorie). Platzhalter wie `[PERSON]` stören die Vorschläge nicht. Alle Kategorien kommen aus `GET /options`. |
 | 3b. Eigene Kategorie → „Weiter“ | `POST /stories/check` mit nur `{"custom_category": "..."}`. Steht darin z. B. ein Name, kommt der Hinweis `custom_category_pii`. |
 | 4. Hilfsangebote | `GET /help-offers?category_id=1&category_id=4`. Bei nur eigener Kategorie ohne Parameter aufrufen, dann kommen alle. |
 | 5. „Absenden“ | `POST /stories` mit Text, Antworten, `category_ids` und `custom_category`. Die Geschichte ist sofort veröffentlicht. |

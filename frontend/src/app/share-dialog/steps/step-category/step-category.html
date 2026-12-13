@@ -9,11 +9,12 @@
             type="button"
             class="pill suggestion"
             [class.selected]="form.selectedCategories().has(s.id)"
-            [style.--pill-color]="color(s.name)"
+            [style.--pill-color]="color(s.parent ?? s.name)"
             [attr.aria-pressed]="form.selectedCategories().has(s.id)"
+            [attr.title]="s.parent"
             [disabled]="!form.selectedCategories().has(s.id) && form.categoryCount() >= maxCategories"
             (click)="form.toggleCategory(s.id)">
-            <span class="dot" [style.background]="color(s.name)"></span>{{ s.name }}
+            <span class="dot" [style.background]="color(s.parent ?? s.name)"></span>{{ s.name }}
           </button>
         }
       </div>
@@ -25,21 +26,29 @@
     <div class="group wide">
       <p class="label">{{ form.suggestions().length ? 'Oder wähle selbst' : 'Wähle passende Kategorien' }}</p>
       <p class="small muted">Bis zu {{ maxCategories }}, eine eigene Kategorie zählt mit.</p>
-      <div class="pills">
-        @for (c of form.options()?.categories ?? []; track c.id) {
-          <button
-            type="button"
-            class="pill"
-            [class.selected]="form.selectedCategories().has(c.id)"
-            [style.--pill-color]="color(c.name)"
-            [attr.aria-pressed]="form.selectedCategories().has(c.id)"
-            [attr.title]="c.description"
-            [disabled]="!form.selectedCategories().has(c.id) && form.categoryCount() >= maxCategories"
-            (click)="form.toggleCategory(c.id)">
-            <span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}
-          </button>
-        }
-      </div>
+      @for (g of groups(); track g.id) {
+        <div class="category-group">
+          <!-- Hauptkategorie nur als Ueberschrift; gewaehlt werden die Unterkategorien -->
+          @if (g.heading) {
+            <p class="group-name"><span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}</p>
+          }
+          <div class="pills" [attr.aria-label]="g.name" role="group">
+            @for (c of g.items; track c.id) {
+              <button
+                type="button"
+                class="pill"
+                [class.selected]="form.selectedCategories().has(c.id)"
+                [style.--pill-color]="color(g.name)"
+                [attr.aria-pressed]="form.selectedCategories().has(c.id)"
+                [attr.title]="c.description"
+                [disabled]="!form.selectedCategories().has(c.id) && form.categoryCount() >= maxCategories"
+                (click)="form.toggleCategory(c.id)">
+                <span class="dot" [style.background]="color(g.name)"></span>{{ c.name }}
+              </button>
+            }
+          </div>
+        </div>
+      }
       <label class="custom-category">
         <span class="small">Eigene Kategorie (optional, erscheint öffentlich unter „Sonstige“)</span>
         <input
@@ -55,12 +64,17 @@
     </div>
     <div class="preview">
       @if (form.firstCategory(); as c) {
-        <span class="preview-circle" [style.background]="color(c.name)"></span>
+        <span class="preview-circle" [style.background]="color(c.parent)"></span>
       } @else {
         <img src="figma/preview-bubble.svg" width="68" height="68" alt="" />
       }
       <div>
         <p class="preview-name">{{ form.firstCategory()?.name ?? 'Noch keine Kategorie' }}</p>
+        @if (form.firstCategory(); as c) {
+          @if (c.parent !== c.name) {
+            <p class="preview-text muted">Bubble: {{ c.parent }}</p>
+          }
+        }
         <p class="preview-text muted">{{ form.firstCategory()?.description ?? 'Deine Geschichte wird Teil dieser Bubble.' }}</p>
       </div>
     </div>
@@ -68,9 +82,13 @@
   <details class="glossary">
     <summary>Was bedeuten die Kategorien?</summary>
     <dl>
-      @for (c of form.options()?.categories ?? []; track c.id) {
-        <dt><span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}</dt>
-        <dd class="muted">{{ c.description }}</dd>
+      @for (g of form.options()?.categories ?? []; track g.id) {
+        <dt><span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}</dt>
+        <dd class="muted">{{ g.description }}</dd>
+        @for (c of g.subcategories; track c.id) {
+          <dt class="sub">{{ c.name }}</dt>
+          <dd class="muted sub">{{ c.description }}</dd>
+        }
       }
     </dl>
   </details>
