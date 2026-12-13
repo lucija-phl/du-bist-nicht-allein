@@ -579,18 +579,32 @@ describe('App', () => {
       subcategories: [], platforms: ['Instagram'], help: [],
     });
     await fixture.whenStable();
-    expect(el.querySelector('.popup')?.textContent).toContain('Bildmissbrauch');
-    el.querySelector<HTMLButtonElement>('.popup .reveal')!.click();
-    await fixture.whenStable();
-    expect(el.querySelector('.popup-text')?.textContent).toContain('ohne mein Einverständnis');
-    expect(el.querySelector('.popup-facts')?.textContent).toContain('dauert noch an · täglich · Instagram');
-    expect(el.querySelector('.popup-footer')?.textContent).toContain('Anonym geteilt am 01.12.2026');
+    const popup = () => el.querySelector('.popup')!;
+    // oben nur das Datum, kein "Anonym geteilt"
+    expect(popup().querySelector('.popup-date')?.textContent?.trim()).toBe('01.12.2026');
+    expect(popup().textContent).not.toContain('Anonym');
+    // Schlagwoerter: Gewaltform und Unterkategorie, sofort da
+    const tags = () => Array.from(popup().querySelectorAll<HTMLButtonElement>('.popup-tag')).map((b) => b.textContent?.trim());
+    expect(tags()).toEqual(['Bildmissbrauch', 'Bildbasierte Gewalt']);
 
-    // Link im Popup oeffnet die Gewaltform als Ebene 2
-    el.querySelector<HTMLButtonElement>('.popup-link')!.click();
+    popup().querySelector<HTMLButtonElement>('.reveal')!.click();
+    await fixture.whenStable();
+    // Screenreader bekommen den ganzen Text, sichtbar erscheint er Buchstabe fuer Buchstabe
+    expect(popup().querySelector('.sr-only')?.textContent).toContain('ohne mein Einverständnis');
+    expect(popup().querySelector('.popup-text')?.textContent?.length).toBeLessThan(10);
+    // Klick in den Text zeigt ihn sofort ganz
+    popup().querySelector<HTMLElement>('.popup-text')!.click();
+    await fixture.whenStable();
+    expect(popup().querySelector('.popup-text')?.textContent).toContain('ohne mein Einverständnis');
+    expect(popup().querySelector('.popup-facts')?.textContent).toContain('dauert noch an · täglich · Instagram');
+
+    // Schlagwort Unterkategorie: oeffnet die Gewaltform und hebt die Unterkategorie hervor
+    popup().querySelectorAll<HTMLButtonElement>('.popup-tag')[1].click();
     await fixture.whenStable();
     expect(el.querySelector('.popup')).toBeNull();
     expect(el.querySelector('.crumbs .current')?.textContent).toContain('Gewaltform: Bildmissbrauch');
+    expect(location.search).toBe('?auswahl=bildmissbrauch&gruppe2=unterkategorie');
+    expect(label(el, 'Bildbasierte Gewalt').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('should show marked examples when the server is not reachable', async () => {

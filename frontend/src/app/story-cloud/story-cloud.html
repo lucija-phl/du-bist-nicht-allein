@@ -153,57 +153,62 @@
       </div>
     </aside>
 }
-</div>
-
 @if (selected(); as s) {
+  <!-- Geschichten-Karte im Look der Erklaerungs-Karte: Datum, Schlagwoerter, Text Buchstabe fuer Buchstabe -->
   <div class="popup" role="dialog" aria-modal="false" aria-labelledby="popup-title">
-    <div class="popup-header">
-      <p class="popup-meta" id="popup-title">
-        <span class="dot" [style.background]="color(s.category)"></span>
-        <strong>{{ s.category }}</strong>
-        @if (s.subcategories.length) {
-          <span>·&nbsp; {{ s.subcategories.join(', ') }}</span>
+    <div class="popup-body">
+      <div class="popup-header">
+        <p class="popup-date" id="popup-title">{{ storyDate(s) }}</p>
+        <button #popupClose type="button" class="popup-close" aria-label="Geschichte schließen" (click)="close()">×</button>
+      </div>
+
+      <!-- Gewaltformen und Unterkategorien der Geschichte: Klick oeffnet sie in der Wolke -->
+      <div class="popup-tags" role="group" aria-label="Schlagwörter dieser Geschichte">
+        @for (tag of storyTags(); track tag.kind + tag.label) {
+          <button
+            type="button"
+            class="info-sub popup-tag"
+            [class.main]="tag.kind === 'category'"
+            [style.--sub-color]="color(tag.category)"
+            [attr.aria-label]="(tag.kind === 'category' ? 'Gewaltform ' : 'Unterkategorie ') + tag.label + ' ansehen'"
+            (click)="tagClicked(tag)">
+            @if (tag.kind === 'category') {
+              <span class="dot" [style.background]="color(tag.category)"></span>
+            }
+            {{ tag.label }}
+          </button>
         }
-        <span>·&nbsp; {{ s.context }}</span>
-      </p>
-      <button #popupClose type="button" class="popup-close" aria-label="Geschichte schließen" (click)="close()">×</button>
+      </div>
+
+      @if (s.warning && !revealed()) {
+        <button type="button" class="reveal" (click)="revealed.set(true)">
+          Inhaltswarnung: {{ s.warning }} · Aufdecken
+        </button>
+      } @else {
+        <!-- echter Text wird erst beim Oeffnen geladen; Beispiele haben ihn schon -->
+        @if (detail() || s.example) {
+          <div class="popup-scroll">
+            <!-- sichtbar Buchstabe fuer Buchstabe (Klick zeigt ihn ganz); Screenreader bekommen den ganzen Text -->
+            <p class="popup-text" aria-hidden="true" (click)="finishTyping()">{{ storyTyped() }}</p>
+            <p class="sr-only">{{ detail()?.text ?? s.text }}</p>
+            @if (detail(); as d) {
+              @if (facts(d).length) {
+                <p class="popup-facts">{{ facts(d).join(' · ') }}</p>
+              }
+            }
+          </div>
+        } @else if (!detailFailed()) {
+          <p class="popup-facts" role="status">Geschichte wird geladen …</p>
+        }
+        @if (detailFailed()) {
+          <p class="popup-facts">Der vollständige Text konnte gerade nicht geladen werden.</p>
+        }
+      }
     </div>
-
-    @if (s.warning && !revealed()) {
-      <button type="button" class="reveal" (click)="revealed.set(true)">
-        Inhaltswarnung: {{ s.warning }} · Aufdecken
-      </button>
-    } @else {
-      <!-- echter Text wird erst beim Oeffnen geladen; Beispiele haben ihn schon -->
-      @if (detail(); as d) {
-        <p class="popup-text">{{ d.text }}</p>
-      } @else if (s.example) {
-        <p class="popup-text">{{ s.text }}</p>
-      } @else if (!detailFailed()) {
-        <p class="popup-facts" role="status">Geschichte wird geladen …</p>
-      }
-      @if (detail(); as d) {
-        @if (facts(d).length) {
-          <p class="popup-facts">{{ facts(d).join(' · ') }}</p>
-        }
-      }
-      @if (detailFailed()) {
-        <p class="popup-facts">Der vollständige Text konnte gerade nicht geladen werden.</p>
-      }
-    }
-    @if (s.example) {
-      <p class="popup-footer">Erfundenes Beispiel · keine Verbindung zum Server</p>
-    } @else if (detail(); as d) {
-      <p class="popup-footer">Anonym geteilt am {{ formatDate(d.created_on) }}</p>
-    }
-
-    @if (canShowCategory(s.category)) {
-      <button type="button" class="popup-link" (click)="showCategory(s.category)">
-        Alle Geschichten zu {{ s.category }} →
-      </button>
-    }
   </div>
 }
+</div>
+
 
 <ul class="legend" aria-label="Farbcode, wähle eine Gewaltform">
   @for (c of categories; track c.name) {

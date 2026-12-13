@@ -316,6 +316,37 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
    * Text in der Karte: der Erklaerungstext der hervorgehobenen Unterkategorie, sonst der der Gewaltform.
    * key wechselt mit dem Text, damit er neu einblendet.
    */
+  // ---------- Geschichten-Karte ----------
+
+  /**
+   * Schlagwoerter der geoeffneten Geschichte: ihre Gewaltformen, jeweils gefolgt von ihren Unterkategorien.
+   * Kommen aus den Wolken-Daten, sind also sofort da (der Text wird erst nachgeladen).
+   */
+  protected readonly storyTags = computed(() => {
+    const s = this.selected();
+    if (!s) return [];
+    const cats = this.categoriesById().get(s.id) ?? [s.category];
+    const subs = this.subcategoriesById().get(s.id) ?? s.subcategories;
+    const parents = this.subParent();
+    const keyOf = new Map(subcategoryValues(this.options()).map((v) => [v.label, v.key]));
+    return cats.flatMap((category) => [
+      { kind: 'category' as const, label: category, category, key: categoryKey(category) },
+      ...subs
+        .filter((sub) => parents.get(keyOf.get(sub) ?? '') === category)
+        .map((sub) => ({ kind: 'sub' as const, label: sub, category, key: keyOf.get(sub)! })),
+    ]);
+  });
+
+  /** Text der Geschichte, sobald er gezeigt werden darf (geladen und ggf. aufgedeckt) */
+  private readonly storyText = computed(() => {
+    const s = this.selected();
+    if (!s || (s.warning && !this.revealed())) return null;
+    return this.detail()?.text ?? (s.example ? s.text : null);
+  });
+  /** bisher sichtbarer Teil des Textes (Buchstabe fuer Buchstabe) */
+  protected readonly storyTyped = signal('');
+  private storyTimer?: ReturnType<typeof setInterval>;
+
   /** angezeigte Textebenen (waehrend der Ueberblendung zwei uebereinander) */
   protected readonly textLayers = signal<{ id: number; key: string; heading: string | null; text: string; leaving: boolean }[]>([]);
   private layerId = 0;
@@ -376,6 +407,11 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       untracked(() => {
         if (ready) dims.forEach((d) => d !== 'keine' && this.loadDimension(d));
       });
+    });
+    // Text der Geschichte Buchstabe fuer Buchstabe zeigen
+    effect(() => {
+      const text = this.storyText();
+      untracked(() => this.typeStory(text));
     });
     // Karte bleibt beim Wechsel stehen: ihre Animationen neu starten (andere Gewaltform: Rahmen
     // waechst und Inhalt blendet ein; anderer Text: nur der Text blendet ein)
@@ -550,6 +586,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearInterval(this.storyTimer);
     clearTimeout(this.fadeTimer);
     this.request?.unsubscribe();
     this.dimRequests.forEach((r) => r.unsubscribe());
@@ -1069,6 +1106,56 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   protected readonly formatDate = formatDate;
 
   /** Zusatzangaben der geoeffneten Geschichte als kurze Liste */
+  /**
+   * Text nach und nach zeigen; lange Texte mit mehreren Zeichen je Schritt, damit es nie laenger als
+   * etwa 4 Sekunden dauert. Reduzierte Bewegung: sofort ganz.
+   */
+  private typeStory(text: string | null): void {
+    clearInterval(this.storyTimer);
+    const instant =
+      !text ||
+      this.reducedMotion ||
+      (typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (instant) {
+      this.storyTyped.set(text ?? '');
+      return;
+    }
+    const step = Math.max(1, Math.ceil(text.length / 250));
+    let n = 0;
+    this.storyTyped.set('');
+    this.storyTimer = setInterval(() => {
+      n = Math.min(text.length, n + step);
+      this.storyTyped.set(text.slice(0, n));
+      if (n >= text.length) clearInterval(this.storyTimer);
+    }, 16);
+  }
+
+  /** Klick in den Text: sofort ganz zeigen */
+  protected finishTyping(): void {
+    const text = this.storyText();
+    if (!text || this.storyTyped() === text) return;
+    clearInterval(this.storyTimer);
+    this.storyTyped.set(text);
+  }
+
+  /** Datum oben in der Karte (Beispiele haben keins) */
+  protected storyDate(s: Story): string {
+    if (s.example) return 'Erfundenes Beispiel';
+    const d = this.detail();
+    return d && d.id === s.id ? formatDate(d.created_on) : s.context.replace(/^geteilt am /, '');
+  }
+
+  /** Schlagwort angeklickt: die Gewaltform oeffnen, bei einer Unterkategorie diese darin hervorheben */
+  protected tagClicked(tag: { kind: 'category' | 'sub'; category: string; key: string; label: string }): void {
+    if (this.legendOpen(tag.category)) this.close();
+    else this.showCategory(tag.category);
+    if (tag.kind === 'sub' && !(this.group2() === 'unterkategorie' && this.highlight() === tag.key)) {
+      this.subClicked(tag.key, tag.label);
+    }
+  }
+
   protected facts(d: StoryDetail): string[] {
     return [
       d.ongoing === true ? 'dauert noch an' : d.time_since ? `liegt ${d.time_since} zurück` : null,

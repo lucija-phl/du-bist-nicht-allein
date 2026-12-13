@@ -291,98 +291,8 @@ canvas {
 
 // ---------- Popup ----------
 
-.popup {
-  position: absolute;
-  z-index: 5;
-  right: 0;
-  top: 64px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  width: min(420px, 100%);
-  padding: 22px 22px 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-overlay);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
-  animation: popup-in 220ms ease-out;
-  // echte Geschichten koennen bis zu 5000 Zeichen lang sein: dann im Popup scrollen
-  max-height: min(560px, 80vh);
-  overflow-y: auto;
-
-  @media (max-width: $mobile) {
-    position: fixed;
-    z-index: 45;
-    left: 12px;
-    right: 12px;
-    top: auto;
-    bottom: 12px;
-    width: auto;
-    max-height: 70vh;
-  }
-}
 
 // Zusatzangaben unter dem Text (z. B. "dauert noch an · täglich · Instagram")
-.popup-facts {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
-@keyframes popup-in {
-  from {
-    opacity: 0;
-    translate: 0 8px;
-  }
-}
-
-.popup-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-}
-
-.popup-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 0;
-  font-size: 14px;
-  line-height: 1.25;
-
-  strong {
-    font-weight: 500;
-  }
-
-  span:last-child {
-    color: var(--text-muted);
-  }
-}
-
-.popup-close {
-  flex: none;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0;
-  border: 1px solid var(--text-muted);
-  border-radius: 4px;
-  background: none;
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.popup-text {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.45;
-  white-space: pre-line; // Absaetze aus dem Formular behalten
-}
 
 .reveal {
   display: flex;
@@ -398,26 +308,7 @@ canvas {
   cursor: pointer;
 }
 
-.popup-footer {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
 
-.popup-link {
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-}
 
 // ---------- Legende ----------
 
@@ -613,4 +504,130 @@ canvas {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+// ---------- Geschichten-Karte (Look wie die Erklaerungs-Karte) ----------
+
+.popup {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: 40px;
+  display: flex;
+  width: 340px;
+  height: 480px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-background) 92%, transparent);
+  backdrop-filter: blur(6px);
+  // der Rahmen waechst von oben rechts auf seine volle Groesse
+  animation: popup-grow 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @media (max-width: $mobile) {
+    position: fixed;
+    z-index: 45;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: 12px;
+    width: auto;
+    height: min(480px, 70vh);
+    background: var(--surface-background);
+  }
+}
+
+@keyframes popup-grow {
+  from {
+    clip-path: inset(0 0 85% 75% round 16px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 16px);
+  }
+}
+
+.popup-body {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  padding: 18px 18px 18px 22px;
+  animation: fade-in 900ms ease 300ms both;
+}
+
+.popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+// nur das Datum (bei Beispielen ein Hinweis)
+.popup-date {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.popup-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--text-muted);
+  }
+}
+
+// Schlagwoerter: Pills wie die Unterkategorien in der Erklaerungs-Karte
+.popup-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.popup-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  &.main {
+    font-weight: 600;
+  }
+}
+
+// Text scrollt in der Karte (Geschichten koennen bis zu 5000 Zeichen lang sein)
+.popup-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.popup-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-line; // Absaetze aus dem Formular behalten
+}
+
+.popup-facts {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup,
+  .popup-body {
+    animation: none;
+  }
 }
