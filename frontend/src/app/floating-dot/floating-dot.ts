@@ -12,8 +12,8 @@ import {
 import { CLOUD_CATEGORIES, categoryRgb } from '../story-data';
 import { shimmer } from '../glow';
 
-/** Radius des Punktes (px): ein klein wenig groesser als ein Punkt in der Geschichten-Wolke (ca. 3-4 px) */
-const RADIUS = 5;
+/** Radius des Punktes (px): etwas groesser als ein Punkt in der Geschichten-Wolke (ca. 3-4 px) */
+const RADIUS = 7;
 /** Sekunden pro Farbe, inklusive Uebergang zur naechsten */
 const SECONDS_PER_COLOR = 4;
 /** leichtes Zittern zusaetzlich zur Bahn, wie bei den Wolken-Punkten */
@@ -28,6 +28,61 @@ const BASE_GLOW = 0.55;
 const FLARE_GLOW = 0.75;
 /** fester Zufallswert fuer Schweben und Schimmern (wie "seed" bei den Wolken-Punkten) */
 const SEED = 2.7;
+
+/** Anzahl der Staubpartikel um den Punkt */
+const DUST_COUNT = 14;
+/** Abstand der Staubpartikel vom Punkt (px): kleinster und groesster Wert */
+const DUST_MIN = 14;
+const DUST_MAX = 40;
+/** Staerke der Feder, mit der der Staub dem Punkt folgt (kleiner = haengt mehr nach) */
+const DUST_FOLLOW = 0.035;
+/** Staerke der Eigenbewegung jedes Partikels um seinen Platz (px) */
+const DUST_WANDER = 6;
+/** langsames Drehen der ganzen Staubkugel um den Punkt (rad/s) */
+const DUST_SPIN = 0.25;
+
+/** Ein Staubpartikel: fester Platz um den Punkt, eigene Bewegung, verzoegertes Folgen */
+interface Dust {
+  /** Platz relativ zum Punkt (px, z = Tiefe) */
+  hx: number;
+  hy: number;
+  hz: number;
+  /** eigenes Tempo und eigene Phase der Eigenbewegung */
+  speed: number;
+  seed: number;
+  /** eigene Federstaerke, damit nicht alle gleich reagieren */
+  follow: number;
+  /** aktuelle Position und Geschwindigkeit auf dem Bildschirm */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  placed: boolean;
+}
+
+/** Staub einmal anlegen: zufaellig verteilt in einer lockeren Kugel um den Punkt */
+function createDust(): Dust[] {
+  return Array.from({ length: DUST_COUNT }, () => {
+    // gleichmaessige Richtung auf der Kugel, zufaelliger Abstand
+    const u = Math.random() * 2 - 1;
+    const phi = Math.random() * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    const dist = DUST_MIN + Math.random() * (DUST_MAX - DUST_MIN);
+    return {
+      hx: s * Math.cos(phi) * dist,
+      hy: s * Math.sin(phi) * dist,
+      hz: u * dist,
+      speed: 0.4 + Math.random() * 0.6,
+      seed: Math.random() * 100,
+      follow: DUST_FOLLOW * (0.6 + Math.random() * 0.8),
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      placed: false,
+    };
+  });
+}
 
 /** Die Farben der Oberkategorien ohne "Sonstige" als [r, g, b] */
 function categoryColors(light: boolean): number[][] {
@@ -78,6 +133,9 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
   private reducedMotion = false;
   private resizeObserver?: ResizeObserver;
   private intersectionObserver?: IntersectionObserver;
+  private readonly dust = createDust();
+  /** Zeit des letzten Bildes (s), fuer die Federbewegung des Staubs */
+  private lastT = 0;
 
   ngAfterViewInit(): void {
     if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') return;
@@ -138,6 +196,9 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const ctx = this.canvasRef.nativeElement.getContext('2d');
     if (!ctx || !this.width) return;
     ctx.clearRect(0, 0, this.width, this.height);
+    // Zeitschritt in "Bildern bei 60 fps", begrenzt (z. B. nach einer Pause im Hintergrund)
+    const dt = this.lastT ? Math.min((t - this.lastT) * 60, 2) : 1;
+    this.lastT = t;
 
     // Farbe laeuft immer weiter; Bahn, Zittern und Aufleuchten nur ohne "reduzierte Bewegung"
     const color = this.color(t);
@@ -151,8 +212,9 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const py = 0.7 * Math.sin(a * 0.8 + 2) + 0.3 * Math.sin(a * 1.9 + 0.4);
     const pz = Math.cos(a * 0.9 + 0.6);
 
-    const rangeX = Math.min(RANGE_X, this.width / 2 - 40);
-    const rangeY = Math.min(RANGE_Y, this.height / 2 - 40);
+    // Rand frei lassen, damit auch der Staub nicht abgeschnitten wird
+    const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 40 - DUST_MAX));
+    const rangeY = Math.max(0, Math.min(RANGE_Y, this.height / 2 - 40 - DUST_MAX));
     const x = this.width / 2 + px * rangeX + Math.sin(t * 0.7 + SEED) * drift;
     const y = this.height / 2 + py * rangeY + Math.cos(t * 0.55 + SEED * 1.7) * drift;
 
@@ -160,6 +222,10 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const front = (pz + 1) / 2;
     const radius = RADIUS * (0.7 + front * 0.6);
     const alpha = 0.35 + front * 0.65;
+
+    // Staub bewegen; hinter dem Punkt zuerst zeichnen, davor zum Schluss
+    const dust = this.moveDust(x, y, time, dt);
+    this.drawDust(ctx, dust, color, front, false);
 
     // staendiger kleiner Schein (hinten nur leicht schwaecher); beim Aufleuchten groesser und heller
     const flare = shimmer(time, SEED);
@@ -170,6 +236,61 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(${color},${alpha})`;
     ctx.fill();
+
+    this.drawDust(ctx, dust, color, front, true);
+  }
+
+  /**
+   * Staub um den Punkt bewegen: Zielplatz = Punkt + eigener Platz (die ganze Kugel dreht sich
+   * langsam) + Eigenbewegung. Eine weiche Feder zieht jedes Partikel dorthin, deshalb haengt
+   * es bei Richtungswechseln etwas nach. Gibt pro Partikel die Tiefe (-1..1) zurueck.
+   */
+  private moveDust(x: number, y: number, time: number, dt: number): { d: Dust; depth: number }[] {
+    const spin = time * DUST_SPIN;
+    const cos = Math.cos(spin);
+    const sin = Math.sin(spin);
+    return this.dust.map((d) => {
+      // Platz um die senkrechte Achse gedreht, wie die Wolke sich dreht
+      const rx = d.hx * cos + d.hz * sin;
+      const rz = -d.hx * sin + d.hz * cos;
+      // eigene kleine Bewegung um den Platz
+      const wx = Math.sin(time * d.speed + d.seed) * DUST_WANDER;
+      const wy = Math.cos(time * d.speed * 0.8 + d.seed * 1.3) * DUST_WANDER;
+      const tx = x + rx + wx;
+      const ty = y + d.hy + wy;
+
+      if (!d.placed || this.reducedMotion) {
+        // erstes Bild bzw. "reduzierte Bewegung": direkt an den Platz
+        d.x = tx;
+        d.y = ty;
+        d.vx = d.vy = 0;
+        d.placed = true;
+      } else {
+        d.vx = (d.vx + (tx - d.x) * d.follow * dt) * Math.pow(0.9, dt);
+        d.vy = (d.vy + (ty - d.y) * d.follow * dt) * Math.pow(0.9, dt);
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+      }
+      return { d, depth: rz / DUST_MAX };
+    });
+  }
+
+  /** Staub zeichnen wie der feine Staub in der Wolke (kleine Quadrate, vorne kraeftiger) */
+  private drawDust(
+    ctx: CanvasRenderingContext2D,
+    dust: { d: Dust; depth: number }[],
+    color: string,
+    front: number,
+    inFront: boolean,
+  ): void {
+    for (const { d, depth } of dust) {
+      if (depth >= 0 !== inFront) continue;
+      // Tiefe des Partikels = Tiefe des Punktes, etwas nach vorne oder hinten versetzt
+      const f = Math.max(0, Math.min(1, front + depth * 0.35));
+      const size = 1 + f * 1.2;
+      ctx.fillStyle = `rgba(${color},${0.25 + f * 0.5})`;
+      ctx.fillRect(d.x - size / 2, d.y - size / 2, size, size);
+    }
   }
 
   /**
