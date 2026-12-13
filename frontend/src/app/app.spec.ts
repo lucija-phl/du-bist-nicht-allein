@@ -406,6 +406,48 @@ describe('App', () => {
     expect(said()).toContain('Geschichte 1 von 31');
   });
 
+  it('should show title, subcategories and the typed definition next to an opened violence type', async () => {
+    const { fixture, el } = await render();
+    expect(el.querySelector('.info')).toBeNull();
+    label(el, 'Bildmissbrauch').click();
+    await fixture.whenStable();
+
+    const info = () => el.querySelector('app-story-cloud .info');
+    expect(info()?.querySelector('.info-title')?.textContent?.trim()).toBe('Bildmissbrauch');
+    // Titel steht in der Spalte, nicht noch einmal ueber der Wolke
+    expect(label(el, 'Bildmissbrauch').classList).toContain('in-info');
+    // Unterkategorien der Gewaltform; ohne Geschichten nicht klickbar
+    const subs = () => Array.from(info()!.querySelectorAll<HTMLButtonElement>('.info-sub'));
+    expect(subs().map((b) => [b.textContent?.trim(), b.disabled])).toEqual([
+      ['Bildbasierte Gewalt', false],
+      ['Deepfakes', true],
+    ]);
+    // Screenreader bekommen den ganzen Text sofort, sichtbar tippt er sich nach und nach
+    expect(info()!.querySelector('.sr-only')?.textContent?.trim()).toBe('Erklärung zu Bildmissbrauch');
+    await new Promise((r) => setTimeout(r, 800));
+    fixture.detectChanges();
+    expect(info()!.querySelector('.info-text')?.textContent?.trim()).toBe('Erklärung zu Bildmissbrauch');
+
+    // Klick auf eine Unterkategorie: innerhalb nach Unterkategorie, hervorgehoben; Spalte bleibt
+    subs()[0].click();
+    await fixture.whenStable();
+    expect(location.search).toBe('?auswahl=bildmissbrauch&gruppe2=unterkategorie');
+    expect(subs()[0].getAttribute('aria-pressed')).toBe('true');
+    expect(label(el, 'Bildbasierte Gewalt').getAttribute('aria-pressed')).toBe('true');
+    // zweiter Klick: zurueck zur ganzen Gewaltform
+    subs()[0].click();
+    await fixture.whenStable();
+    expect(location.search).toBe('?auswahl=bildmissbrauch');
+    expect(subs()[0].getAttribute('aria-pressed')).toBe('false');
+
+    // andere Untergruppierung: Spalte verschwindet
+    radio(el, '.grouping', 'Alter').click();
+    fixture.detectChanges();
+    expectOne(http, 'GET', '/stories/cloud').flush(points(range(1, 10)));
+    await fixture.whenStable();
+    expect(info()).toBeNull();
+  });
+
   it('should group by subcategory without extra requests and only show the own subcategories inside a violence type', async () => {
     const { fixture, el } = await render();
     radio(el, '.grouping', 'Unterkategorie').click();

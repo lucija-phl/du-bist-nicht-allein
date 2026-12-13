@@ -62,6 +62,128 @@ $mobile: 900px;
 
 // ---------- Wolke ----------
 
+.stage-wrap {
+  position: relative;
+}
+
+// Spalte rechts neben der Wolke (Ebene 2 einer Gewaltform); schmal: unter der Wolke
+.info {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  width: 340px;
+  max-height: calc(100% - 64px);
+  overflow-y: auto;
+  animation: info-in 400ms ease both;
+
+  @media (max-width: $mobile) {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin-top: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes info-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.info-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+
+  .dot {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.info-subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+// Unterkategorie als kleine Pill, in der Farbe der Gewaltform umrandet (wie im Formular)
+.info-sub {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--sub-color);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms ease;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--sub-color) 15%, transparent);
+  }
+
+  &[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--sub-color) 30%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.info-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  white-space: pre-line;
+}
+
+// blinkender Strich am Ende, solange getippt wird
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: currentColor;
+  animation: caret 900ms steps(1) infinite;
+
+  &.done {
+    display: none;
+  }
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+// Titel steht in der Spalte, nicht noch einmal ueber der Wolke
+.label.in-info {
+  display: none;
+}
+
 .stage {
   position: relative;
   width: 100%;

@@ -21,10 +21,11 @@ export function categoryPosition(key: string): Point3 | null {
  * n Cluster in Lesereihenfolge (links nach rechts, oben nach unten) auf einem lockeren Raster.
  * Liefert ausserdem die Zellgroesse, damit die Cluster nicht ineinander wachsen.
  */
-export function gridPositions(n: number): { points: Point3[]; cellW: number; cellH: number } {
+export function gridPositions(n: number, narrow = false): { points: Point3[]; cellW: number; cellH: number } {
   // viele Cluster (z. B. 22 Unterkategorien) auf mehr Reihen verteilen, damit die Labels Platz haben
-  // (hoechstens 5 pro Reihe, sonst ueberlagern sich lange Namen wie "Identitätsmissbrauch")
-  const rows = n <= 4 ? 1 : n <= 10 ? 2 : Math.ceil(n / 5);
+  // (hoechstens 5 pro Reihe, sonst ueberlagern sich lange Namen wie "Identitätsmissbrauch");
+  // narrow: neben der Seitenspalte ist weniger Platz, dann hoechstens 3 pro Reihe
+  const rows = narrow ? Math.ceil(n / 3) : n <= 4 ? 1 : n <= 10 ? 2 : Math.ceil(n / 5);
   const cols = Math.ceil(n / rows);
   const cellW = Math.min(300, 1040 / cols);
   const cellH = rows === 1 ? 300 : rows === 2 ? 210 : Math.min(165, 600 / rows);

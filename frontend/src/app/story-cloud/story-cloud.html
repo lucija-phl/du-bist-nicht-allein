@@ -71,6 +71,8 @@
 <!-- Ansage fuer Screenreader beim Wechsel von Ebene oder Gruppierung -->
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
 
+<!-- Wolke und (auf Ebene 2 einer Gewaltform) rechts die Spalte mit Titel, Unterkategorien und Erklaerung -->
+<div class="stage-wrap">
 <div
   class="stage"
   #stage
@@ -91,6 +93,7 @@
       class="label"
       [attr.data-key]="c.key"
       [class.active]="highlight() === c.key"
+      [class.in-info]="info() && group2() === 'keine'"
       [attr.aria-pressed]="shownLevel() === 2 ? highlighted()?.key === c.key : null"
       [attr.aria-label]="
         shownLevel() === 1
@@ -104,6 +107,39 @@
       {{ clusterText(c) }}
     </button>
   }
+</div>
+
+@if (info(); as inf) {
+  <aside class="info" aria-labelledby="info-title">
+    <h3 id="info-title" class="info-title">
+      <span class="dot" [style.background]="color(inf.name)"></span>{{ inf.name }}
+    </h3>
+    @if (inf.subcategories.length) {
+      <!-- Unterkategorien: Klick hebt sie in der Wolke hervor, zweiter Klick zurueck zur ganzen Gewaltform -->
+      <div class="info-subs" role="group" aria-label="Unterkategorien">
+        @for (sub of inf.subcategories; track sub.key) {
+          <button
+            type="button"
+            class="info-sub"
+            [style.--sub-color]="color(inf.name)"
+            [disabled]="!sub.has"
+            [attr.aria-pressed]="highlighted()?.key === sub.key"
+            [attr.title]="sub.has ? null : 'Noch keine Geschichten'"
+            (click)="subClicked(sub.key, sub.label)">
+            {{ sub.label }}
+          </button>
+        }
+      </div>
+    }
+    @if (inf.description) {
+      <!-- sichtbar Buchstabe fuer Buchstabe; Screenreader bekommen den ganzen Text -->
+      <p class="info-text" aria-hidden="true">
+        {{ typed() }}<span class="caret" [class.done]="typed().length >= inf.description.length"></span>
+      </p>
+      <p class="sr-only">{{ inf.description }}</p>
+    }
+  </aside>
+}
 </div>
 
 @if (selected(); as s) {

@@ -131,6 +131,9 @@ const AUTO_ROTATION = 0.0005;
 const BASE_TILT = 0.2;
 const DRAG_FACTOR = 0.006;
 const CLICK_TOLERANCE = 5;
+/** Breite der Seitenspalte einer Gewaltform und ab welcher Breite sie neben der Wolke steht */
+const INFO_WIDTH = 380;
+const INFO_BREAKPOINT = 900;
 
 /** Filter-Parameter der API je Dimension */
 const DIM_PARAM: Partial<Record<DimKey, keyof CloudFilters>> = {
@@ -280,6 +283,32 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   /** Ebene der gezeichneten Ansicht */
   protected readonly shownLevel = signal<1 | 2>(1);
 
+  /**
+   * Seitenspalte auf Ebene 2 einer Gewaltform: Titel, Unterkategorien und Erklaerungstext aus dem Backend.
+   * Nur ohne Untergruppierung oder nach Unterkategorie (die Pills gruppieren selbst nach Unterkategorie).
+   */
+  protected readonly info = computed(() => {
+    const a = this.activeCluster();
+    const g2 = this.group2();
+    if (!a || this.group1() !== 'gewaltform' || a.members.length !== 1) return null;
+    if (g2 !== 'keine' && g2 !== 'unterkategorie') return null;
+    const name = CLOUD_CATEGORIES.find((c) => categoryKey(c.name) === a.members[0])?.name;
+    if (!name) return null;
+    const options = this.options();
+    const subs = this.subcategoriesById();
+    const subcategories = subcategoryValues(options, new Set([name]))
+      // "Sonstige" hat keine Unterkategorien und steht dort selbst
+      .filter((v) => v.label !== name)
+      .map((v) => ({ key: v.key, label: v.label, has: a.ids.some((id) => subs.get(id)?.includes(v.label)) }));
+    const description = options?.categories.find((c) => c.name === name)?.description ?? '';
+    return { name, description, subcategories };
+  });
+  /** nur der Text (eigenes Signal, damit das Tippen nicht bei jeder Aenderung der Spalte neu beginnt) */
+  private readonly infoText = computed(() => this.info()?.description ?? '');
+  /** bisher getippter Teil des Erklaerungstexts */
+  protected readonly typed = signal('');
+  private typeTimer?: ReturnType<typeof setInterval>;
+
   /** Geschichte mit Tastatur-Fokus (Pfeiltasten in der Wolke) */
   protected readonly keyStory = signal<number | null>(null);
 
@@ -326,6 +355,11 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
         if (ready) dims.forEach((d) => d !== 'keine' && this.loadDimension(d));
       });
     });
+    // Erklaerungstext Buchstabe fuer Buchstabe tippen, sobald eine Gewaltform geoeffnet wird
+    effect(() => {
+      const text = this.infoText();
+      untracked(() => this.typeText(text));
+    });
     // neue Ansicht zeichnen, sobald sie berechnet ist
     effect(() => {
       const scene = this.scene();
@@ -355,6 +389,8 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   private frame = 0;
   private visible = false;
   private flyIn = 0;
+  /** aktueller Platz fuer die Seitenspalte (px, weich animiert) */
+  private infoShift = 0;
   private reducedMotion = false;
   private resizeObserver?: ResizeObserver;
   private intersectionObserver?: IntersectionObserver;
@@ -479,6 +515,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearInterval(this.typeTimer);
     this.request?.unsubscribe();
     this.dimRequests.forEach((r) => r.unsubscribe());
     cancelAnimationFrame(this.frame);
@@ -868,6 +905,45 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     }
   }
 
+  // ---------- Seitenspalte einer Gewaltform ----------
+
+  /** Text nach und nach zeigen (bei reduzierter Bewegung sofort ganz) */
+  private typeText(text: string): void {
+    clearInterval(this.typeTimer);
+    const instant =
+      !text ||
+      this.reducedMotion ||
+      (typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (instant) {
+      this.typed.set(text);
+      return;
+    }
+    let n = 0;
+    this.typed.set('');
+    this.typeTimer = setInterval(() => {
+      n++;
+      this.typed.set(text.slice(0, n));
+      if (n >= text.length) clearInterval(this.typeTimer);
+    }, 16);
+  }
+
+  /**
+   * Klick auf eine Unterkategorie in der Seitenspalte: innerhalb nach Unterkategorie gruppieren
+   * und sie hervorheben; ein zweiter Klick fuehrt zurueck zur ganzen Gewaltform.
+   */
+  protected subClicked(key: string, label: string): void {
+    if (this.group2() === 'unterkategorie' && this.highlight() === key) {
+      this.setGroup2('keine');
+      this.announce(`Alle Geschichten zu ${this.info()?.name ?? ''}.`);
+      return;
+    }
+    if (this.group2() !== 'unterkategorie') this.setGroup2('unterkategorie');
+    this.highlight.set(key);
+    this.announce(`${label} hervorgehoben.`);
+  }
+
   // ---------- Hervorhebung einer Geschichte und Tastatur ----------
 
   /** Geschichte, die gerade hervorgehoben ist: Punkt unter dem Zeiger, sonst Tastatur-Fokus */
@@ -993,7 +1069,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     }
 
     // Positionen der Cluster
-    const grid = scene.layout === 'grid' ? gridPositions(scene.clusters.length) : null;
+    const grid = scene.layout === 'grid' ? gridPositions(scene.clusters.length, this.info() !== null) : null;
     const cats = this.categoriesById();
     const colorsOf = (c: Cluster, id: number) => {
       const allowed = scene.colorDim ? this.clusterColors(scene.colorDim, c) : null;
@@ -1195,12 +1271,18 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     const cosP = Math.cos(o.pitch);
 
     // Massstab: das Desktop-Layout ist fuer 1240 px Breite entworfen
-    const scaleX = Math.min(1, this.width / 1240);
+    // Seitenspalte rechts (nur breit genug): Wolke weich nach links ruecken
+    const panelTarget = this.info() && this.width > INFO_BREAKPOINT ? INFO_WIDTH : 0;
+    this.infoShift += (panelTarget - this.infoShift) * (this.reducedMotion ? 1 : 1 - Math.pow(0.88, dt));
+    const shifting = Math.abs(panelTarget - this.infoShift) > 0.5;
+    if (!shifting) this.infoShift = panelTarget;
+    const usable = this.width - this.infoShift;
+    const scaleX = Math.min(1, usable / 1240);
     const scale = Math.max(0.55, scaleX);
-    const mx = this.width / 2;
+    const mx = usable / 2;
     const my = this.height / 2;
 
-    let animating = false;
+    let animating = shifting;
     const speed = this.reducedMotion ? 1 : 1 - Math.pow(0.9, dt);
     const fade = this.reducedMotion ? 1 : 1 - Math.pow(0.88, dt);
     // nur eine Gruppe, die es hier gibt (nach einem Wechsel der Gewaltform evtl. keine)
@@ -1211,7 +1293,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       w.dim += (targetDim - w.dim) * speed;
       if (1 - w.appear > 0.01 || Math.abs(targetDim - w.dim) > 0.01) animating = true;
 
-      const r = w.fill ? Math.min(this.height * 0.36, 230) : w.baseR * scale;
+      const r = w.fill ? Math.min(this.height * 0.36, 230, usable * 0.4) : w.baseR * scale;
       const ox = w.pos.x * scaleX * 0.95;
       const oy = w.pos.y * scale;
       const oz = w.pos.z * scale;
