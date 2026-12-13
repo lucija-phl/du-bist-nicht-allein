@@ -124,7 +124,7 @@ CREATE TABLE IF NOT EXISTS help_offer (
     name         VARCHAR(200) NOT NULL UNIQUE,
     url          TEXT NOT NULL,
     description  TEXT,
-    -- Zielgruppe, z. B. 'Kinder und Jugendliche' oder 'Eltern'; NULL = fuer alle
+    -- Zielgruppe, z. B. 'Kinder und Jugendliche', 'Eltern' oder 'Erwachsene'; NULL = fuer alle
     audience     VARCHAR(50)
 );
 -- fuer Datenbanken von vor der Spalte audience (CREATE TABLE IF NOT EXISTS aendert nichts)

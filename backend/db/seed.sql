@@ -340,7 +340,7 @@ ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
 -- Hilfsangebote: Sammlung des Teams. Reihenfolge = Reihenfolge auf der Seite (ORDER BY id).
--- audience = Zielgruppe ('Kinder und Jugendliche', 'Eltern'), NULL = fuer alle
+-- audience = Zielgruppe ('Kinder und Jugendliche', 'Eltern', 'Erwachsene'), NULL = fuer alle
 -- ---------------------------------------------------------------------------
 INSERT INTO help_offer (name, url, description, audience) VALUES
     ('HateAid: Betroffenenberatung', 'https://hateaid.org/betroffenenberatung/#linksammlung',
@@ -441,7 +441,7 @@ INSERT INTO help_offer (name, url, description, audience) VALUES
      'Eltern'),
     ('Safe im Recht', 'https://safe-im-recht.de/',
      'Beratung per Chat zu digitaler Gewalt und Jugendrecht, wenn es Stress auf Social Media gibt.',
-     'Eltern'),
+     'Kinder und Jugendliche'),
     ('Onlinewachen der Polizei', 'https://www.polizei.de/Polizei/DE/Einrichtungen/Onlinewache/onlinewache_node.html',
      'Hier kannst du online Anzeige erstatten oder Hinweise geben, auch anonym, z.B. bei '
      'Darstellungen sexuellen Missbrauchs von Minderjährigen.',
@@ -449,7 +449,12 @@ INSERT INTO help_offer (name, url, description, audience) VALUES
     ('Take It Down', 'https://takeitdown.ncmec.org/de/',
      'Hilft beim Melden und Löschen von Nackt- oder sexuell freizügigen Fotos und Videos, die vor '
      'deinem 18. Geburtstag aufgenommen wurden.',
-     'Kinder und Jugendliche')
+     'Kinder und Jugendliche'),
+    ('StopNCII', 'https://stopncii.org/',
+     'Hilft, intime Bilder, die ab deinem 18. Geburtstag entstanden sind und ohne dein '
+     'Einverständnis geteilt werden oder werden könnten, auf teilnehmenden Plattformen sperren zu '
+     'lassen. Die Bilder selbst verlassen dabei nicht dein Gerät.',
+     'Erwachsene')
 ON CONFLICT DO NOTHING;
 
 -- Welches Hilfsangebot passt zu welcher Hauptkategorie (Zuordnung ueber Namen).
@@ -489,7 +494,9 @@ FROM (VALUES
     ('Onlinewachen der Polizei', 'Sexualisierte Gewalt'),
     ('Onlinewachen der Polizei', 'Bildmissbrauch'),
     ('Take It Down', 'Bildmissbrauch'),
-    ('Take It Down', 'Sexualisierte Gewalt')
+    ('Take It Down', 'Sexualisierte Gewalt'),
+    ('StopNCII', 'Bildmissbrauch'),
+    ('StopNCII', 'Sexualisierte Gewalt')
 ) AS m(help_offer_name, category_name)
 JOIN category c   ON c.parent_id IS NULL AND c.name <> 'Sonstige'
                  AND (m.category_name = '*' OR c.name = m.category_name)
