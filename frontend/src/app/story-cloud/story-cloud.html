@@ -171,7 +171,8 @@
     [options]="options()"
     [color]="colorOf"
     (openGroup)="listOpen($event)"
-    (tagClicked)="listTag($event)" />
+    (tagClicked)="listTag($event)"
+    (read)="listRead($event)" />
 }
 @if (selected(); as s) {
   <!-- Geschichten-Karte im Look der Erklaerungs-Karte: Datum, Schlagwoerter, Text Buchstabe fuer Buchstabe -->

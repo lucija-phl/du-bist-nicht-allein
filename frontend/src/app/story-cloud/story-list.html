@@ -19,7 +19,7 @@
       <ul class="list-items">
         @for (item of sec.items; track item.id) {
           <li>
-            <article class="story" [class.open]="openId() === item.id" [attr.aria-label]="'Geschichte vom ' + item.date">
+            <article class="story" [attr.aria-label]="'Geschichte vom ' + item.date">
               <p class="story-date">{{ item.date }}</p>
 
               <!-- Gewaltformen und Unterkategorien: Klick oeffnet sie -->
@@ -40,33 +40,17 @@
                 }
               </div>
 
-              @if (openId() === item.id) {
-                <!-- ganzer Text: sichtbar Buchstabe fuer Buchstabe (Klick zeigt ihn ganz), Screenreader ganz -->
-                <div class="story-full" [id]="'story-' + item.id">
-                  <p class="story-text" aria-hidden="true" (click)="finishTyping()">{{ typed() }}</p>
-                  <p class="sr-only">{{ detail()?.text ?? item.preview }}</p>
-                  @if (detail(); as d) {
-                    @if (facts(d).length) {
-                      <p class="story-facts">{{ facts(d).join(' · ') }}</p>
-                    }
-                  } @else if (detailFailed()) {
-                    <p class="story-facts">Der vollständige Text konnte gerade nicht geladen werden.</p>
-                  }
-                </div>
-              } @else {
-                <p class="story-text preview">{{ item.preview }}</p>
-              }
+              <p class="story-text">{{ item.preview }}</p>
 
-              @if (item.cut || !item.example) {
-                <button
-                  type="button"
-                  class="story-toggle"
-                  [attr.aria-expanded]="openId() === item.id"
-                  [attr.aria-controls]="openId() === item.id ? 'story-' + item.id : null"
-                  (click)="toggle(item)">
-                  {{ openId() === item.id ? 'Weniger anzeigen' : 'Weiterlesen' }}
-                </button>
-              }
+              <!-- ganze Geschichte als Karte (wie ein Punkt in der Wolke) -->
+              <button
+                type="button"
+                class="story-toggle"
+                aria-haspopup="dialog"
+                [attr.aria-label]="'Geschichte vom ' + item.date + ' weiterlesen'"
+                (click)="read.emit(item.id)">
+                Weiterlesen
+              </button>
             </article>
           </li>
         }

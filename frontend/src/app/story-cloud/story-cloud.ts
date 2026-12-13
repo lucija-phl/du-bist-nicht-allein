@@ -460,6 +460,15 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.scrollToList();
   }
 
+  /** "Weiterlesen" in der Liste: die Geschichte als Karte oeffnen (wie ein Punkt in der Wolke) */
+  protected listRead(id: number): void {
+    const story = this.stories().find((s) => s.id === id);
+    if (!story) return;
+    // nach dem Schliessen zurueck auf "Weiterlesen"
+    this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.open(story);
+  }
+
   /** Schlagwort in der Liste: wie in der Karte der Wolke, danach nach oben zur Liste */
   protected listTag(tag: StoryTag): void {
     this.tagClicked(tag);
@@ -541,6 +550,8 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   private lastFocus: number | null = null;
   /** per Tastatur geoeffnete Geschichte: nach dem Schliessen dorthin zurueck */
   private returnStory: number | null = null;
+  /** aus der Liste geoeffnet: nach dem Schliessen Fokus zurueck auf diesen Knopf */
+  private returnFocus: HTMLElement | null = null;
   private width = 0;
   private height = 0;
   private frame = 0;
@@ -990,6 +1001,9 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
   protected close(): void {
     this.selected.set(null);
+    const focus = this.returnFocus;
+    this.returnFocus = null;
+    if (focus?.isConnected) setTimeout(() => focus.focus());
     // per Tastatur geoeffnet: Fokus zurueck in die Wolke, auf dieselbe Geschichte
     const back = this.returnStory;
     this.returnStory = null;

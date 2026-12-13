@@ -706,21 +706,23 @@ describe('App', () => {
       expect(http.match((r) => r.url.endsWith('/stories') && r.params.get('limit') === '100').length).toBe(0);
     });
 
-    it('should read a whole story in the list and open its tags', async () => {
+    it('should open a story from the list as a card and open its tags', async () => {
       const { fixture, el } = await render();
       await switchTo(fixture, el, 'Liste');
       serveList();
       await fixture.whenStable();
 
-      // Geschichte 1 (gekuerzt) aufklappen: der ganze Text wird nachgeladen
+      // Geschichte 1: "Weiterlesen" oeffnet die Karte wie ein Punkt in der Wolke, der Text wird nachgeladen
       el.querySelectorAll<HTMLButtonElement>('.list-more')[1].click();
       await fixture.whenStable();
       el.querySelector<HTMLButtonElement>('.list-more')!.click();
       await fixture.whenStable();
       const story = () => Array.from(el.querySelectorAll('.story')).find((s) => s.textContent?.includes('Ein persönliches Bild'))!;
-      const toggle = story().querySelector<HTMLButtonElement>('.story-toggle')!;
-      expect(toggle.textContent?.trim()).toBe('Weiterlesen');
-      toggle.click();
+      const read = story().querySelector<HTMLButtonElement>('.story-toggle')!;
+      expect(read.textContent?.trim()).toBe('Weiterlesen');
+      expect(el.querySelector('.popup')).toBeNull();
+      read.focus();
+      read.click();
       expectOne(http, 'GET', '/stories/1').flush({
         id: 1, text: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben.', created_on: '2026-12-01',
         gender: null, age_group: null, perpetrator_relation: null, only_digital: true, ongoing: true,
@@ -728,16 +730,19 @@ describe('App', () => {
         subcategories: ['Bildbasierte Gewalt'], platforms: ['Instagram'], help: [],
       });
       await fixture.whenStable();
-      expect(story().querySelector('.story-toggle')?.getAttribute('aria-expanded')).toBe('true');
-      // Screenreader bekommen den ganzen Text; sichtbar steht der Anfang, der Rest wird getippt (Klick: ganz)
-      expect(story().querySelector('.sr-only')?.textContent).toContain('ohne mein Einverständnis');
-      expect(story().querySelector('.story-text')?.textContent).toContain('Ein persönliches Bild wurde');
-      story().querySelector<HTMLElement>('.story-text')!.click();
-      await fixture.whenStable();
-      expect(story().querySelector('.story-text')?.textContent).toBe('Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben.');
-      expect(story().querySelector('.story-facts')?.textContent).toContain('dauert noch an · täglich · Instagram');
+      const popup = () => el.querySelector('.popup');
+      expect(popup()?.querySelector('.popup-date')?.textContent?.trim()).toBe('01.12.2026');
+      expect(popup()?.querySelector('.sr-only')?.textContent).toContain('ohne mein Einverständnis');
+      expect(popup()?.querySelector('.popup-facts')?.textContent).toContain('dauert noch an · täglich · Instagram');
 
-      // Schlagwort Unterkategorie: in der Gewaltform nach Unterkategorie, sie hervorgehoben
+      // Esc schliesst die Karte, der Fokus steht wieder auf "Weiterlesen"
+      escape();
+      await popstate();
+      await fixture.whenStable();
+      expect(popup()).toBeNull();
+      expect(document.activeElement).toBe(read);
+
+      // Schlagwort Unterkategorie in der Liste: in der Gewaltform nach Unterkategorie, sie hervorgehoben
       Array.from(story().querySelectorAll<HTMLButtonElement>('.tag')).find((t) => t.textContent?.includes('Bildbasierte Gewalt'))!.click();
       await fixture.whenStable();
       expect(location.search).toBe('?auswahl=bildmissbrauch&gruppe2=unterkategorie&ansicht=liste');
@@ -761,7 +766,6 @@ describe('App', () => {
     await fixture.whenStable();
     expect(el.querySelectorAll('.list-section').length).toBe(7);
     expect(el.querySelector('.story-date')?.textContent?.trim()).toBe('Erfundenes Beispiel');
-    expect(el.querySelector('.story-toggle')).toBeNull();
   });
 
   it('should walk through the share dialog and submit the story', async () => {
