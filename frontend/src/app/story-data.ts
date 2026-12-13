@@ -18,8 +18,6 @@ export interface Story {
   context: string;
   /** nur bei Beispielen gefuellt; echte Texte werden erst beim Oeffnen geladen */
   text: string;
-  /** Inhaltswarnung: der Text ist erst verdeckt */
-  warning?: string;
   /** true = erfundenes Beispiel (Backend nicht erreichbar) */
   example: boolean;
 }
@@ -41,8 +39,6 @@ export interface CloudCategory {
   z: number;
   /** Beispieltext fuer den Fall, dass das Backend nicht erreichbar ist */
   example: string;
-  /** Inhaltswarnung fuer Geschichten dieser Oberkategorie */
-  warning?: string;
 }
 
 /** Die 6 Oberkategorien und "Sonstige" in der Reihenfolge der Datenbank */
@@ -65,12 +61,10 @@ export const CLOUD_CATEGORIES: CloudCategory[] = [
   },
   {
     name: 'Bildmissbrauch', light: '#008a17', dark: '#0aac23', x: 150, y: 150, z: 60,
-    warning: 'Bildbasierte Gewalt',
     example: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben. Eine Beratungsstelle hat mir geholfen, die nächsten Schritte in Ruhe zu sortieren.',
   },
   {
     name: 'Sexualisierte Gewalt', light: '#00b894', dark: '#00a888', x: -200, y: -170, z: 80,
-    warning: 'Sexualisierte Gewalt',
     example: 'Jemand drohte, private Bilder von mir zu verbreiten, wenn ich nicht zahle. Ich habe nicht gezahlt und mir Hilfe geholt.',
   },
   {
@@ -78,13 +72,6 @@ export const CLOUD_CATEGORIES: CloudCategory[] = [
     example: 'Unter meinem Namen wurde ein Profil angelegt, das Freund*innen angeschrieben hat. Es hat gedauert, bis die Plattform reagiert hat.',
   },
 ];
-
-/** Genauere Inhaltswarnungen fuer einzelne Unterkategorien (gehen vor der Warnung der Oberkategorie) */
-const SUBCATEGORY_WARNINGS: Record<string, string> = {
-  Sextortion: 'Erpressung mit intimen Bildern',
-  Cybergrooming: 'Sexualisierte Gewalt gegen Kinder und Jugendliche',
-  Doxxing: 'Doxxing',
-};
 
 /** Farbe einer Oberkategorie als "r,g,b" (fuer das Canvas) */
 export function categoryRgb(name: string, light: boolean): string {
@@ -97,12 +84,6 @@ export function categoryRgb(name: string, light: boolean): string {
 /** Farbe einer Oberkategorie als CSS-Wert */
 export function categoryColor(name: string, light: boolean): string {
   return `rgb(${categoryRgb(name, light)})`;
-}
-
-/** Inhaltswarnung: erst die der Unterkategorie, sonst die der Oberkategorie (oder undefined) */
-export function categoryWarning(name: string, subcategories: string[] = []): string | undefined {
-  const sub = subcategories.find((s) => SUBCATEGORY_WARNINGS[s]);
-  return sub ? SUBCATEGORY_WARNINGS[sub] : CLOUD_CATEGORIES.find((c) => c.name === name)?.warning;
 }
 
 /** Datum aus dem Backend (YYYY-MM-DD) deutsch anzeigen */
@@ -126,7 +107,6 @@ export function storiesFromApi(points: CloudPoint[]): Story[] {
       subcategories: p.subcategories ?? [],
       context: `geteilt am ${formatDate(p.created_on)}`,
       text: '',
-      warning: categoryWarning(category, p.subcategories ?? []),
       example: false,
     }));
   });
@@ -145,7 +125,6 @@ export function generateStories(): Story[] {
       subcategories: [],
       context: PLATFORMS[(i + ci) % PLATFORMS.length],
       text: c.example,
-      warning: c.warning,
       example: true,
     })),
   );

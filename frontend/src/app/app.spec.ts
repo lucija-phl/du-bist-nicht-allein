@@ -562,15 +562,15 @@ describe('App', () => {
     expect(el.querySelector('.grouping-bar .filters-reset')).toBeNull();
   });
 
-  it('should open a story from a point, load the full text and reveal content warnings', async () => {
+  it('should open a story from a point and type its full text without a content warning', async () => {
     const { fixture, el } = await render();
     // Punkte werden ins Canvas gezeichnet (in jsdom nicht klickbar): Klick auf einen Punkt nachstellen
     const cloud = fixture.debugElement.query(By.directive(StoryCloud)).componentInstance as unknown as {
-      open(s: { id: number; category: string; subcategories: string[]; context: string; warning?: string; example: boolean }): void;
+      open(s: { id: number; category: string; subcategories: string[]; context: string; example: boolean }): void;
     };
     cloud.open({
       id: 1, category: 'Bildmissbrauch', subcategories: ['Bildbasierte Gewalt'], context: 'geteilt am 01.12.2026',
-      warning: 'Bildbasierte Gewalt', example: false,
+      example: false,
     });
     expectOne(http, 'GET', '/stories/1').flush({
       id: 1, text: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben.', created_on: '2026-12-01',
@@ -587,8 +587,8 @@ describe('App', () => {
     const tags = () => Array.from(popup().querySelectorAll<HTMLButtonElement>('.popup-tag')).map((b) => b.textContent?.trim());
     expect(tags()).toEqual(['Bildmissbrauch', 'Bildbasierte Gewalt']);
 
-    popup().querySelector<HTMLButtonElement>('.reveal')!.click();
-    await fixture.whenStable();
+    // keine Inhaltswarnung zum Aufdecken: der Text kommt direkt
+    expect(popup().querySelector('.reveal')).toBeNull();
     // Screenreader bekommen den ganzen Text, sichtbar erscheint er Buchstabe fuer Buchstabe
     expect(popup().querySelector('.sr-only')?.textContent).toContain('ohne mein Einverständnis');
     expect(popup().querySelector('.popup-text')?.textContent?.length).toBeLessThan(10);

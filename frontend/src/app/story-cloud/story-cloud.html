@@ -180,29 +180,23 @@
         }
       </div>
 
-      @if (s.warning && !revealed()) {
-        <button type="button" class="reveal" (click)="revealed.set(true)">
-          Inhaltswarnung: {{ s.warning }} · Aufdecken
-        </button>
-      } @else {
-        <!-- echter Text wird erst beim Oeffnen geladen; Beispiele haben ihn schon -->
-        @if (detail() || s.example) {
-          <div class="popup-scroll">
-            <!-- sichtbar Buchstabe fuer Buchstabe (Klick zeigt ihn ganz); Screenreader bekommen den ganzen Text -->
-            <p class="popup-text" aria-hidden="true" (click)="finishTyping()">{{ storyTyped() }}</p>
-            <p class="sr-only">{{ detail()?.text ?? s.text }}</p>
-            @if (detail(); as d) {
-              @if (facts(d).length) {
-                <p class="popup-facts">{{ facts(d).join(' · ') }}</p>
-              }
+      <!-- echter Text wird erst beim Oeffnen geladen; Beispiele haben ihn schon -->
+      @if (detail() || s.example) {
+        <div class="popup-scroll">
+          <!-- sichtbar Buchstabe fuer Buchstabe (Klick zeigt ihn ganz); Screenreader bekommen den ganzen Text -->
+          <p class="popup-text" aria-hidden="true" (click)="finishTyping()">{{ storyTyped() }}</p>
+          <p class="sr-only">{{ detail()?.text ?? s.text }}</p>
+          @if (detail(); as d) {
+            @if (facts(d).length) {
+              <p class="popup-facts">{{ facts(d).join(' · ') }}</p>
             }
-          </div>
-        } @else if (!detailFailed()) {
-          <p class="popup-facts" role="status">Geschichte wird geladen …</p>
-        }
-        @if (detailFailed()) {
-          <p class="popup-facts">Der vollständige Text konnte gerade nicht geladen werden.</p>
-        }
+          }
+        </div>
+      } @else if (!detailFailed()) {
+        <p class="popup-facts" role="status">Geschichte wird geladen …</p>
+      }
+      @if (detailFailed()) {
+        <p class="popup-facts">Der vollständige Text konnte gerade nicht geladen werden.</p>
       }
     </div>
   </div>

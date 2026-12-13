@@ -175,7 +175,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   /** volle Geschichte zum geoeffneten Punkt (wird nachgeladen) */
   protected readonly detail = signal<StoryDetail | null>(null);
   protected readonly detailFailed = signal(false);
-  protected readonly revealed = signal(false);
   /** Ansage fuer Screenreader beim Wechsel von Ebene oder Gruppierung */
   protected readonly announcement = signal('');
 
@@ -340,7 +339,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   /** Text der Geschichte, sobald er gezeigt werden darf (geladen und ggf. aufgedeckt) */
   private readonly storyText = computed(() => {
     const s = this.selected();
-    if (!s || (s.warning && !this.revealed())) return null;
+    if (!s) return null;
     return this.detail()?.text ?? (s.example ? s.text : null);
   });
   /** bisher sichtbarer Teil des Textes (Buchstabe fuer Buchstabe) */
@@ -887,7 +886,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
   protected open(s: Story): void {
     this.selected.set(s);
-    this.revealed.set(false);
     this.detail.set(null);
     this.detailFailed.set(false);
     // ganze Geschichte erst jetzt laden (die Wolke kennt nur id und Gewaltformen)
