@@ -460,7 +460,8 @@ describe('App', () => {
       ['Deepfakes', true],
     ]);
     // Erklaerung der Gewaltform (blendet ein)
-    const text = () => info()!.querySelector('.info-text')?.textContent?.replace(/\s+/g, ' ').trim();
+    // waehrend der Ueberblendung blendet der alte Text noch aus (.leaving)
+    const text = () => info()!.querySelector('.info-text:not(.leaving)')?.textContent?.replace(/\s+/g, ' ').trim();
     expect(text()).toBe('Erklärung zu Bildmissbrauch');
 
     // Klick auf eine Unterkategorie: innerhalb nach Unterkategorie, hervorgehoben, ihr eigener Text; Karte bleibt
@@ -469,8 +470,10 @@ describe('App', () => {
     expect(location.search).toBe('?auswahl=bildmissbrauch&gruppe2=unterkategorie');
     expect(subs()[0].getAttribute('aria-pressed')).toBe('true');
     expect(label(el, 'Bildbasierte Gewalt').getAttribute('aria-pressed')).toBe('true');
-    expect(info()!.querySelector('.info-heading')?.textContent?.trim()).toBe('Bildbasierte Gewalt');
-    expect(info()!.querySelector('.info-text p')?.textContent?.trim()).toBe('Erklärung zu Bildbasierte Gewalt');
+    expect(info()!.querySelector('.info-text:not(.leaving) .info-heading')?.textContent?.trim()).toBe('Bildbasierte Gewalt');
+    expect(info()!.querySelector('.info-text:not(.leaving) p')?.textContent?.trim()).toBe('Erklärung zu Bildbasierte Gewalt');
+    // der Text der Gewaltform blendet dabei aus
+    expect(info()!.querySelector('.info-text.leaving')?.textContent?.trim()).toBe('Erklärung zu Bildmissbrauch');
     // zweiter Klick: zurueck zur ganzen Gewaltform und ihrem Text
     subs()[0].click();
     await fixture.whenStable();

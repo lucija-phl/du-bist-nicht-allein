@@ -133,17 +133,23 @@
             }
           </div>
         }
-        <!-- Text blendet bei jedem Wechsel (Gewaltform/Unterkategorie) neu ein -->
-        @if (infoText(); as t) {
-          <div class="info-text" aria-live="polite">
-            @if (t.heading) {
-              <h4 class="info-heading">{{ t.heading }}</h4>
-            }
-            @if (t.text) {
-              <p>{{ t.text }}</p>
-            }
-          </div>
-        }
+        <!-- Ueberblendung: der alte Text blendet aus, waehrend der neue an derselben Stelle einblendet -->
+        <div class="info-texts">
+          @for (t of textLayers(); track t.id) {
+            <div
+              class="info-text"
+              [class.leaving]="t.leaving"
+              [attr.aria-hidden]="t.leaving ? 'true' : null"
+              [attr.aria-live]="t.leaving ? null : 'polite'">
+              @if (t.heading) {
+                <h4 class="info-heading">{{ t.heading }}</h4>
+              }
+              @if (t.text) {
+                <p>{{ t.text }}</p>
+              }
+            </div>
+          }
+        </div>
       </div>
     </aside>
 }

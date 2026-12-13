@@ -104,12 +104,22 @@ $mobile: 900px;
   width: 100%;
   min-height: 0;
   padding: 22px 22px 18px;
-  animation: fade-in 500ms ease 350ms both;
+  animation: fade-in 900ms ease 350ms both;
 }
 
+// weiches Einblenden: aus leichter Unschaerfe und etwas von unten
 @keyframes fade-in {
   from {
     opacity: 0;
+    filter: blur(6px);
+    transform: translateY(6px);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+    filter: blur(6px);
   }
 }
 
@@ -169,11 +179,23 @@ $mobile: 900px;
 }
 
 // Erklaerung: blendet bei jedem Wechsel weich ein
-.info-text {
+.info-texts {
+  display: grid;
   flex: 1;
   min-height: 0;
+}
+
+// beide Texte liegen waehrend der Ueberblendung uebereinander (900 ms wie TEXT_FADE_MS)
+.info-text {
+  grid-area: 1 / 1;
+  min-height: 0;
   overflow-y: auto;
-  animation: fade-in 450ms ease both;
+  animation: fade-in 900ms ease both;
+
+  &.leaving {
+    pointer-events: none;
+    animation: fade-out 700ms ease both;
+  }
 
   p {
     margin: 0;
@@ -194,6 +216,10 @@ $mobile: 900px;
   .info-body,
   .info-text {
     animation: none;
+  }
+
+  .info-text.leaving {
+    display: none;
   }
 }
 

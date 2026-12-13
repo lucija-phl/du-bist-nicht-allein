@@ -134,6 +134,8 @@ const CLICK_TOLERANCE = 5;
 /** Breite der Seitenspalte einer Gewaltform und ab welcher Breite sie neben der Wolke steht */
 const INFO_WIDTH = 380;
 const INFO_BREAKPOINT = 900;
+/** Dauer der Ueberblendung der Texte in der Karte (ms, wie in story-cloud.scss) */
+const TEXT_FADE_MS = 900;
 
 /** Filter-Parameter der API je Dimension */
 const DIM_PARAM: Partial<Record<DimKey, keyof CloudFilters>> = {
@@ -314,6 +316,11 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
    * Text in der Karte: der Erklaerungstext der hervorgehobenen Unterkategorie, sonst der der Gewaltform.
    * key wechselt mit dem Text, damit er neu einblendet.
    */
+  /** angezeigte Textebenen (waehrend der Ueberblendung zwei uebereinander) */
+  protected readonly textLayers = signal<{ id: number; key: string; heading: string | null; text: string; leaving: boolean }[]>([]);
+  private layerId = 0;
+  private fadeTimer?: ReturnType<typeof setTimeout>;
+
   protected readonly infoText = computed(() => {
     const info = this.info();
     if (!info) return null;
@@ -382,8 +389,10 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
         const textChanged = lastText !== null && text !== null && text !== lastText;
         lastName = name;
         lastText = text;
-        if (nameChanged) this.replayAnimations('.info, .info-body, .info-text');
-        else if (textChanged) this.replayAnimations('.info-text');
+        if (nameChanged) this.replayAnimations('.info, .info-body');
+        if (textChanged || nameChanged) this.crossfade();
+        else if (text === null) this.textLayers.set([]);
+        else if (!this.textLayers().length) this.crossfade();
       });
     });
     // neue Ansicht zeichnen, sobald sie berechnet ist
@@ -541,6 +550,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.fadeTimer);
     this.request?.unsubscribe();
     this.dimRequests.forEach((r) => r.unsubscribe());
     cancelAnimationFrame(this.frame);
@@ -945,6 +955,22 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     if (this.group2() !== 'unterkategorie') this.setGroup2('unterkategorie');
     this.highlight.set(key);
     this.announce(`${label} hervorgehoben.`);
+  }
+
+  /**
+   * Neuen Text einblenden und den bisherigen gleichzeitig ausblenden (Ueberblendung).
+   * Der ausblendende bleibt kurz stehen und wird danach entfernt.
+   */
+  private crossfade(): void {
+    const t = this.infoText();
+    if (!t) {
+      this.textLayers.set([]);
+      return;
+    }
+    const old = this.textLayers().filter((l) => !l.leaving).map((l) => ({ ...l, leaving: true }));
+    this.textLayers.set([...old, { ...t, id: ++this.layerId, leaving: false }]);
+    clearTimeout(this.fadeTimer);
+    this.fadeTimer = setTimeout(() => this.textLayers.update((ls) => ls.filter((l) => !l.leaving)), TEXT_FADE_MS);
   }
 
   /** CSS-Animationen der Karte nach dem naechsten Rendern neu abspielen */
