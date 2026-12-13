@@ -32,7 +32,7 @@
 
 // Unterkategorien umbrechend in der Kachel; Zeilenabstand fuer die Beruehrflaeche (.pill.sub::after)
 .subcategories {
-  gap: 12px 6px;
+  gap: 10px 4px;
 }
 
 // Hauptkategorie: Pill wie bisher, umrandet in ihrer Farbe
@@ -47,18 +47,18 @@
 // Unterkategorie: kleinere, schlankere Pill, umrandet in der Farbe ihrer Hauptkategorie
 .pill.sub {
   position: relative;
-  min-height: 28px;
-  padding: 3px 10px;
+  min-height: 26px;
+  padding: 2px 9px;
   border: 1.5px solid var(--pill-color, var(--text-muted));
-  border-radius: 14px;
+  border-radius: 13px;
   font-size: 13px;
   font-weight: 400;
 
-  // Beruehrflaeche trotzdem 44px hoch (28px + 2 x 8px)
+  // Beruehrflaeche trotzdem 44px hoch (26px + 2 x 9px)
   &::after {
     content: '';
     position: absolute;
-    inset: -8px 0;
+    inset: -9px 0;
   }
 
   &.selected {

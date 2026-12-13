@@ -23,14 +23,15 @@
   }
 }
 
+// Ueberschrift des Schritts ("Über dich", "Erzählen" ...): etwas kleiner, damit die Fragen fuehren
 .step-title {
-  font-size: 38px;
+  font-size: 30px;
   font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.04em;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
 
   @media (max-width: $mobile) {
-    font-size: 30px;
+    font-size: 24px;
   }
 }
 
@@ -112,8 +113,9 @@ input:focus-visible + .checkbox {
   }
 }
 
+// Frage ueber den Antwort-Pillen
 .label {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 500;
   line-height: 1.4;
 }
@@ -127,19 +129,19 @@ input:focus-visible + .checkbox {
 .pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 
-// Antwort-Pillen kompakt, Rand eng am Text (32 px hoch, ueber der Mindestgroesse fuer Tippziele)
+// Antwort-Pillen kompakt, Rand eng am Text (28 px hoch, ueber der Mindestgroesse fuer Tippziele)
 .pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 4px 12px;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
   border: 1px solid var(--text-muted);
-  border-radius: 16px;
+  border-radius: 14px;
   background: none;
   font-size: 14px;
   font-weight: 500;
@@ -147,7 +149,7 @@ input:focus-visible + .checkbox {
   cursor: pointer;
 
   &.context {
-    padding: 0 12px;
+    padding: 0 10px;
     line-height: 1.35;
   }
 

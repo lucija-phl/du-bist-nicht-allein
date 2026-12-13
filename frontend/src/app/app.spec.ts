@@ -1139,7 +1139,7 @@ describe('App', () => {
     await fixture.whenStable();
     expect(imprint.getAttribute('aria-expanded')).toBe('true');
     expect(el.querySelector<HTMLElement>('#impressum')!.hidden).toBe(false);
-    expect(el.querySelector('#impressum')?.textContent).toContain('Studienprojekt an der HTW Berlin');
+    expect(el.querySelector('#impressum')?.textContent).toContain('Gruppe von 7 Studierenden');
     imprint.click();
     await fixture.whenStable();
     expect(el.querySelector<HTMLElement>('#impressum')!.hidden).toBe(true);
