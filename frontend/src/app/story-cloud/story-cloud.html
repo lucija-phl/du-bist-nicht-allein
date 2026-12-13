@@ -108,7 +108,7 @@
     (keydown)="onCloudKey($event)"
     (blur)="onCloudBlur()"></canvas>
 
-  <!-- zeigt, in welchen Gruppen eine Geschichte liegt (Screenreader hoeren es ueber die Ansage) -->
+  <!-- Anzahl gemeinsamer Geschichten beim Hover auf eine Linie -->
   <div #tipBox class="tip" aria-hidden="true" [class.shown]="tip()">{{ tip() }}</div>
 
   @for (c of shownClusters(); track c.key) {

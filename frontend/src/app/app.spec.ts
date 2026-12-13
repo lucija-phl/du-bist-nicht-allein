@@ -377,7 +377,8 @@ describe('App', () => {
     // Reihenfolge der Gruppen: zuerst Hatespeech (Geschichte 100, liegt auch in Datenmissbrauch)
     await key('ArrowRight');
     expect(said()).toBe('Geschichte 1 von 31, liegt in: Hatespeech, Datenmissbrauch. Enter öffnet sie.');
-    expect(tip()).toBe('Liegt in: Hatespeech · Datenmissbrauch');
+    // kein Tooltip an der Geschichte selbst
+    expect(tip()).toBe('');
     await key('End');
     expect(said()).toBe('Geschichte 31 von 31, liegt in: Bildmissbrauch. Enter öffnet sie.');
     await key('ArrowRight');
@@ -398,13 +399,17 @@ describe('App', () => {
     await popstate();
     await fixture.whenStable();
     expect(el.querySelector('.popup')).toBeNull();
-    expect(tip()).toBe('Liegt in: Hatespeech · Datenmissbrauch');
+    // zurueck in der Wolke bei derselben Geschichte; Esc hebt die Hervorhebung auf
+    canvas.focus();
+    await key('ArrowRight');
+    expect(said()).toContain('Geschichte 2 von 31');
     escape();
     await fixture.whenStable();
-    expect(tip()).toBe('');
+    await key('ArrowRight');
+    expect(said()).toContain('Geschichte 1 von 31');
   });
 
-  it('should show connections between groups from 5 shared stories on', async () => {
+  it('should show connections between groups from 2 shared stories on', async () => {
     const { fixture, el } = await render();
     const toggle = () => el.querySelector<HTMLInputElement>('.switch input')!;
     // nach Gewaltform: Hatespeech und Datenmissbrauch teilen nur 1 Geschichte
@@ -412,10 +417,10 @@ describe('App', () => {
     await fixture.whenStable();
     expect(location.search).toBe('?verbindungen=1');
     expect(el.querySelector('.grouping-bar .notice')?.textContent?.trim()).toBe(
-      'Keine Gruppen mit mindestens 5 gemeinsamen Geschichten',
+      'Keine Gruppen mit mindestens 2 gemeinsamen Geschichten',
     );
 
-    // nach Plattform: TikTok und Instagram teilen 6 Geschichten
+    // nach Plattform: TikTok und Instagram teilen 6 Geschichten, Snapchat teilt keine
     radio(el, '.grouping', 'Plattform').click();
     fixture.detectChanges();
     const reqs = http.match((r) => r.url.endsWith('/stories/cloud'));

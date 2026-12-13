@@ -76,11 +76,11 @@ describe('subcategoryValues', () => {
 
 describe('Verbindungen', () => {
   const c = (key: string, ids: number[]) => ({ key, label: key.toUpperCase(), members: [key], ids });
-  const clusters = [c('a', [1, 2, 3, 4, 5, 6]), c('b', [1, 2, 3, 4, 5, 9]), c('c', [1, 2, 3, 4, 7])];
+  const clusters = [c('a', [1, 2, 3, 4, 5, 6]), c('b', [1, 2, 3, 4, 5, 9]), c('c', [1, 7])];
 
-  it('links groups only from 5 shared stories on', () => {
+  it('links groups only from 2 shared stories on', () => {
     expect(sharedLinks(clusters)).toEqual([{ a: 'a', b: 'b', count: 5 }]);
-    expect(sharedLinks(clusters, 4).length).toBe(3);
+    expect(sharedLinks(clusters, 1).length).toBe(3);
   });
 
   it('orders stories by group and lists the groups of a story', () => {

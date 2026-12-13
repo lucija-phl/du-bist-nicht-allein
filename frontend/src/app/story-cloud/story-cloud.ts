@@ -312,7 +312,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   });
   /** Geschichte mit Tastatur-Fokus (Pfeiltasten in der Wolke) */
   protected readonly keyStory = signal<number | null>(null);
-  /** Text des kleinen Tooltips (Gruppen einer Geschichte oder Anzahl auf einer Linie) */
+  /** Text des kleinen Tooltips (Anzahl gemeinsamer Geschichten auf einer Linie) */
   protected readonly tip = signal<string | null>(null);
 
   /** Die Gruppierung laedt gerade (die Auswahl ist schon umgestellt) */
@@ -936,13 +936,10 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     return this.keyStory();
   }
 
-  /** Tooltip-Text passend zu Zeiger und Tastatur setzen (nur bei Aenderung) */
+  /** Tooltip-Text setzen (nur bei Aenderung): Anzahl auf der Linie unter dem Zeiger */
   private updateTip(): void {
-    const id = this.focusId();
     let text: string | null = null;
-    if (id !== null) {
-      text = 'Liegt in: ' + groupsOf(id, this.shownClusters()).join(' · ');
-    } else if (this.hoverLink >= 0 && this.drawnLinks[this.hoverLink]) {
+    if (this.focusId() === null && this.hoverLink >= 0 && this.drawnLinks[this.hoverLink]) {
       const n = this.drawnLinks[this.hoverLink].count;
       text = `${n} gemeinsame Geschichten`;
     }
@@ -1513,17 +1510,10 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       el.style.visibility = opacity < 0.05 ? 'hidden' : 'visible';
     });
 
-    // Tooltip: ueber dem Punkt im Fokus, bei einer Linie am Zeiger
+    // Tooltip bei einer Linie: am Zeiger
     const tipEl = this.tipRef?.nativeElement;
     if (tipEl) {
-      let at: { x: number; y: number } | null = null;
-      if (fid !== null) {
-        const hoveredDot = this.hoverDot >= 0 ? this.dots[this.hoverDot] : null;
-        const anchor = hoveredDot ?? this.dots.find((d) => d.id === fid && d.alpha > 0.3 && d.sx > -900);
-        if (anchor) at = { x: anchor.sx, y: anchor.sy - anchor.size - 12 };
-      } else if (this.hoverLink >= 0) {
-        at = { x: this.pointer.x, y: this.pointer.y - 14 };
-      }
+      const at = fid === null && this.hoverLink >= 0 ? { x: this.pointer.x, y: this.pointer.y - 14 } : null;
       if (at) {
         const x = Math.max(90, Math.min(this.width - 90, at.x));
         tipEl.style.transform = `translate(${x}px, ${Math.max(30, at.y)}px) translate(-50%, -100%)`;

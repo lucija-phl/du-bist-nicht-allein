@@ -160,8 +160,8 @@ export function percent(part: number, total: number): string {
 
 // ---------- Verbindungen zwischen Gruppen ----------
 
-/** Linien zwischen Gruppen erst ab so vielen gemeinsamen Geschichten (Anonymitaet) */
-export const MIN_SHARED = 5;
+/** Linien zwischen Gruppen erst ab so vielen gemeinsamen Geschichten */
+export const MIN_SHARED = 2;
 
 /** Zwei Gruppen mit gemeinsamen Geschichten */
 export interface Link {
