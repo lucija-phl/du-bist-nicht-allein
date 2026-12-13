@@ -2,12 +2,14 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { App } from './app';
-import { CLOUD_CATEGORIES } from './story-data';
 import { CloudPoint, Options } from './api';
 import { quickExit } from './page';
 
 // ---------- Testdaten (so wie das Backend antwortet) ----------
 
+const MAIN_CATEGORIES = [
+  'Cybermobbing', 'Hatespeech', 'Cyberstalking', 'Datenmissbrauch', 'Bildmissbrauch', 'Sexualisierte Gewalt', 'Sonstige',
+];
 const SUBCATEGORIES: Record<string, string[]> = {
   Cybermobbing: ['Beleidigung', 'Ausgrenzung'],
   Cyberstalking: ['Ortung', 'Belästigung'],
@@ -23,12 +25,12 @@ const OPTIONS: Options = {
   help_sources: [{ id: 2, name: 'Freund*innen' }, { id: 6, name: 'Polizei' }],
   help_ratings: [{ id: 1, name: 'nicht in Anspruch genommen' }, { id: 2, name: 'hat geholfen' }],
   platforms: [{ id: 1, name: 'TikTok' }, { id: 2, name: 'Instagram' }, { id: 3, name: 'Snapchat' }, { id: 4, name: 'WhatsApp' }],
-  // Hauptkategorien wie in der Wolke, ein paar Unterkategorien; "Sonstige" hat keine
-  categories: CLOUD_CATEGORIES.map((c, i) => ({
+  // Hauptkategorien mit ein paar Unterkategorien; "Sonstige" hat keine
+  categories: MAIN_CATEGORIES.map((name, i) => ({
     id: i + 1,
-    name: c.name,
-    description: `Erklärung zu ${c.name}`,
-    subcategories: (SUBCATEGORIES[c.name] ?? []).map((name, j) => ({
+    name,
+    description: `Erklärung zu ${name}`,
+    subcategories: (SUBCATEGORIES[name] ?? []).map((name, j) => ({
       id: 100 + i * 10 + j,
       name,
       description: `Erklärung zu ${name}`,
@@ -44,14 +46,14 @@ const CLOUD: CloudPoint[] = [
   ...Array.from({ length: 25 }, (_, i) => ({
     id: i + 1,
     created_on: '2026-12-01',
-    categories: ['Bildmissbrauch'],
-    subcategories: ['Bildbasierte Gewalt'],
+    categories: ['Bildbasierte sexualisierte Gewalt'],
+    subcategories: [],
   })),
   {
     id: 100,
     created_on: '2026-11-02',
-    categories: ['Hatespeech', 'Datenmissbrauch'],
-    subcategories: ['Diskriminierung', 'Doxxing'],
+    categories: ['Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'],
+    subcategories: [],
   },
 ];
 
@@ -162,14 +164,13 @@ describe('App', () => {
 
   it('should filter the story cloud by category and return to all', async () => {
     const { fixture, el } = await render();
-    // eine Wolke pro Hauptkategorie (6 + "Sonstige")
-    expect(el.querySelectorAll('.stage .label').length).toBe(7);
+    expect(el.querySelectorAll('.stage .label').length).toBe(8);
     const label = Array.from(el.querySelectorAll<HTMLButtonElement>('.stage .label')).find((b) =>
-      b.textContent?.includes('Datenmissbrauch'),
+      b.textContent?.includes('Doxxing'),
     )!;
     label.click();
     await fixture.whenStable();
-    expect(el.querySelector('.current')?.textContent).toContain('Datenmissbrauch');
+    expect(el.querySelector('.current')?.textContent).toContain('Doxxing & Identitätsmissbrauch');
 
     el.querySelector<HTMLButtonElement>('.back')!.click();
     await fixture.whenStable();
@@ -183,24 +184,21 @@ describe('App', () => {
     // ohne Filter jede Geschichte nur einmal (26), obwohl Geschichte 100 in zwei Wolken liegt
     expect(el.querySelectorAll('.list-wrap .list li').length).toBe(20);
     const chip = Array.from(el.querySelectorAll<HTMLButtonElement>('.chip')).find((b) =>
-      b.textContent?.includes('Bildmissbrauch'),
+      b.textContent?.includes('Bildbasierte sexualisierte Gewalt'),
     )!;
     chip.click();
     await fixture.whenStable();
     expect(el.querySelectorAll('.list-wrap .list li').length).toBe(20);
-    // die Liste nennt auch die Unterkategorie
-    expect(el.querySelector('.list-wrap .list li')?.textContent).toContain('Bildbasierte Gewalt');
 
     el.querySelector<HTMLButtonElement>('.list-wrap .list button')!.click();
     expectOne(http, 'GET', '/stories/1').flush({
       id: 1, text: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben.', created_on: '2026-12-01',
       gender: null, age_group: null, perpetrator_relation: null, only_digital: true, ongoing: true,
-      time_since: null, frequency: 'täglich', categories: ['Bildmissbrauch'],
-      subcategories: ['Bildbasierte Gewalt'], platforms: ['Instagram'], help: [],
+      time_since: null, frequency: 'täglich', categories: ['Bildbasierte sexualisierte Gewalt'],
+      subcategories: [], platforms: ['Instagram'], help: [],
     });
     await fixture.whenStable();
-    expect(el.querySelector('.popup-meta')?.textContent).toContain('Bildmissbrauch');
-    expect(el.querySelector('.popup-meta')?.textContent).toContain('Bildbasierte Gewalt');
+    expect(el.querySelector('.popup')?.textContent).toContain('Bildbasierte sexualisierte Gewalt');
     el.querySelector<HTMLButtonElement>('.popup .reveal')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.popup-text')?.textContent).toContain('ohne mein Einverständnis');

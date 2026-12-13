@@ -60,9 +60,6 @@
           <button type="button" (click)="open(s)">
             <span class="dot" [style.background]="color(s.category)"></span>
             <span class="list-category">{{ s.category }}</span>
-            @if (s.subcategories.length) {
-              <span class="list-context">{{ s.subcategories.join(', ') }}</span>
-            }
             <span class="list-context">{{ s.context }}</span>
           </button>
         </li>
@@ -80,9 +77,6 @@
       <p class="popup-meta" id="popup-title">
         <span class="dot" [style.background]="color(s.category)"></span>
         <strong>{{ s.category }}</strong>
-        @if (s.subcategories.length) {
-          <span>·&nbsp; {{ s.subcategories.join(', ') }}</span>
-        }
         <span>·&nbsp; {{ s.context }}</span>
       </p>
       <button #popupClose type="button" class="popup-close" aria-label="Geschichte schließen" (click)="close()">×</button>
