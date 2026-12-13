@@ -117,13 +117,25 @@
   }
 }
 
-// fester Knopf, solange der Header weg ist. Aussehen wie alle Knoepfe (.button aus _base.scss):
-// dunkel Creme, hell Schwarz. Hier nur Position und Ein-/Ausblenden.
+// fester Knopf, solange der Header weg ist. Groesse und Form wie der Hell/Dunkel-Schalter
+// (Pille, klein), gefuellt in den Knopffarben: dunkel Creme, hell Schwarz.
 .quick-exit {
   position: fixed;
   top: 12px;
   right: var(--content-edge);
   z-index: 41;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 20px;
+  border: 1px solid var(--text);
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--surface-background);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
   opacity: 0;
   visibility: hidden;
   transition:

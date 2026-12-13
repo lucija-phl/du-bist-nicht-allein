@@ -975,9 +975,11 @@ describe('App', () => {
     expect(next().disabled).toBe(false);
   });
 
-  it('should open the code of conduct from the footer', async () => {
+  it('should open the code of conduct from "Über uns" (no footer anymore)', async () => {
     const { fixture, el } = await render();
-    Array.from(el.querySelectorAll<HTMLButtonElement>('.footer-links button'))
+    expect(el.querySelector('footer')).toBeNull();
+    expect(el.querySelector('#impressum')?.textContent).toContain('Impressum');
+    Array.from(el.querySelectorAll<HTMLButtonElement>('#about button'))
       .find((b) => b.textContent?.includes('Code of Conduct'))!
       .click();
     await fixture.whenStable();

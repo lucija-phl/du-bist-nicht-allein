@@ -35,3 +35,24 @@
     }
   }
 }
+
+// letzter Abschnitt der Seite: unten nur wenig Abstand, kein Footer mehr darunter
+#about {
+  padding-bottom: 64px;
+
+  @media (max-width: $mobile) {
+    padding-bottom: 48px;
+  }
+}
+
+// kleines Impressum am Ende
+.impressum {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 480px;
+
+  h3 {
+    font-size: 18px;
+  }
+}
