@@ -60,15 +60,15 @@
                     <span class="offer-tag">Bei allen Formen digitaler Gewalt</span>
                   } @else {
                     @for (c of o.categories; track c) {
-                      <span class="offer-tag"><span class="dot" [style.background]="color(c)"></span>{{ c }}</span>
+                      <span class="offer-tag" [style.--tag-color]="color(c)">{{ c }}</span>
                     }
                   }
                   @if (o.audience) {
-                    <span class="offer-tag audience">Für {{ o.audience }}</span>
+                    <span class="offer-tag">Für {{ o.audience }}</span>
                   }
                 </span>
               }
-              <span class="offer-text">{{ o.description }}</span>
+              <p class="offer-text">{{ o.description }}</p>
               <a class="offer-link" [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.domain }} ↗</a>
             </div>
           }
