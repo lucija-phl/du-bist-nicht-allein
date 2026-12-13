@@ -148,19 +148,15 @@ def _get_or_create_category(cur: cursor, name: str) -> int:
 
 
 def _check_selectable(cur: cursor, category_ids: list[int]) -> None:
-    """Waehlbar sind nur freigegebene Kategorien ohne Unterkategorien: Unterkategorien und
-    "Sonstige". Eine Hauptkategorie wie "Cybermobbing" ist zu ungenau -> 422.
+    """Waehlbar sind alle freigegebenen Kategorien: Haupt- und Unterkategorien, auch beides
+    zusammen (z. B. "Cybermobbing" und "Beleidigung"). Eigene, nicht freigegebene nur per
+    custom_category -> sonst 422.
     """
     if not category_ids:
         return
-    cur.execute(
-        "SELECT count(*) FROM category c WHERE c.id = ANY(%s) AND c.approved "
-        "AND NOT EXISTS (SELECT 1 FROM category k WHERE k.parent_id = c.id)",
-        (category_ids,),
-    )
-    if cur.fetchone()[0] != len(category_ids):
-        raise HTTPException(status_code=422,
-                            detail="Bitte waehle Unterkategorien (oder \"Sonstige\").")
+    cur.execute("SELECT count(*) FROM category WHERE id = ANY(%s) AND approved", (category_ids,))
+    if cur.fetchone()[0] != len(set(category_ids)):
+        raise HTTPException(status_code=422, detail="Eine der gewaehlten Kategorien gibt es nicht.")
 
 
 def _link(cur: cursor, table: str, column: str, story_id: int, ids: list[int]) -> None:

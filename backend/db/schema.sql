@@ -74,8 +74,8 @@ CREATE INDEX IF NOT EXISTS story_frequency_idx    ON story (frequency_id);
 -- Arten digitaler Gewalt (Kategorien), max. 3 pro Geschichte (prueft das Backend)
 -- Zwei Ebenen: Hauptkategorien (parent_id NULL, z. B. "Cybermobbing") und
 -- Unterkategorien (parent_id = Hauptkategorie, z. B. "Beleidigung").
--- Geschichten zeigen auf eine Unterkategorie; nur Hauptkategorien OHNE Unterkategorien
--- ("Sonstige") werden direkt gewaehlt. Eigene Kategorien haengen unter "Sonstige".
+-- Geschichten zeigen auf Haupt- und/oder Unterkategorien (beides waehlbar).
+-- Eigene Kategorien haengen unter "Sonstige".
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS category (
     id            SERIAL PRIMARY KEY,
@@ -99,7 +99,7 @@ CREATE INDEX IF NOT EXISTS category_parent_idx ON category (parent_id);
 CREATE TABLE IF NOT EXISTS story_category (
     story_id     INT NOT NULL REFERENCES story(id) ON DELETE CASCADE,
     category_id  INT NOT NULL REFERENCES category(id),
-    -- Unterkategorie (bzw. "Sonstige" oder eine eigene Kategorie), nie eine Hauptkategorie mit Unterkategorien
+    -- Haupt- oder Unterkategorie (oder eine eigene Kategorie)
     -- true = die Volltextsuche hat diese Kategorie vorgeschlagen (zur Auswertung der Keywords)
     suggested    BOOLEAN NOT NULL DEFAULT false,
     PRIMARY KEY (story_id, category_id)

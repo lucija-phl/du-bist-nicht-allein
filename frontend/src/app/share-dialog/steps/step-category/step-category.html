@@ -26,27 +26,39 @@
     <div class="group wide">
       <p class="label">{{ form.suggestions().length ? 'Oder wähle selbst' : 'Wähle passende Kategorien' }}</p>
       <p class="small muted">Bis zu {{ maxCategories }}, eine eigene Kategorie zählt mit.</p>
-      @for (g of groups(); track g.id) {
-        <div class="category-group">
-          <!-- Hauptkategorie nur als Ueberschrift; gewaehlt werden die Unterkategorien -->
-          @if (g.heading) {
-            <p class="group-name"><span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}</p>
-          }
-          <div class="pills" [attr.aria-label]="g.name" role="group">
-            @for (c of g.items; track c.id) {
-              <button
-                type="button"
-                class="pill"
-                [class.selected]="form.selectedCategories().has(c.id)"
-                [style.--pill-color]="color(g.name)"
-                [attr.aria-pressed]="form.selectedCategories().has(c.id)"
-                [attr.title]="c.description"
-                [disabled]="!form.selectedCategories().has(c.id) && form.categoryCount() >= maxCategories"
-                (click)="form.toggleCategory(c.id)">
-                <span class="dot" [style.background]="color(g.name)"></span>{{ c.name }}
-              </button>
-            }
+      @for (g of form.options()?.categories ?? []; track g.id) {
+        <div class="category-group" role="group" [attr.aria-label]="g.name">
+          <!-- Hauptkategorie im gewohnten Pill-Design, Unterkategorien kleiner darunter; beides waehlbar -->
+          <div class="pills">
+            <button
+              type="button"
+              class="pill"
+              [class.selected]="form.selectedCategories().has(g.id)"
+              [style.--pill-color]="color(g.name)"
+              [attr.aria-pressed]="form.selectedCategories().has(g.id)"
+              [attr.title]="g.description"
+              [disabled]="!form.selectedCategories().has(g.id) && form.categoryCount() >= maxCategories"
+              (click)="form.toggleCategory(g.id)">
+              <span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}
+            </button>
           </div>
+          @if (g.subcategories.length) {
+            <div class="pills subcategories">
+              @for (c of g.subcategories; track c.id) {
+                <button
+                  type="button"
+                  class="pill sub"
+                  [class.selected]="form.selectedCategories().has(c.id)"
+                  [style.--pill-color]="color(g.name)"
+                  [attr.aria-pressed]="form.selectedCategories().has(c.id)"
+                  [attr.title]="c.description"
+                  [disabled]="!form.selectedCategories().has(c.id) && form.categoryCount() >= maxCategories"
+                  (click)="form.toggleCategory(c.id)">
+                  {{ c.name }}
+                </button>
+              }
+            </div>
+          }
         </div>
       }
       <label class="custom-category">

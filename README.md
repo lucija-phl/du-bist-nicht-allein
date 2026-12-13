@@ -99,7 +99,7 @@ Mehrere Werte desselben Filters sind ODER-verknüpft (`platform_id=1&platform_id
 Selbst eingetragene Kategorien erscheinen öffentlich als „Sonstige“.
 
 **Kategorien haben zwei Ebenen:** Hauptkategorien (z. B. „Cybermobbing“) und Unterkategorien (z. B. „Beleidigung“), Tabelle `category` mit `parent_id`.
-Eine Geschichte zeigt auf Unterkategorien; nur „Sonstige“ (Hauptkategorie ohne Unterkategorien) wird direkt gewählt.
+Eine Geschichte kann auf Haupt- und Unterkategorien zeigen, auch auf beides (z. B. „Cybermobbing“ und „Beleidigung“).
 In den Antworten steht `categories` für die Hauptkategorien und `subcategories` für die Unterkategorien.
 Der Filter `category_id` nimmt beides: Eine Hauptkategorie trifft alle Geschichten ihrer Unterkategorien.
 Keywords hängen an den Unterkategorien, Hilfsangebote an den Hauptkategorien.
@@ -109,7 +109,7 @@ Keywords hängen an den Unterkategorien, Hilfsangebote an den Hauptkategorien.
 Regeln beim Absenden (sonst 422):
 - höchstens 3 Plattformen
 - höchstens 3 Kategorien, eine eigene zählt mit
-- `category_ids` nur Unterkategorien oder „Sonstige“, keine Hauptkategorie mit Unterkategorien
+- `category_ids` nur freigegebene Kategorien (Haupt- und Unterkategorien, auch beides zusammen)
 - bei `ongoing: true` kein `time_since_id`
 - in `help` jede Stelle nur einmal, als `[{"help_source_id": 6, "help_rating_id": 2}]`
 

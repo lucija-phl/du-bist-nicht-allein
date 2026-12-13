@@ -24,12 +24,23 @@
   width: 100%;
 }
 
-.group-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 500;
+// Unterkategorien: eingerueckt unter ihrer Hauptkategorie, mit Linie links, schlichter als die
+// Hauptkategorie (duenner Rand, normale Schrift). Beruehrflaeche bleibt 44px hoch.
+.subcategories {
+  margin-left: 14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+
+.pill.sub {
+  padding: 8px 12px;
+  border-color: var(--line);
+  font-size: 13px;
+  font-weight: 400;
+
+  &.selected {
+    border-color: transparent;
+  }
 }
 
 .preview {

@@ -327,11 +327,13 @@ describe('App', () => {
     expect(suggestion().classList).toContain('selected');
     expect(el.querySelector('.preview')?.textContent).toContain('Bubble: Cyberstalking');
     expect(el.querySelector('.preview')?.textContent).toContain('Erklärung zu Ortung');
-    // Hauptkategorien sind nur Ueberschriften, gewaehlt werden Unterkategorien und "Sonstige"
-    expect(pill('Cyberstalking')).toBeUndefined();
-    expect(pill('Belästigung')).toBeDefined();
-    expect(pill('Sonstige')).toBeDefined();
-    expect(el.querySelector('.category-group .group-name')?.textContent).toContain('Cybermobbing');
+    // Haupt- und Unterkategorien sind waehlbar, auch zusammen; Unterkategorien abgesetzt darunter
+    expect(pill('Belästigung').classList).toContain('sub');
+    expect(pill('Sonstige').classList).not.toContain('sub');
+    pill('Cyberstalking').click();
+    await fixture.whenStable();
+    expect(pill('Cyberstalking').getAttribute('aria-pressed')).toBe('true');
+    expect(suggestion().getAttribute('aria-pressed')).toBe('true');
 
     // ueber die Leiste zurueck zu "Weitere Fragen" (beginnt mit "Über dich"): Antwort ist noch da
     stepButtons()[1].click();
@@ -390,7 +392,7 @@ describe('App', () => {
         gender_id: null,
         ongoing: true,
         time_since_id: null,
-        category_ids: [categoryId('Ortung')],
+        category_ids: [categoryId('Ortung'), categoryId('Cyberstalking')],
         custom_category: null,
         help: [{ help_source_id: 6, help_rating_id: 2 }],
         platform_ids: [1, 2, 3],

@@ -64,14 +64,13 @@ export class ShareForm {
   readonly options = signal<Options | null>(null);
   readonly optionsFailed = signal(false);
 
-  /** Waehlbare Kategorien: alle Unterkategorien, dazu Hauptkategorien ohne Unterkategorien
-   *  ("Sonstige"). parent = Name der Hauptkategorie (bestimmt die Farbe). */
+  /** Waehlbare Kategorien: Haupt- und Unterkategorien (beides darf gewaehlt werden).
+   *  parent = Name der Hauptkategorie (bestimmt die Farbe), bei Hauptkategorien sie selbst. */
   readonly selectableCategories = computed<(CategoryOption & { parent: string })[]>(() =>
-    (this.options()?.categories ?? []).flatMap((g) =>
-      g.subcategories.length
-        ? g.subcategories.map((s) => ({ ...s, parent: g.name }))
-        : [{ id: g.id, name: g.name, description: g.description, parent: g.name }],
-    ),
+    (this.options()?.categories ?? []).flatMap((g) => [
+      { id: g.id, name: g.name, description: g.description, parent: g.name },
+      ...g.subcategories.map((s) => ({ ...s, parent: g.name })),
+    ]),
   );
   readonly story = signal('');
   readonly genderId = signal<number | null>(null);

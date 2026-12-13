@@ -21,11 +21,7 @@ class CategoryOption(Option):
 
 
 class CategoryGroup(CategoryOption):
-    """Hauptkategorie mit ihren Unterkategorien.
-
-    Gewaehlt werden die Unterkategorien. Hat eine Hauptkategorie keine (z. B. "Sonstige"),
-    wird sie selbst gewaehlt.
-    """
+    """Hauptkategorie mit ihren Unterkategorien. Waehlbar sind beide, auch zusammen."""
     subcategories: list[CategoryOption]
 
 
@@ -132,8 +128,7 @@ class StoryCreate(BaseModel):
     ongoing: bool | None = None         # true = dauert noch an
     time_since_id: int | None = None    # nur, wenn ongoing nicht true ist
     frequency_id: int | None = None
-    # gewaehlte Unterkategorien (Vorschlaege und/oder eigene Auswahl); eine Hauptkategorie nur,
-    # wenn sie keine Unterkategorien hat ("Sonstige")
+    # gewaehlte Haupt- und/oder Unterkategorien (Vorschlaege und/oder eigene Auswahl)
     category_ids: list[int] = []
     custom_category: str | None = None  # selbst eingetragene Kategorie (optional, zaehlt zu den max. 3)
     help: list[HelpAnswer] = []         # Hilfe-Tabelle, jede Stelle hoechstens einmal
