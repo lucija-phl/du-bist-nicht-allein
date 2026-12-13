@@ -81,18 +81,33 @@
           </button>
         </div>
       } @else if (form.newCustomCategory()) {
-        <label class="custom-category">
-          <span class="small">Gehört zu</span>
-          <select
-            [value]="form.customParent() ?? ''"
-            (change)="setParent($any($event.target).value)">
-            <option value="" disabled>Bitte wählen</option>
+        <!-- wohin die neue Kategorie gehoert: Pills wie oben, eine davon waehlbar -->
+        <div class="custom-parent" role="radiogroup" aria-label="Gehört zu">
+          <p class="small">Gehört zu</p>
+          <div class="pills">
             @for (g of form.options()?.categories ?? []; track g.id) {
-              <option [value]="g.id">{{ g.name }}</option>
+              <button
+                type="button"
+                class="pill main"
+                role="radio"
+                [class.selected]="form.customParent() === g.id"
+                [style.--pill-color]="color(g.name)"
+                [attr.aria-checked]="form.customParent() === g.id"
+                (click)="form.customParent.set(g.id)">
+                <span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}
+              </button>
             }
-            <option value="new">Neue Hauptkategorie</option>
-          </select>
-        </label>
+            <button
+              type="button"
+              class="pill new-main"
+              role="radio"
+              [class.selected]="form.customParent() === 'new'"
+              [attr.aria-checked]="form.customParent() === 'new'"
+              (click)="form.customParent.set('new')">
+              + Neue Hauptkategorie
+            </button>
+          </div>
+        </div>
         @if (form.customParent() === null) {
           <p class="small muted">Wähle, zu welcher Kategorie sie gehört, oder ob sie eine neue Hauptkategorie ist.</p>
         }

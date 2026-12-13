@@ -618,7 +618,7 @@ describe('App', () => {
     };
     await type('deepfake');
     expect(el.querySelector('.custom-match')?.textContent).toContain('Deepfakes übernehmen');
-    expect(el.querySelector('.custom-category select')).toBeNull();
+    expect(el.querySelector('.custom-parent')).toBeNull();
     el.querySelector<HTMLButtonElement>('.custom-match .pill')!.click();
     await fixture.whenStable();
     expect(pill('Deepfakes').getAttribute('aria-pressed')).toBe('true');
@@ -628,11 +628,11 @@ describe('App', () => {
     await type('Smart Home');
     expect(el.querySelector('.custom-match')).toBeNull();
     expect(next().disabled).toBe(true);
-    const select = el.querySelector<HTMLSelectElement>('.custom-category select')!;
-    expect(Array.from(select.options).map((o) => o.textContent?.trim())).toContain('Neue Hauptkategorie');
-    select.value = String(categoryId('Cybermobbing'));
-    select.dispatchEvent(new Event('change'));
+    const parentPills = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.custom-parent .pill'));
+    expect(parentPills().map((b) => b.textContent?.trim())).toContain('+ Neue Hauptkategorie');
+    parentPills().find((b) => b.textContent?.trim() === 'Cybermobbing')!.click();
     await fixture.whenStable();
+    expect(parentPills().find((b) => b.textContent?.trim() === 'Cybermobbing')!.getAttribute('aria-checked')).toBe('true');
     expect(next().disabled).toBe(false);
 
     // ueber die Leiste zurueck zu "Weitere Fragen" (beginnt mit "Über dich"): Antwort ist noch da

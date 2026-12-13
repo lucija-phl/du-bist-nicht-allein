@@ -13,11 +13,6 @@ export class StepCategory {
 
   readonly light = input(false);
 
-  /** Auswahl "Gehört zu": id einer Hauptkategorie oder 'new' */
-  protected setParent(value: string): void {
-    this.form.customParent.set(value === 'new' ? 'new' : Number(value));
-  }
-
   /** Farbe einer Hauptkategorie laut Farbcode */
   protected color(category: string): string {
     return categoryColor(category, this.light());
