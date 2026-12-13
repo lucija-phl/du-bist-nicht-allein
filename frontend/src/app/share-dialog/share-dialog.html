@@ -6,14 +6,34 @@
         <div class="dialog-title">
           <h2 id="dialog-title">Geschichte teilen</h2>
           @if (!result()) {
-            <p class="muted">Schritt {{ step() }} von {{ steps }}</p>
+            <p class="muted">Schritt {{ step() }} von {{ steps }}<span class="current-step-name"> · {{ stepNames[step() - 1] }}</span></p>
           }
         </div>
         <button type="button" class="close" aria-label="Dialog schließen" (click)="close()">×</button>
       </div>
-      <div class="progress" aria-hidden="true">
-        <div class="progress-bar" [style.width.%]="(result() ? steps : step()) / steps * 100"></div>
-      </div>
+      @if (result()) {
+        <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
+      } @else {
+        <nav class="stepper" aria-label="Schritte">
+          <ol>
+            @for (name of stepNames; track $index) {
+              @let n = $index + 1;
+              <li [class.current]="step() === n" [class.done]="n < step()">
+                <button
+                  type="button"
+                  [disabled]="busy() || !reachable(n)"
+                  [attr.aria-current]="step() === n ? 'step' : null"
+                  [attr.aria-label]="'Schritt ' + n + ': ' + name"
+                  [attr.title]="reachable(n) ? name : name + ' (noch nicht möglich)'"
+                  (click)="goTo(n)">
+                  <span class="step-number" aria-hidden="true">{{ n }}</span>
+                  <span class="step-name" aria-hidden="true">{{ name }}</span>
+                </button>
+              </li>
+            }
+          </ol>
+        </nav>
+      }
     </header>
 
     <div class="dialog-content">
@@ -99,14 +119,83 @@
           }
           @case (3) {
             <div class="step">
-              <h3 class="step-title">Fragen zu deinem Erlebnis</h3>
-              <p class="lead muted">Alle Fragen sind freiwillig. Sie helfen uns, Muster digitaler Gewalt sichtbar zu machen.</p>
-              @if (optionsFailed()) {
-                <p class="error" role="alert">
-                  Die Fragen konnten nicht geladen werden.
-                  <button type="button" class="underlined" (click)="loadOptions()">Nochmal versuchen</button>
-                </p>
+              <h3 class="step-title">Prüfen und Anonymisieren</h3>
+              @if (checkResult(); as c) {
+                @if (textFindings().length) {
+                  <p class="lead muted">
+                    Wir haben Stellen markiert, die dich oder andere verraten könnten. Du kannst deinen Text selbst ändern
+                    oder die markierten Stellen automatisch ersetzen lassen.
+                  </p>
+                } @else {
+                  <p class="lead muted">Wir haben nichts gefunden, das dich oder andere verraten könnte.</p>
+                }
+                @if (replacedCount(); as n) {
+                  <p class="small notice-ok" role="status">{{ n }} Stelle(n) ersetzt.</p>
+                }
+                @if (editing()) {
+                  <textarea
+                    class="text-field"
+                    aria-label="Deine Geschichte bearbeiten"
+                    [maxLength]="maxChars"
+                    [value]="story()"
+                    (input)="story.set($any($event.target).value)"></textarea>
+                  <div class="counter muted">
+                    <p>Ändere die markierten Stellen und lass deinen Text dann erneut prüfen.</p>
+                    <p class="right">
+                      @if (!textReady()) {
+                        noch mindestens {{ minChars - story().trim().length }} Zeichen ·
+                      }
+                      {{ story().length.toLocaleString('de-DE') }} / {{ maxChars.toLocaleString('de-DE') }}
+                    </p>
+                  </div>
+                } @else {
+                  <p class="checked-text">
+                    @for (seg of segments(); track $index) {
+                      @if (seg.finding; as f) {
+                        <mark [class.kept]="keep().has(f.text)" [attr.title]="f.type">{{ seg.text }}</mark>
+                      } @else {
+                        {{ seg.text }}
+                      }
+                    }
+                  </p>
+                  @if (textFindings().length) {
+                    <div class="group">
+                      <p class="label">Gefundene Stellen</p>
+                      <p class="small muted">Nimm das Häkchen weg, wenn etwas fälschlich markiert ist (z. B. „Hoffnung“ als Ort).</p>
+                      <ul class="findings">
+                        @for (f of textFindings(); track f.start) {
+                          <li>
+                            <label>
+                              <input
+                                type="checkbox"
+                                [checked]="!keep().has(f.text) || f.auto_masked"
+                                [disabled]="f.auto_masked"
+                                (change)="toggleKeep(f.text)" />
+                              <span class="checkbox" aria-hidden="true"></span>
+                              <span><strong>{{ f.text }}</strong> → {{ f.suggestion }}</span>
+                            </label>
+                            @if (f.auto_masked) {
+                              <span class="small muted">wird immer ersetzt</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                  <button type="button" class="underlined" (click)="editText()">Text selbst ändern</button>
+                }
+                @for (w of c.warnings; track w.code) {
+                  @if (w.code === 'ner_unavailable' || w.code === 'too_short') {
+                    <p class="small muted">{{ w.message }}</p>
+                  }
+                }
               }
+            </div>
+          }
+          @case (4) {
+            <div class="step">
+              <h3 class="step-title">Über dich</h3>
+              <p class="lead muted">Alle Fragen sind freiwillig. Sie helfen uns, Muster digitaler Gewalt sichtbar zu machen.</p>
               @if (options(); as o) {
                 <div class="group">
                   <p class="label">Wie identifizierst du dich?</p>
@@ -124,11 +213,36 @@
                     }
                   </div>
                 </div>
+              } @else {
+                <ng-container [ngTemplateOutlet]="optionsMissing" />
+              }
+            </div>
+          }
+          @case (5) {
+            <div class="step">
+              <h3 class="step-title">Was passiert ist</h3>
+              <p class="lead muted">Alle Fragen sind freiwillig. Lass leer, was du nicht beantworten möchtest.</p>
+              @if (options(); as o) {
                 <div class="group">
                   <p class="label">Hat sich dein Erlebnis auf den digitalen Raum begrenzt?</p>
                   <div class="pills">
                     <button type="button" class="pill context" [class.selected]="onlyDigital() === true" [attr.aria-pressed]="onlyDigital() === true" (click)="choose(onlyDigital, true)">Ja</button>
                     <button type="button" class="pill context" [class.selected]="onlyDigital() === false" [attr.aria-pressed]="onlyDigital() === false" (click)="choose(onlyDigital, false)">Nein, ich habe auch analoge Gewalt erfahren</button>
+                  </div>
+                </div>
+                <div class="group">
+                  <p class="label">Auf welchen Plattformen ist dir das widerfahren?</p>
+                  <p class="small muted">Bis zu {{ maxPlatforms }}.</p>
+                  <div class="pills">
+                    @for (x of o.platforms; track x.id) {
+                      <button
+                        type="button"
+                        class="pill context"
+                        [class.selected]="platformIds().has(x.id)"
+                        [attr.aria-pressed]="platformIds().has(x.id)"
+                        [disabled]="!platformIds().has(x.id) && platformIds().size >= maxPlatforms"
+                        (click)="togglePlatform(x.id)">{{ x.name }}</button>
+                    }
                   </div>
                 </div>
                 <div class="group">
@@ -139,6 +253,16 @@
                     }
                   </div>
                 </div>
+              } @else {
+                <ng-container [ngTemplateOutlet]="optionsMissing" />
+              }
+            </div>
+          }
+          @case (6) {
+            <div class="step">
+              <h3 class="step-title">Wann und wie oft</h3>
+              <p class="lead muted">Alle Fragen sind freiwillig. Lass leer, was du nicht beantworten möchtest.</p>
+              @if (options(); as o) {
                 <div class="group">
                   <p class="label">Liegt deine Erfahrung in der Vergangenheit oder dauert sie noch an?</p>
                   <div class="pills">
@@ -164,6 +288,16 @@
                     }
                   </div>
                 </div>
+              } @else {
+                <ng-container [ngTemplateOutlet]="optionsMissing" />
+              }
+            </div>
+          }
+          @case (7) {
+            <div class="step">
+              <h3 class="step-title">Hilfe, die du genutzt hast</h3>
+              <p class="lead muted">Alle Fragen sind freiwillig. Deine Erfahrungen zeigen anderen, was helfen kann.</p>
+              @if (options(); as o) {
                 <div class="group">
                   <p class="label">Welche Hilfe hast du in Anspruch genommen und was hat dir geholfen?</p>
                   <p class="small muted">Pro Zeile eine Antwort. Zeilen, die nicht passen, kannst du leer lassen.</p>
@@ -180,84 +314,12 @@
                     }
                   </div>
                 </div>
-                <div class="group">
-                  <p class="label">Auf welchen Plattformen ist dir das widerfahren?</p>
-                  <p class="small muted">Bis zu {{ maxPlatforms }}.</p>
-                  <div class="pills">
-                    @for (x of o.platforms; track x.id) {
-                      <button
-                        type="button"
-                        class="pill context"
-                        [class.selected]="platformIds().has(x.id)"
-                        [attr.aria-pressed]="platformIds().has(x.id)"
-                        [disabled]="!platformIds().has(x.id) && platformIds().size >= maxPlatforms"
-                        (click)="togglePlatform(x.id)">{{ x.name }}</button>
-                    }
-                  </div>
-                </div>
-              } @else if (!optionsFailed()) {
-                <p class="muted">Fragen werden geladen …</p>
+              } @else {
+                <ng-container [ngTemplateOutlet]="optionsMissing" />
               }
             </div>
           }
-          @case (4) {
-            <div class="step">
-              <h3 class="step-title">Prüfen und Anonymisieren</h3>
-              @if (checkResult(); as c) {
-                @if (textFindings().length) {
-                  <p class="lead muted">
-                    Wir haben Stellen markiert, die dich oder andere verraten könnten. Du kannst deinen Text selbst ändern
-                    oder die markierten Stellen automatisch ersetzen lassen.
-                  </p>
-                } @else {
-                  <p class="lead muted">Wir haben nichts gefunden, das dich oder andere verraten könnte.</p>
-                }
-                @if (replacedCount(); as n) {
-                  <p class="small notice-ok" role="status">{{ n }} Stelle(n) ersetzt.</p>
-                }
-                <p class="checked-text">
-                  @for (seg of segments(); track $index) {
-                    @if (seg.finding; as f) {
-                      <mark [class.kept]="keep().has(f.text)" [attr.title]="f.type">{{ seg.text }}</mark>
-                    } @else {
-                      {{ seg.text }}
-                    }
-                  }
-                </p>
-                @if (textFindings().length) {
-                  <div class="group">
-                    <p class="label">Gefundene Stellen</p>
-                    <p class="small muted">Nimm das Häkchen weg, wenn etwas fälschlich markiert ist (z. B. „Hoffnung“ als Ort).</p>
-                    <ul class="findings">
-                      @for (f of textFindings(); track f.start) {
-                        <li>
-                          <label>
-                            <input
-                              type="checkbox"
-                              [checked]="!keep().has(f.text) || f.auto_masked"
-                              [disabled]="f.auto_masked"
-                              (change)="toggleKeep(f.text)" />
-                            <span class="checkbox" aria-hidden="true"></span>
-                            <span><strong>{{ f.text }}</strong> → {{ f.suggestion }}</span>
-                          </label>
-                          @if (f.auto_masked) {
-                            <span class="small muted">wird immer ersetzt</span>
-                          }
-                        </li>
-                      }
-                    </ul>
-                  </div>
-                  <button type="button" class="underlined" (click)="editText()">Text selbst ändern</button>
-                }
-                @for (w of c.warnings; track w.code) {
-                  @if (w.code === 'ner_unavailable' || w.code === 'too_short') {
-                    <p class="small muted">{{ w.message }}</p>
-                  }
-                }
-              }
-            </div>
-          }
-          @case (5) {
+          @case (8) {
             <div class="step">
               <h3 class="step-title">Kategorie</h3>
               @if (suggestions().length) {
@@ -334,9 +396,9 @@
               </details>
             </div>
           }
-          @case (6) {
+          @case (9) {
             <div class="step">
-              <h3 class="step-title">Hilfe und Absenden</h3>
+              <h3 class="step-title">Hilfsangebote und Absenden</h3>
               <p class="lead muted">Diese Stellen unterstützen bei dem, was du erlebt hast. Du kannst sie jederzeit kontaktieren.</p>
               <ul class="list offers">
                 @for (o of helpOffers(); track o.id) {
@@ -355,6 +417,16 @@
           }
         }
       }
+      <ng-template #optionsMissing>
+        @if (optionsFailed()) {
+          <p class="error" role="alert">
+            Die Fragen konnten nicht geladen werden.
+            <button type="button" class="underlined" (click)="loadOptions()">Nochmal versuchen</button>
+          </p>
+        } @else {
+          <p class="muted">Fragen werden geladen …</p>
+        }
+      </ng-template>
       @if (error(); as e) {
         <p class="error dialog-error" role="alert">{{ e }}</p>
       }

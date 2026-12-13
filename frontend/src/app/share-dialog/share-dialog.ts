@@ -1,4 +1,5 @@
 import { Component, WritableSignal, computed, inject, input, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, switchMap, tap } from 'rxjs';
 import { categoryColor } from '../story-data';
@@ -17,11 +18,25 @@ interface Segment {
 }
 
 /**
- * "Geschichte teilen" in sechs Schritten, angebunden ans Backend:
- * 1 Einverstaendnis, 2 Erzaehlen, 3 Fragen, 4 Pruefen/Anonymisieren, 5 Kategorien, 6 Hilfe & Absenden.
+ * "Geschichte teilen" in neun Schritten, angebunden ans Backend:
+ * 1 Einverstaendnis, 2 Erzaehlen, 3 Pruefen/Anonymisieren, 4-7 Fragen, 8 Kategorien, 9 Hilfsangebote & Absenden.
+ * Die Schrittleiste zeigt alle Schritte; jeder erreichbare Schritt kann direkt angesprungen werden.
  */
+const STEP_NAMES = [
+  'Start',
+  'Erzählen',
+  'Prüfen',
+  'Über dich',
+  'Was passiert ist',
+  'Wann und wie oft',
+  'Hilfe genutzt',
+  'Kategorie',
+  'Absenden',
+];
+
 @Component({
   selector: 'app-share-dialog',
+  imports: [NgTemplateOutlet],
   templateUrl: './share-dialog.html',
   styleUrl: './share-dialog.scss',
   host: { '(document:keydown.escape)': 'onEscape()' },
@@ -36,7 +51,8 @@ export class ShareDialog {
   private readonly api = inject(Api);
 
   protected readonly exitUrl = EXIT_URL;
-  protected readonly steps = 6;
+  protected readonly stepNames = STEP_NAMES;
+  protected readonly steps = STEP_NAMES.length;
   protected readonly minChars = MIN_CHARS;
   protected readonly maxChars = 5000;
   protected readonly maxCategories = MAX_CATEGORIES;
@@ -65,14 +81,18 @@ export class ShareDialog {
   protected readonly help = signal<Record<number, number>>({});
   protected readonly platformIds = signal<ReadonlySet<number>>(new Set());
 
-  // ---------- Schritt 4: Pruefen ----------
+  // ---------- Schritt 3: Pruefen ----------
   protected readonly checkResult = signal<CheckResult | null>(null);
+  /** Text, zu dem checkResult gehoert (aendert sich der Text, muss neu geprueft werden) */
+  private readonly checkedText = signal<string | null>(null);
+  /** Text wird gerade auf der Pruefseite bearbeitet */
+  protected readonly editing = signal(false);
   /** Funde, die stehen bleiben sollen (Fehlalarme), als Text */
   protected readonly keep = signal<ReadonlySet<string>>(new Set());
   /** wie viele Stellen beim letzten automatischen Ersetzen ersetzt wurden */
   protected readonly replacedCount = signal<number | null>(null);
 
-  // ---------- Schritt 5: Kategorien ----------
+  // ---------- Schritt 8: Kategorien ----------
   protected readonly selectedCategories = signal<ReadonlySet<number>>(new Set());
   protected readonly customCategory = signal('');
   /** Hinweis, wenn in der eigenen Kategorie z. B. ein Name steht */
@@ -80,10 +100,22 @@ export class ShareDialog {
   /** fuer welchen Text der Hinweis schon gezeigt wurde (zweites "Weiter" geht dann weiter) */
   private customWarnedFor: string | null = null;
 
-  // ---------- Schritt 6 + Ende ----------
+  // ---------- Schritt 9 + Ende ----------
   protected readonly helpOffers = signal<HelpOffer[]>([]);
   protected readonly result = signal<StoryCreated | null>(null);
   protected readonly copied = signal(false);
+
+  /** Text lang genug fuer die Pruefung? */
+  protected readonly textReady = computed(() => this.story().trim().length >= MIN_CHARS);
+
+  /** Aktueller Text ist geprueft und hat keine offenen Funde mehr: erst dann geht es zu den Fragen */
+  protected readonly textClean = computed(
+    () =>
+      !this.editing() &&
+      this.checkResult() !== null &&
+      this.checkedText() === this.story() &&
+      this.pendingFindings().length === 0,
+  );
 
   /** Funde im Text, die noch ersetzt werden sollen (nicht abgewaehlt) */
   protected readonly pendingFindings = computed(() =>
@@ -158,6 +190,8 @@ export class ShareDialog {
     this.help.set({});
     this.platformIds.set(new Set());
     this.checkResult.set(null);
+    this.checkedText.set(null);
+    this.editing.set(false);
     this.keep.set(new Set());
     this.replacedCount.set(null);
     this.selectedCategories.set(new Set());
@@ -188,24 +222,50 @@ export class ShareDialog {
 
   // ---------- Navigation ----------
 
+  /** Darf Schritt n angesprungen werden? Ohne Einverstaendnis, Text und Pruefung geht es nicht weiter. */
+  protected reachable(n: number): boolean {
+    if (n <= 1) return true;
+    if (!this.consent()) return false;
+    if (n === 2) return true;
+    if (!this.textReady()) return false;
+    if (n === 3) return true;
+    return this.textClean();
+  }
+
+  /** Direkt zu einem Schritt wechseln (Schrittleiste) */
+  protected goTo(n: number): void {
+    if (this.busy() || n === this.step() || !this.reachable(n)) return;
+    this.error.set(null);
+    this.editing.set(false);
+    if (n === 3 && this.checkedText() !== this.story()) {
+      // Text neu oder geaendert: erst pruefen
+      this.runCheck(() => this.step.set(3));
+    } else if (n === 9) {
+      this.leaveCategories();
+    } else {
+      this.step.set(n);
+    }
+  }
+
   protected next(): void {
     this.error.set(null);
     switch (this.step()) {
-      case 3:
-        // Fragen fertig: Text pruefen lassen
-        this.runCheck(() => this.step.set(4));
+      case 2:
+        this.goTo(3);
         break;
-      case 4:
-        if (this.pendingFindings().length) {
+      case 3:
+        if (this.editing() || this.checkedText() !== this.story()) {
+          this.recheck();
+        } else if (this.pendingFindings().length) {
           this.replaceFindings();
         } else {
-          this.step.set(5);
+          this.step.set(4);
         }
         break;
-      case 5:
+      case 8:
         this.leaveCategories();
         break;
-      case 6:
+      case 9:
         this.submit();
         break;
       default:
@@ -215,13 +275,15 @@ export class ShareDialog {
 
   protected back(): void {
     this.error.set(null);
+    this.editing.set(false);
     this.step.update((s) => Math.max(1, s - 1));
   }
 
-  /** "Text selbst aendern": zurueck zum Textfeld */
+  /** "Text selbst aendern": Text direkt auf der Pruefseite bearbeiten */
   protected editText(): void {
     this.error.set(null);
-    this.step.set(2);
+    this.replacedCount.set(null);
+    this.editing.set(true);
   }
 
   protected canContinue(): boolean {
@@ -230,8 +292,9 @@ export class ShareDialog {
       case 1:
         return this.consent();
       case 2:
-        return this.story().trim().length >= MIN_CHARS;
-      case 5:
+      case 3:
+        return this.textReady();
+      case 8:
         return this.categoryCount() <= MAX_CATEGORIES;
       default:
         return true;
@@ -243,18 +306,19 @@ export class ShareDialog {
     switch (this.step()) {
       case 1:
         return 'Los geht’s';
-      case 3:
+      case 2:
         return 'Text prüfen';
-      case 4:
+      case 3:
+        if (this.editing() || this.checkedText() !== this.story()) return 'Erneut prüfen';
         return this.pendingFindings().length ? 'Markierte Stellen ersetzen' : 'Weiter';
-      case 6:
+      case 9:
         return 'Absenden';
       default:
         return 'Weiter';
     }
   }
 
-  // ---------- Schritt 3: Fragen ----------
+  // ---------- Schritt 4-7: Fragen ----------
 
   /** Einfachauswahl: nochmal klicken hebt die Auswahl auf */
   protected choose<T>(target: WritableSignal<T | null>, value: T): void {
@@ -280,14 +344,22 @@ export class ShareDialog {
     this.platformIds.update((set) => toggle(set, id, MAX_PLATFORMS));
   }
 
-  // ---------- Schritt 4: Pruefen und Anonymisieren ----------
+  // ---------- Schritt 3: Pruefen und Anonymisieren ----------
 
-  /** Text pruefen; danach weiter (z. B. zu Schritt 4) */
+  /** Text pruefen; danach weiter (z. B. zu Schritt 3) */
   private runCheck(then?: () => void): void {
-    this.request(this.api.check({ text: this.story() }), (r) => {
+    const text = this.story();
+    this.request(this.api.check({ text }), (r) => {
       this.checkResult.set(r);
+      this.checkedText.set(text);
       then?.();
     });
+  }
+
+  /** bearbeiteten Text auf der Pruefseite erneut pruefen */
+  private recheck(): void {
+    this.replacedCount.set(null);
+    this.runCheck(() => this.editing.set(false));
   }
 
   /** Haekchen "ersetzen" an/aus: abgewaehlte Funde bleiben stehen */
@@ -306,11 +378,14 @@ export class ShareDialog {
         }),
         switchMap((r) => this.api.check({ text: r.text })),
       ),
-      (r) => this.checkResult.set(r),
+      (r) => {
+        this.checkResult.set(r);
+        this.checkedText.set(this.story());
+      },
     );
   }
 
-  // ---------- Schritt 5: Kategorien ----------
+  // ---------- Schritt 8: Kategorien ----------
 
   protected toggleCategory(id: number): void {
     const set = this.selectedCategories();
@@ -333,6 +408,7 @@ export class ShareDialog {
         if (warning) {
           this.customWarnedFor = custom;
           this.customWarning.set(`${warning.message} Du kannst sie ändern oder trotzdem weitergehen.`);
+          this.step.set(8);
         } else {
           this.loadHelpOffers();
         }
@@ -346,11 +422,11 @@ export class ShareDialog {
     // ohne passende Kategorie liefert das Backend alle Angebote
     this.request(this.api.helpOffers([...this.selectedCategories()]), (offers) => {
       this.helpOffers.set(offers);
-      this.step.set(6);
+      this.step.set(9);
     });
   }
 
-  // ---------- Schritt 6: Absenden ----------
+  // ---------- Schritt 9: Absenden ----------
 
   private submit(): void {
     const help = Object.entries(this.help()).map(([source, rating]) => ({
