@@ -1,13 +1,11 @@
 <div class="step">
   <h3 class="step-title">Hilfsangebote</h3>
-  <p class="lead muted">
-    Diese Stellen unterstützen bei dem, was du erlebt hast. Du kannst sie jederzeit kontaktieren, auch
-    anonym.
-  </p>
+  <p class="lead">{{ intro() }} Du bist nicht allein!</p>
+  <p class="muted">Hier findest du Stellen, die dir helfen können, kostenlos und auf Wunsch anonym.</p>
   <!-- dieselben Karten wie auf der Hilfe-Seite, zugeklappt; die Liste scrollt in sich -->
   <ul class="offers">
     @for (o of form.result()?.help_offers ?? []; track o.id) {
-      <li app-offer-card [offer]="o" [light]="light()"></li>
+      <li app-offer-card [offer]="o" [light]="light()" [compact]="true"></li>
     } @empty {
       <li class="muted">Gerade können keine Hilfsangebote angezeigt werden.</li>
     }

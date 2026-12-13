@@ -5,7 +5,12 @@
   [attr.aria-expanded]="expanded()"
   [attr.aria-controls]="'offer-' + offer().id"
   (click)="expanded.set(!expanded())">
-  <span class="offer-name">{{ offer().name }}</span>
+  <span class="offer-head">
+    <span class="offer-name">{{ offer().name }}</span>
+    @if (compact()) {
+      <span class="offer-teaser">{{ sentences()[0] }}</span>
+    }
+  </span>
   <span class="chevron" aria-hidden="true"></span>
 </button>
 @if (expanded()) {
@@ -25,7 +30,11 @@
         }
       </span>
     }
-    <p class="offer-text">{{ offer().description }}</p>
+    @if (!compact()) {
+      <p class="offer-text">{{ offer().description }}</p>
+    } @else if (sentences()[1]) {
+      <p class="offer-text">{{ sentences()[1] }}</p>
+    }
     <a class="offer-link" [href]="offer().url" target="_blank" rel="noopener noreferrer">{{ domain() }} ↗</a>
   </div>
 }

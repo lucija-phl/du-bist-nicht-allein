@@ -1,10 +1,11 @@
 @use '../../../base' as *;
 @use '../../share-form';
 
-// Liste mit eigener Scrollleiste, damit der Schritt nicht beliebig lang wird
+// zwei Karten nebeneinander (schmal: eine), Liste mit eigener Scrollleiste
 .offers {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 10px;
   width: 100%;
   max-height: min(440px, 50vh);
@@ -13,4 +14,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
+
+  @media (max-width: $mobile) {
+    grid-template-columns: 1fr;
+  }
 }

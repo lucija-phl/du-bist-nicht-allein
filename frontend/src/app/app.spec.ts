@@ -7,6 +7,7 @@ import { quickExit } from './page';
 import { By } from '@angular/platform-browser';
 import { StoryCloud } from './story-cloud/story-cloud';
 import { domain } from './help/help';
+import { splitFirstSentence } from './help/offer-card/offer-card';
 
 // ---------- Testdaten (so wie das Backend antwortet) ----------
 
@@ -177,6 +178,22 @@ describe('App', () => {
     const rows = Array.from(el.querySelectorAll<HTMLAnchorElement>('.help .number-row'));
     expect(rows.map((r) => r.getAttribute('href'))).toEqual(['tel:110', 'tel:08001110111', 'tel:116016']);
     expect(el.querySelector('.help h3')?.textContent).toBe('Rund um die Uhr erreichbar');
+  });
+
+  it('should split off the first sentence of a help offer', () => {
+    expect(splitFirstSentence('Das hier ist ein ganz normaler erster Satz. Zweiter Satz.')).toEqual([
+      'Das hier ist ein ganz normaler erster Satz.',
+      'Zweiter Satz.',
+    ]);
+    // zu kurz: der naechste Satz kommt dazu
+    expect(splitFirstSentence('In einer Krise? Beratung per Chat, rund um die Uhr. Mehr.')[0]).toBe(
+      'In einer Krise? Beratung per Chat, rund um die Uhr.',
+    );
+    expect(splitFirstSentence('Bilder, die ab deinem 18. Geburtstag entstanden sind.')[1]).toBe('');
+    expect(splitFirstSentence('Nur ein Satz, z.B. so.')).toEqual(['Nur ein Satz, z.B. so.', '']);
+    expect(splitFirstSentence('Hilfe bei vielem, z. B. Beratung und Begleitung. Und mehr.')[0]).toBe(
+      'Hilfe bei vielem, z. B. Beratung und Begleitung.',
+    );
   });
 
   it('should show the domain of a help offer', () => {
@@ -1009,7 +1026,9 @@ describe('App', () => {
     await step();
     expect(el.querySelector('.step-title')?.textContent).toBe('Hilfsangebote');
     expect(el.querySelector('.offers')?.textContent).toContain('HateAid');
-    // dieselben Karten wie auf der Hilfe-Seite, zugeklappt
+    expect(el.querySelector('.step .lead')?.textContent).toContain('erleben auch andere Menschen. Du bist nicht allein!');
+    // dieselben Karten wie auf der Hilfe-Seite, zugeklappt, der erste Satz ist schon zu sehen
+    expect(el.querySelector('.offers .offer-teaser')?.textContent).toContain('Beratung');
     const card = el.querySelector('.offers .offer-toggle') as HTMLButtonElement;
     expect(card.getAttribute('aria-expanded')).toBe('false');
     card.click();
