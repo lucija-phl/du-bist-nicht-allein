@@ -296,6 +296,48 @@ describe('App', () => {
     expect(item('Bildmissbrauch').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('should keep the inner grouping and highlight when switching the violence type in the legend', async () => {
+    const { fixture, el } = await render();
+    const item = (name: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.legend .legend-item')).find((b) => b.textContent?.includes(name))!;
+    label(el, 'Bildmissbrauch').click();
+    await fixture.whenStable();
+    radio(el, '.grouping', 'Alter').click();
+    fixture.detectChanges();
+    expectOne(http, 'GET', '/stories/cloud').flush(points([...range(1, 10), 100]));
+    await fixture.whenStable();
+    label(el, '18-29').click();
+    await fixture.whenStable();
+    expect(label(el, '18-29').getAttribute('aria-pressed')).toBe('true');
+
+    // andere Gewaltform: weiter nach Alter, 18-29 bleibt hervorgehoben (Geschichte 100 ist 18-29)
+    item('Datenmissbrauch').click();
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs .current')?.textContent).toBe('Gewaltform: Datenmissbrauch');
+    expect(location.search).toBe('?auswahl=datenmissbrauch&gruppe2=alter');
+    expect(labels(el)).toEqual(['18-29 · 17 %', 'keine Angabe · 83 %']);
+    expect(label(el, '18-29').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('should switch to the violence type from another grouping and keep a valid inner grouping', async () => {
+    const { fixture, el } = await render();
+    const item = (name: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.legend .legend-item')).find((b) => b.textContent?.includes(name))!;
+    radio(el, '.grouping', 'Alter').click();
+    fixture.detectChanges();
+    expectOne(http, 'GET', '/stories/cloud').flush(points(range(1, 10)));
+    await fixture.whenStable();
+    label(el, '18-29').click();
+    await fixture.whenStable();
+    // innerhalb nach Gewaltform: geht in einer Gewaltform nicht, wird zu "keine"
+    radio(el, '.grouping', 'Gewaltform').click();
+    await fixture.whenStable();
+    item('Bildmissbrauch').click();
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs .current')?.textContent).toBe('Gewaltform: Bildmissbrauch');
+    expect(location.search).toBe('?auswahl=bildmissbrauch');
+  });
+
   it('should group by subcategory without extra requests and only show the own subcategories inside a violence type', async () => {
     const { fixture, el } = await render();
     radio(el, '.grouping', 'Unterkategorie').click();

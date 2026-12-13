@@ -683,12 +683,14 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   }
 
   /** Ebene 2 fuer ein Cluster oeffnen (neuer Eintrag im Verlauf, damit Zurueck funktioniert) */
-  private openCluster(c: Cluster): void {
+  private openCluster(c: Cluster, keep = false): void {
     // schon auf Ebene 2 (z. B. Wechsel ueber die Legende): Eintrag ersetzen, damit Zurueck zur Uebersicht fuehrt
     const push = !this.selection();
     this.selection.set(c.key);
-    this.group2.set('keine');
-    this.highlight.set(null);
+    if (!keep) {
+      this.group2.set('keine');
+      this.highlight.set(null);
+    }
     this.writeUrl(push);
     this.announce(`${this.dimLabel(this.group1())}: ${this.crumbText(c)}.`);
     setTimeout(() => this.crumbBackRef?.nativeElement.focus());
@@ -793,12 +795,19 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     return this.categoryClusters().some((c) => c.key === key);
   }
 
-  protected showCategory(category: string): void {
+  /**
+   * Gewaltform oeffnen (Link im Popup, Legende).
+   * keep: Untergruppierung und Hervorhebung von Ebene 2 mitnehmen (Legende). Gruppiert man darin
+   * nach Gewaltform, geht das in einer Gewaltform nicht: dann "keine". Eine hervorgehobene Gruppe,
+   * die es in der neuen Gewaltform nicht gibt, ist einfach nicht hervorgehoben.
+   */
+  protected showCategory(category: string, keep = false): void {
     const c = this.categoryClusters().find((x) => x.key === categoryKey(category));
     if (!c) return;
+    const stay = keep && !!this.selection() && this.group2() !== 'gewaltform';
     this.selected.set(null);
     this.group1.set('gewaltform');
-    this.openCluster(c);
+    this.openCluster(c, stay);
   }
 
   /** true = diese Gewaltform ist gerade geoeffnet (Ebene 2) */
@@ -814,7 +823,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   /** Klick in der Legende: Gewaltform oeffnen, bei der offenen zurueck zur Uebersicht */
   protected legendClicked(category: string): void {
     if (this.legendOpen(category)) this.backToOverview();
-    else this.showCategory(category);
+    else this.showCategory(category, true);
   }
 
   protected onEscape(): void {
@@ -1096,7 +1105,8 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     let animating = false;
     const speed = this.reducedMotion ? 1 : 1 - Math.pow(0.9, dt);
     const fade = this.reducedMotion ? 1 : 1 - Math.pow(0.88, dt);
-    const highlight = this.highlight();
+    // nur eine Gruppe, die es hier gibt (nach einem Wechsel der Gewaltform evtl. keine)
+    const highlight = this.highlighted()?.key ?? null;
     const positions = this.states.map((w) => {
       const targetDim = highlight && w.cluster.key !== highlight ? 1 : 0;
       w.appear += (1 - w.appear) * speed;

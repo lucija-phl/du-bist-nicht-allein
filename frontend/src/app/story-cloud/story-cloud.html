@@ -84,7 +84,7 @@
       class="label"
       [attr.data-key]="c.key"
       [class.active]="highlight() === c.key"
-      [attr.aria-pressed]="shownLevel() === 2 ? highlight() === c.key : null"
+      [attr.aria-pressed]="shownLevel() === 2 ? highlighted()?.key === c.key : null"
       [attr.aria-label]="
         shownLevel() === 1
           ? clusterText(c) + ', genauer ansehen'
