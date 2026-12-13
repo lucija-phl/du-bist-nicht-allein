@@ -90,8 +90,8 @@ const MOBILE: Sphere[] = scaleLayout([
 
 const MOUSE_RADIUS = 120;
 const PERSPECTIVE = 700;
-/** Eigendrehung (rad pro Bild bei 60 fps) */
-const AUTO_ROTATION = 0.0012;
+/** Eigendrehung (rad pro Bild bei 60 fps); negativ = andere Richtung */
+const AUTO_ROTATION = -0.0012;
 /** Grundneigung des Haufens */
 const BASE_TILT = 0.25;
 /** Drehung pro Pixel Mausbewegung */

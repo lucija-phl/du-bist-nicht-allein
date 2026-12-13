@@ -27,12 +27,15 @@ export class Header {
 
   /** true = Header ist nach oben weggeschoben */
   protected readonly hidden = signal(false);
+  /** true = ganz oben auf der Seite (Header ohne Hintergrund) */
+  protected readonly atTop = signal(true);
   private lastY = 0;
   private lastEscape = 0;
 
   @HostListener('window:scroll')
   protected onScroll(): void {
     const y = window.scrollY;
+    this.atTop.set(y < SCROLL_TOLERANCE);
     if (Math.abs(y - this.lastY) < SCROLL_TOLERANCE) return;
     // runter (und schon etwas gescrollt): ausblenden; hoch oder ganz oben: einblenden
     this.hidden.set(y > this.lastY && y > HIDE_AFTER);

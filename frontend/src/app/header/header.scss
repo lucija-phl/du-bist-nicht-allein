@@ -15,8 +15,14 @@
   background: linear-gradient(var(--surface-background) 60%, transparent);
   transition: transform 250ms ease;
 
-  // beim Runterscrollen nach oben wegschieben; mit Tastatur-Fokus darin immer zeigen
-  &.hidden:not(:focus-within) {
+  // ganz oben kein Hintergrund, damit die Wolke darunter nicht abgedunkelt wird
+  &.at-top {
+    background: none;
+  }
+
+  // beim Runterscrollen nach oben wegschieben; nur bei Tastatur-Fokus darin sichtbar lassen
+  // (focus-visible statt focus-within: nach einem Mausklick bleibt der Fokus sonst haengen)
+  &.hidden:not(:has(:focus-visible)) {
     transform: translateY(-100%);
   }
 
