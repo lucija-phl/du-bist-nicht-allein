@@ -30,27 +30,70 @@ const FLARE_GLOW = 0.75;
 const SEED = 2.7;
 
 /**
- * Sternenstaub: der Punkt verliert beim Fliegen feine Funken, die hinter ihm zurueckbleiben,
- * langsam auseinandertreiben und verglimmen (eine Spur, keine Huelle rund um den Punkt).
+ * Staub um den Punkt: ungleichmaessig verteilt (ein paar Haeufchen, manche Partikel nah,
+ * einzelne weiter weg), jedes Partikel treibt frei und unregelmaessig umher, es gibt keine
+ * gemeinsame Drehung. Der Staub folgt dem Punkt nur locker und haengt bei Kurven nach.
  */
-/** neue Funken pro Sekunde */
-const SPARK_RATE = 9;
-/** Lebensdauer eines Funkens (s): kleinster und groesster Wert */
-const SPARK_LIFE_MIN = 1.2;
-const SPARK_LIFE_MAX = 2.6;
-/** Anfangstempo eines Funkens (px pro Bild bei 60 fps) und Abbremsen pro Bild */
-const SPARK_SPEED = 0.25;
-const SPARK_DRAG = 0.97;
+/** Anzahl der Staubpartikel */
+const DUST_COUNT = 16;
+/** Abstand vom Punkt (px): die meisten nah, einzelne bis DUST_MAX */
+const DUST_MIN = 8;
+const DUST_MAX = 46;
+/** Anzahl der Haeufchen, um die sich der Staub sammelt */
+const DUST_CLUMPS = 3;
+/** Staerke der Feder, mit der der Staub dem Punkt folgt (kleiner = haengt mehr nach) */
+const DUST_FOLLOW = 0.03;
+/** wie weit jedes Partikel frei umhertreibt (px) */
+const DUST_WANDER = 14;
 
-/** Ein Funke: Position, Bewegung, Alter */
-interface Spark {
+/** Ein Staubpartikel: lockerer Platz beim Punkt, eigene unregelmaessige Bewegung */
+interface Dust {
+  /** Platz relativ zum Punkt (px) und Tiefe (-1 hinten .. 1 vorne) */
+  hx: number;
+  hy: number;
+  depth: number;
+  /** zwei eigene Tempi und Phasen: ueberlagert ergibt das keine Kreisbahn */
+  speed1: number;
+  speed2: number;
+  seed: number;
+  /** eigene Federstaerke, damit nicht alle gleich reagieren */
+  follow: number;
+  /** Groesse und Funkeln (Tempo des Auf- und Abblendens) */
+  size: number;
+  twinkle: number;
   x: number;
   y: number;
   vx: number;
   vy: number;
-  age: number;
-  life: number;
-  size: number;
+  placed: boolean;
+}
+
+/** Staub einmal anlegen: in ein paar zufaelligen Haeufchen, ungleich weit vom Punkt */
+function createDust(): Dust[] {
+  const clumps = Array.from({ length: DUST_CLUMPS }, () => Math.random() * Math.PI * 2);
+  return Array.from({ length: DUST_COUNT }, () => {
+    // Richtung: um ein Haeufchen gestreut; ein Teil ganz zufaellig
+    const base = clumps[Math.floor(Math.random() * clumps.length)];
+    const angle = Math.random() < 0.3 ? Math.random() * Math.PI * 2 : base + (Math.random() - 0.5) * 1.6;
+    // Abstand: meist nah, selten weit (quadratisch verteilt)
+    const dist = DUST_MIN + Math.random() ** 2 * (DUST_MAX - DUST_MIN);
+    return {
+      hx: Math.cos(angle) * dist,
+      hy: Math.sin(angle) * dist,
+      depth: Math.random() * 2 - 1,
+      speed1: 0.2 + Math.random() * 0.6,
+      speed2: 0.5 + Math.random() * 1.1,
+      seed: Math.random() * 100,
+      follow: DUST_FOLLOW * (0.4 + Math.random() * 1.2),
+      size: 0.8 + Math.random() * 1.4,
+      twinkle: 0.4 + Math.random() * 1.2,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      placed: false,
+    };
+  });
 }
 
 /** Die Farben der Oberkategorien ohne "Sonstige" als [r, g, b] */
@@ -68,8 +111,8 @@ function ease(x: number): number {
 /**
  * Ein einzelner schwebender Punkt neben "Deine Geschichte zaehlt".
  * Verhaelt sich wie ein Punkt in der Geschichten-Wolke: wandert durch den Raum (vorne
- * groesser, hinten blasser), hat immer einen kleinen Schein, leuchtet ab und zu auf und
- * zieht eine feine Spur aus verglimmenden Funken hinter sich her.
+ * groesser, hinten blasser), hat immer einen kleinen Schein und leuchtet ab und zu auf.
+ * Lockerer, ungleichmaessig verteilter Staub treibt frei um ihn herum.
  * Reagiert nicht auf die Maus und wechselt langsam durch die Farben der Kategorien.
  */
 @Component({
@@ -103,10 +146,8 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
   private reducedMotion = false;
   private resizeObserver?: ResizeObserver;
   private intersectionObserver?: IntersectionObserver;
-  private sparks: Spark[] = [];
-  /** noch nicht ausgegebener Bruchteil eines Funkens (fuer gleichmaessige Rate) */
-  private sparkDebt = 0;
-  /** Zeit des letzten Bildes (s) */
+  private readonly dust = createDust();
+  /** Zeit des letzten Bildes (s), fuer die Federbewegung des Staubs */
   private lastT = 0;
 
   ngAfterViewInit(): void {
@@ -184,9 +225,9 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const py = 0.7 * Math.sin(a * 0.8 + 2) + 0.3 * Math.sin(a * 1.9 + 0.4);
     const pz = Math.cos(a * 0.9 + 0.6);
 
-    // Rand frei lassen, damit auch die Spur nicht abgeschnitten wird
-    const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 40));
-    const rangeY = Math.max(0, Math.min(RANGE_Y, this.height / 2 - 60));
+    // Rand frei lassen, damit auch der Staub nicht abgeschnitten wird
+    const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 16 - DUST_MAX));
+    const rangeY = Math.max(0, Math.min(RANGE_Y, this.height / 2 - 40 - DUST_MAX));
     const x = this.width / 2 + px * rangeX + Math.sin(t * 0.7 + SEED) * drift;
     const y = this.height / 2 + py * rangeY + Math.cos(t * 0.55 + SEED * 1.7) * drift;
 
@@ -195,11 +236,9 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const radius = RADIUS * (0.7 + front * 0.6);
     const alpha = 0.35 + front * 0.65;
 
-    // Spur aus Funken: hinter dem Punkt zeichnen (bei "reduzierte Bewegung" keine)
-    if (!this.reducedMotion) {
-      this.moveSparks(x, y, radius, dt);
-      this.drawSparks(ctx, color, alpha);
-    }
+    // Staub bewegen; hinter dem Punkt zuerst zeichnen, davor zum Schluss
+    const dust = this.moveDust(x, y, time, dt);
+    this.drawDust(ctx, dust, color, front, false);
 
     // staendiger kleiner Schein (hinten nur leicht schwaecher); beim Aufleuchten groesser und heller
     const flare = shimmer(time, SEED);
@@ -210,44 +249,57 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(${color},${alpha})`;
     ctx.fill();
+
+    this.drawDust(ctx, dust, color, front, true);
   }
 
-  /** neue Funken am Punkt ausgeben, alle bewegen und abgelaufene entfernen */
-  private moveSparks(x: number, y: number, radius: number, dt: number): void {
-    this.sparkDebt += (SPARK_RATE * dt) / 60;
-    for (; this.sparkDebt >= 1; this.sparkDebt--) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = SPARK_SPEED * (0.3 + Math.random() * 0.7);
-      this.sparks.push({
-        // knapp neben dem Punkt, nicht genau in der Mitte
-        x: x + (Math.random() - 0.5) * radius,
-        y: y + (Math.random() - 0.5) * radius,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        age: 0,
-        life: SPARK_LIFE_MIN + Math.random() * (SPARK_LIFE_MAX - SPARK_LIFE_MIN),
-        size: 0.8 + Math.random() * 1.2,
-      });
-    }
-    for (const sp of this.sparks) {
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      sp.vx *= Math.pow(SPARK_DRAG, dt);
-      sp.vy *= Math.pow(SPARK_DRAG, dt);
-      sp.age += dt / 60;
-    }
-    this.sparks = this.sparks.filter((sp) => sp.age < sp.life);
+  /**
+   * Staub bewegen: Zielplatz = Punkt + eigener Platz + freies Treiben (zwei ueberlagerte
+   * Wellen mit eigenem Tempo je Achse, dadurch unregelmaessig). Eine weiche Feder zieht jedes
+   * Partikel dorthin, deshalb haengt es bei Richtungswechseln unterschiedlich stark nach.
+   */
+  private moveDust(x: number, y: number, time: number, dt: number): { d: Dust; depth: number }[] {
+    return this.dust.map((d) => {
+      const wx =
+        (0.6 * Math.sin(time * d.speed1 + d.seed) + 0.4 * Math.sin(time * d.speed2 * 1.3 + d.seed * 2.1)) * DUST_WANDER;
+      const wy =
+        (0.6 * Math.cos(time * d.speed1 * 0.7 + d.seed * 1.7) + 0.4 * Math.sin(time * d.speed2 + d.seed * 0.6)) *
+        DUST_WANDER;
+      const tx = x + d.hx + wx;
+      const ty = y + d.hy + wy;
+
+      if (!d.placed || this.reducedMotion) {
+        // erstes Bild bzw. "reduzierte Bewegung": direkt an den Platz
+        d.x = tx;
+        d.y = ty;
+        d.vx = d.vy = 0;
+        d.placed = true;
+      } else {
+        d.vx = (d.vx + (tx - d.x) * d.follow * dt) * Math.pow(0.9, dt);
+        d.vy = (d.vy + (ty - d.y) * d.follow * dt) * Math.pow(0.9, dt);
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+      }
+      return { d, depth: d.depth };
+    });
   }
 
-  /** Funken als feine runde Punkte, die mit dem Alter blasser und kleiner werden */
-  private drawSparks(ctx: CanvasRenderingContext2D, color: string, alpha: number): void {
-    for (const sp of this.sparks) {
-      const left = 1 - sp.age / sp.life;
-      // kurz einblenden, dann langsam verglimmen
-      const fade = Math.min(1, sp.age / 0.15) * left * left;
+  /** Staub zeichnen: feine runde Partikel, vorne kraeftiger, jedes funkelt in eigenem Takt */
+  private drawDust(
+    ctx: CanvasRenderingContext2D,
+    dust: { d: Dust; depth: number }[],
+    color: string,
+    front: number,
+    inFront: boolean,
+  ): void {
+    const time = this.reducedMotion ? 0 : this.lastT;
+    for (const { d, depth } of dust) {
+      if (depth >= 0 !== inFront) continue;
+      const f = Math.max(0, Math.min(1, front + depth * 0.35));
+      const twinkle = 0.55 + 0.45 * Math.sin(time * d.twinkle + d.seed * 3);
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y, sp.size * (0.5 + left * 0.5), 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${color},${0.7 * fade * alpha})`;
+      ctx.arc(d.x, d.y, (d.size * (0.7 + f * 0.5)) / 2 + 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${color},${(0.2 + f * 0.55) * twinkle})`;
       ctx.fill();
     }
   }
