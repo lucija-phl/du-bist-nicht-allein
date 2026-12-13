@@ -32,6 +32,15 @@
   border-left: 2px solid var(--line);
 }
 
+// Hauptkategorie: Pill wie bisher, umrandet in ihrer Farbe
+.pill.main {
+  border: 1.5px solid var(--pill-color, var(--text-muted));
+
+  &.selected {
+    border-color: var(--pill-color, var(--text));
+  }
+}
+
 // zwischen den Zeilen Platz fuer die unsichtbare Beruehrflaeche (siehe .pill.sub::after)
 .subcategories {
   row-gap: 12px;
