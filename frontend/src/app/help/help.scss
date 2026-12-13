@@ -123,29 +123,6 @@
   }
 }
 
-.offer-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-// Kurzzeichen statt Logo, in der Farbe der ersten Kategorie
-.monogram {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--monogram-color, var(--text-muted));
-  // immer dunkle Schrift: auf allen Kategoriefarben gut lesbar (hell und dunkel)
-  color: #0e0d14;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
 .offer-name {
   font-size: 20px;
   font-weight: 500;

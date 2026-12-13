@@ -6,8 +6,6 @@ import { Api, HelpOffer } from '../api';
 /** Ein Hilfsangebot mit den Hauptkategorien, bei denen es hilft */
 interface OfferCard extends HelpOffer {
   categories: string[];
-  /** Kurzzeichen im Kreis statt Logo, z. B. "HA" fuer HateAid */
-  monogram: string;
   /** Adresse ohne https:// und www., z. B. "hateaid.org" */
   domain: string;
 }
@@ -66,7 +64,6 @@ export class Help {
             all.map((o) => ({
               ...o,
               categories: perCategory.filter((p) => p.offers.some((x) => x.id === o.id)).map((p) => p.category),
-              monogram: monogram(o.name),
               domain: domain(o.url),
             })),
           );
@@ -83,31 +80,6 @@ export class Help {
   protected color(category: string): string {
     return categoryColor(category, this.light());
   }
-}
-
-const SMALL_WORDS = new Set(['gegen', 'für', 'der', 'die', 'das', 'und', 'von']);
-
-/**
- * Kurzzeichen statt Logo (wir laden bewusst keine fremden Logos: keine Anfragen an andere Server).
- * "aktiv gegen digitale Gewalt (bff)" -> "bff", "WEISSER RING" -> "WR", "HateAid" -> "HA"
- */
-export function monogram(name: string): string {
-  const short = name.match(/\(([^)]+)\)/);
-  if (short) return short[1];
-  // Endung wie ".net" zaehlt nicht als Wort
-  const words = name
-    .replace(/\.[a-z]{2,4}$/, '')
-    .split(/[\s-]+/)
-    .filter((w) => w && !SMALL_WORDS.has(w.toLowerCase()));
-  if (words.length > 1) {
-    // erstes und letztes Wort: "Nummer gegen Kummer" -> "NK"
-    return (words[0][0] + words[words.length - 1][0]).toUpperCase();
-  }
-  const caps = name.match(/[A-ZÄÖÜ]/g) ?? [];
-  // CamelCase wie HateAid oder StopNCII: die ersten zwei Grossbuchstaben;
-  // ganz gross (JUUUPORT) oder ganz klein: der erste Buchstabe
-  const camel = caps.length >= 2 && name !== name.toUpperCase();
-  return camel ? caps.slice(0, 2).join('') : name[0].toUpperCase();
 }
 
 /** "https://www.hateaid.org/betroffenenberatung/" -> "hateaid.org" */
