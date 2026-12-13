@@ -22,12 +22,14 @@ export class Help {
   readonly light = input(false);
   private readonly api = inject(Api);
 
-  /** Notrufnummern bleiben fest im Frontend: sie sollen auch ohne Backend funktionieren */
+  /**
+   * Die wichtigsten Nummern, die rund um die Uhr erreichbar sind. Bleiben fest im Frontend:
+   * sie sollen auch ohne Backend funktionieren. Alle weiteren Stellen stehen in den Karten darunter.
+   */
   protected readonly hotlines = [
-    { name: 'Notruf', number: '110', tel: '110' },
-    { name: 'Hilfetelefon Gewalt gegen Frauen', number: '116 016', tel: '116016' },
-    { name: 'Nummer gegen Kummer', number: '116 111', tel: '116111' },
-    { name: 'Weisser Ring', number: '116 006', tel: '116006' },
+    { name: 'Polizei-Notruf', note: 'Wenn du in Gefahr bist oder bedroht wirst', number: '110', tel: '110' },
+    { name: 'TelefonSeelsorge', note: 'Für alle, die reden möchten, anonym und kostenlos', number: '0800 111 0 111', tel: '08001110111' },
+    { name: 'Hilfetelefon Gewalt gegen Frauen', note: 'Beratung auch zu digitaler Gewalt, in vielen Sprachen', number: '116 016', tel: '116016' },
   ];
 
   /** alle Beratungsangebote aus der Datenbank, mit ihren Kategorien */

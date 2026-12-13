@@ -34,11 +34,11 @@
   letter-spacing: -0.02em;
   text-decoration: none;
 
-  span:last-child {
+  .number {
     white-space: nowrap;
   }
 
-  &:hover span:first-child {
+  &:hover .number-name > span:first-child {
     text-decoration: underline;
     text-underline-offset: 6px;
   }
@@ -46,6 +46,24 @@
   @media (max-width: $mobile) {
     min-height: 64px;
     font-size: 20px;
+  }
+}
+
+// Name mit kurzer Erklaerung darunter (fuer wen, wann)
+.number-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 12px;
+}
+
+.number-note {
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+
+  @media (max-width: $mobile) {
+    font-size: 13px;
   }
 }
 

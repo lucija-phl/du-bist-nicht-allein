@@ -4,13 +4,19 @@
   </div>
 
   <div class="block">
-    <h3>Sofort</h3>
+    <div class="block-header">
+      <h3>Jetzt sofort jemanden erreichen</h3>
+      <p class="lead muted">Rund um die Uhr, kostenlos. Tippe auf eine Nummer, um direkt anzurufen.</p>
+    </div>
     <ul class="list">
       @for (h of hotlines; track h.tel) {
         <li>
           <a class="number-row" [href]="'tel:' + h.tel">
-            <span>{{ h.name }}</span>
-            <span>{{ h.number }}</span>
+            <span class="number-name">
+              <span>{{ h.name }}</span>
+              <span class="number-note muted">{{ h.note }}</span>
+            </span>
+            <span class="number">{{ h.number }}</span>
           </a>
         </li>
       }
