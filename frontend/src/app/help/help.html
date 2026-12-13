@@ -65,10 +65,5 @@
         </li>
       }
     </ul>
-    @if (!filter() && !showAll() && filtered().length > firstCount) {
-      <button type="button" class="text-link more" (click)="showAll.set(true)">
-        Alle {{ filtered().length }} Angebote anzeigen
-      </button>
-    }
   </div>
 </section>

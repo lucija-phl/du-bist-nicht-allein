@@ -41,18 +41,12 @@ export class Help {
   /** gewaehlter Filter: eine Kategorie oder eine Zielgruppe */
   protected readonly filter = signal<string | null>(null);
   protected readonly loadFailed = signal(false);
-  /** ohne Filter erst ein paar Karten zeigen, der Rest mit "Alle anzeigen" */
-  protected readonly showAll = signal(false);
-  protected readonly firstCount = 9;
 
-  protected readonly filtered = computed(() => {
+  /** "Alle" zeigt wirklich alle; ein Filter die passenden (Kategorie oder Zielgruppe) */
+  protected readonly visible = computed(() => {
     const f = this.filter();
     return f ? this.offers().filter((o) => o.categories.includes(f) || o.audience === f) : this.offers();
   });
-
-  protected readonly visible = computed(() =>
-    this.filter() || this.showAll() ? this.filtered() : this.filtered().slice(0, this.firstCount),
-  );
 
   constructor() {
     this.api
