@@ -77,26 +77,13 @@
   cursor: pointer;
 }
 
-.progress {
-  height: 3px;
-  margin-top: 16px;
-  background: var(--line);
-}
-
-.progress-bar {
-  width: 100%;
-  height: 100%;
-  background: var(--text);
-  transition: width 250ms ease;
-}
-
 // Leiste: drei Abschnitte, erreichbare anklickbar; der Strich fuellt sich mit dem Fortschritt
 .stepper {
   margin-top: 14px;
 
   ol {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 6px;
     margin: 0;
     padding: 0;

@@ -171,7 +171,7 @@ describe('App', () => {
     expect(next().disabled).toBe(true);
     // Schrittleiste: alle Schritte sichtbar, spaetere noch gesperrt
     const stepButtons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.stepper button'));
-    expect(stepButtons().map((b) => b.textContent?.trim())).toEqual(['Erzählen', 'Weitere Fragen', 'Hilfsangebote & Absenden']);
+    expect(stepButtons().map((b) => b.textContent?.trim())).toEqual(['Erzählen', 'Weitere Fragen', 'Nachlesen & Absenden', 'Hilfsangebote']);
     expect(stepButtons()[1].disabled).toBe(true);
     expect(el.querySelector('.dialog-title')?.textContent).not.toContain('Schritt');
 
@@ -254,10 +254,9 @@ describe('App', () => {
 
     // direkt zum letzten Abschnitt springen
     stepButtons()[2].click();
-    expectOne(http, 'GET', '/help-offers').flush(HELP_OFFERS);
     await fixture.whenStable();
     expect(el.querySelector('.step-title')?.textContent).toBe('Nochmal lesen und absenden');
-    expect(el.querySelector('.offers')?.textContent).toContain('HateAid');
+    expect(el.querySelector('.offers')).toBeNull(); // Hilfsangebote erst nach dem Absenden
 
     // Uebersicht zeigt Text und Antworten
     const summary = () => el.querySelector('.step')!.textContent!;
@@ -276,7 +275,6 @@ describe('App', () => {
     const toReview = () =>
       Array.from(el.querySelectorAll<HTMLButtonElement>('.dialog-actions button')).find((b) => b.textContent?.includes('Zur Übersicht'))!;
     toReview().click();
-    expectOne(http, 'GET', '/help-offers').flush(HELP_OFFERS);
     await fixture.whenStable();
     expect(el.querySelector('.step-title')?.textContent).toBe('Nochmal lesen und absenden');
     expect(summary()).not.toContain('weiblich');
@@ -292,7 +290,6 @@ describe('App', () => {
     await fixture.whenStable();
     expect(toReview().disabled).toBe(false);
     toReview().click();
-    expectOne(http, 'GET', '/help-offers').flush(HELP_OFFERS);
     await fixture.whenStable();
     expect(el.querySelector('.step-title')?.textContent).toBe('Nochmal lesen und absenden');
 
@@ -313,6 +310,20 @@ describe('App', () => {
       }),
     );
     create.flush({ id: 7, text: replaced, masked: false, categories: [], help_offers: HELP_OFFERS, delete_code: 'K7QX-M2PA-9RTE-HW4C' });
+    await fixture.whenStable();
+    expect(el.querySelector('.code')?.textContent).toContain('K7QX-M2PA-9RTE-HW4C');
+    expect(el.querySelector('.offers')).toBeNull();
+    expect(stepButtons().every((b) => b.disabled)).toBe(true); // nach dem Absenden nichts mehr aendern
+
+    // eigene Seite mit den Hilfsangeboten, zurueck zum Code geht noch
+    expect(next().textContent).toContain('Weiter zu den Hilfsangeboten');
+    await step();
+    expect(el.querySelector('.step-title')?.textContent).toBe('Hilfsangebote');
+    expect(el.querySelector('.offers')?.textContent).toContain('HateAid');
+    expect(el.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe('Hilfsangebote');
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.dialog-actions button'))
+      .find((b) => b.textContent?.includes('Zurück zum Lösch-Code'))!
+      .click();
     await fixture.whenStable();
     expect(el.querySelector('.code')?.textContent).toContain('K7QX-M2PA-9RTE-HW4C');
   });

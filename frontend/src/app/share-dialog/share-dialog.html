@@ -8,63 +8,68 @@
         </div>
         <button type="button" class="close" aria-label="Dialog schließen" (click)="close()">×</button>
       </div>
-      @if (result()) {
-        <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
-      } @else {
-        <nav class="stepper" aria-label="Abschnitte">
-          <ol>
-            @for (s of sections; track s.name) {
-              @let current = step() >= s.first && step() <= s.last;
-              <li [class.current]="current">
-                <span class="bar" aria-hidden="true"><span [style.width.%]="sectionProgress(s) * 100"></span></span>
-                <button
-                  type="button"
-                  [disabled]="busy() || !reachable(s.first)"
-                  [attr.aria-current]="current ? 'step' : null"
-                  [attr.title]="reachable(s.first) ? null : 'Noch nicht möglich'"
-                  (click)="goTo(s.first)">
-                  {{ s.name }}
-                </button>
-              </li>
-            }
-          </ol>
-        </nav>
-      }
+      <nav class="stepper" aria-label="Abschnitte">
+        <ol>
+          @for (s of sections; track s.name) {
+            @let current = step() >= s.first && step() <= s.last;
+            <li [class.current]="current">
+              <span class="bar" aria-hidden="true"><span [style.width.%]="sectionProgress(s) * 100"></span></span>
+              <button
+                type="button"
+                [disabled]="busy() || !reachable(s.first)"
+                [attr.aria-current]="current ? 'step' : null"
+                [attr.title]="reachable(s.first) || result() ? null : 'Noch nicht möglich'"
+                (click)="goTo(s.first)">
+                {{ s.name }}
+              </button>
+            </li>
+          }
+        </ol>
+      </nav>
     </header>
 
     <div class="dialog-content">
       @if (result(); as r) {
-        <!-- Danke-Seite mit Loesch-Code -->
-        <div class="step">
-          <h3 class="step-title">Danke.</h3>
-          <p class="lead muted">Deine Geschichte ist jetzt anonym veröffentlicht.</p>
-          <div class="code-box">
-            <p class="label">Dein Lösch-Code</p>
-            <p class="code" id="delete-code">{{ r.delete_code }}</p>
-            <button type="button" class="underlined" (click)="copyCode(r.delete_code)">
-              {{ copied() ? 'Kopiert ✓' : 'Code kopieren' }}
-            </button>
-            <p class="small muted">
-              Bewahre den Code gut auf. Er wird nur dieses eine Mal angezeigt. Mit ihm kannst du deine Geschichte
-              jederzeit selbst löschen (unter „Teilen“ → „Geschichte löschen“).
-            </p>
-          </div>
-          @if (r.help_offers.length) {
-            <div class="group">
-              <p class="label">Hier findest du Unterstützung</p>
-              <ul class="list offers">
-                @for (o of r.help_offers; track o.id) {
-                  <li>
-                    <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.name }} ↗</a>
-                    @if (o.description) {
-                      <span class="small muted">{{ o.description }}</span>
-                    }
-                  </li>
-                }
-              </ul>
+        @if (step() === 10) {
+          <!-- Danke-Seite mit Loesch-Code -->
+          <div class="step">
+            <h3 class="step-title">Danke.</h3>
+            <p class="lead muted">Deine Geschichte ist jetzt anonym veröffentlicht.</p>
+            <div class="code-box">
+              <p class="label">Dein Lösch-Code</p>
+              <p class="code" id="delete-code">{{ r.delete_code }}</p>
+              <button type="button" class="underlined" (click)="copyCode(r.delete_code)">
+                {{ copied() ? 'Kopiert ✓' : 'Code kopieren' }}
+              </button>
+              <p class="small muted">
+                Bewahre den Code gut auf. Er wird nur dieses eine Mal angezeigt. Mit ihm kannst du deine Geschichte
+                jederzeit selbst löschen (unter „Teilen“ → „Geschichte löschen“).
+              </p>
             </div>
-          }
-        </div>
+            <p class="small muted">Auf der nächsten Seite findest du Stellen, die dich unterstützen können.</p>
+          </div>
+        } @else {
+          <!-- Hilfsangebote, passend zu den Kategorien -->
+          <div class="step">
+            <h3 class="step-title">Hilfsangebote</h3>
+            <p class="lead muted">
+              Diese Stellen unterstützen bei dem, was du erlebt hast. Du kannst sie jederzeit kontaktieren, auch
+              anonym.
+            </p>
+            <ul class="list offers">
+              @for (o of r.help_offers; track o.id) {
+                <li>
+                  <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.name }} ↗</a>
+                  @if (o.description) {
+                    <span class="small muted">{{ o.description }}</span>
+                  }
+                </li>
+              } @empty {
+                <li class="muted">Gerade können keine Hilfsangebote angezeigt werden.</li>
+              }
+            </ul>
+          </div>
+        }
       } @else {
         @switch (step()) {
           @case (1) {
@@ -419,22 +424,9 @@
                   </dl>
                 </section>
               }
-              <div class="group">
-                <p class="label">Hilfsangebote</p>
-                <p class="small muted">Diese Stellen unterstützen bei dem, was du erlebt hast. Du kannst sie jederzeit kontaktieren.</p>
-                <ul class="list offers">
-                  @for (o of helpOffers(); track o.id) {
-                    <li>
-                      <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.name }} ↗</a>
-                      @if (o.description) {
-                        <span class="small muted">{{ o.description }}</span>
-                      }
-                    </li>
-                  }
-                </ul>
-              </div>
               <p class="small muted">
-                Mit „Absenden“ wird deine Geschichte sofort anonym veröffentlicht. Danach bekommst du einen Lösch-Code.
+                Mit „Absenden“ wird deine Geschichte sofort anonym veröffentlicht. Danach bekommst du einen Lösch-Code
+                und passende Hilfsangebote.
               </p>
             </div>
           }
@@ -459,7 +451,12 @@
       <a class="text-link" [href]="exitUrl" target="_self">Schnell verlassen ↗</a>
       <div class="dialog-actions">
         @if (result()) {
-          <button type="button" class="button" (click)="close()">Schließen</button>
+          @if (step() === 10) {
+            <button type="button" class="button" (click)="showHelpOffers()">Weiter zu den Hilfsangeboten</button>
+          } @else {
+            <button type="button" class="text-link" (click)="showDeleteCode()">Zurück zum Lösch-Code</button>
+            <button type="button" class="button" (click)="close()">Schließen</button>
+          }
         } @else {
           @if (step() > 1) {
             <button type="button" class="text-link" [disabled]="busy()" (click)="back()">Zurück</button>

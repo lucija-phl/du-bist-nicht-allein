@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, switchMap, tap } from 'rxjs';
 import { categoryColor } from '../story-data';
 import { EXIT_URL } from '../page';
-import { Api, CheckResult, Finding, HelpOffer, Option, Options, StoryCreated } from '../api';
+import { Api, CheckResult, Finding, Option, Options, StoryCreated } from '../api';
 
 /** Grenzen wie im Backend */
 const MIN_CHARS = 20;
@@ -17,12 +17,6 @@ interface Segment {
   finding?: Finding;
 }
 
-/**
- * "Geschichte teilen" in neun Schritten, angebunden ans Backend:
- * 1 Einverstaendnis, 2 Erzaehlen, 3 Pruefen/Anonymisieren, 4-7 Fragen, 8 Kategorien, 9 Hilfsangebote & Absenden.
- * Die Leiste oben fasst die Schritte zu drei Abschnitten zusammen; jeder erreichbare Abschnitt
- * kann direkt angesprungen werden.
- */
 /** Anzeige, wenn eine Frage nicht beantwortet wurde */
 const NONE = 'keine Angabe';
 
@@ -43,8 +37,17 @@ interface Section {
 const SECTIONS: Section[] = [
   { name: 'Erzählen', first: 1, last: 3 },
   { name: 'Weitere Fragen', first: 4, last: 8 },
-  { name: 'Hilfsangebote & Absenden', first: 9, last: 9 },
+  { name: 'Nachlesen & Absenden', first: 9, last: 9 },
+  { name: 'Hilfsangebote', first: 10, last: 11 },
 ];
+
+/**
+ * "Geschichte teilen", angebunden ans Backend:
+ * 1 Einverstaendnis, 2 Erzaehlen, 3 Pruefen/Anonymisieren, 4-7 Fragen, 8 Kategorien,
+ * 9 Nachlesen & Absenden, nach dem Absenden 10 Danke mit Loesch-Code, 11 Hilfsangebote.
+ * Die Leiste oben fasst die Schritte zu Abschnitten zusammen; vor dem Absenden kann jeder
+ * erreichbare Abschnitt direkt angesprungen werden.
+ */
 
 @Component({
   selector: 'app-share-dialog',
@@ -112,7 +115,6 @@ export class ShareDialog {
   private customWarnedFor: string | null = null;
 
   // ---------- Schritt 9 + Ende ----------
-  protected readonly helpOffers = signal<HelpOffer[]>([]);
   /** Uebersicht schon einmal erreicht: dann fuehrt "Zur Übersicht" von jedem Schritt direkt zurueck */
   protected readonly reviewSeen = signal(false);
   protected readonly result = signal<StoryCreated | null>(null);
@@ -266,7 +268,6 @@ export class ShareDialog {
     this.customCategory.set('');
     this.customWarning.set(null);
     this.customWarnedFor = null;
-    this.helpOffers.set([]);
     this.reviewSeen.set(false);
     this.result.set(null);
     this.copied.set(false);
@@ -293,6 +294,8 @@ export class ShareDialog {
 
   /** Darf Schritt n angesprungen werden? Ohne Einverstaendnis, Text und Pruefung geht es nicht weiter. */
   protected reachable(n: number): boolean {
+    // nach dem Absenden kann nichts mehr geaendert werden
+    if (this.result() || n > 9) return false;
     if (n <= 1) return true;
     if (!this.consent()) return false;
     if (n === 2) return true;
@@ -499,21 +502,17 @@ export class ShareDialog {
           this.customWarning.set(`${warning.message} Du kannst sie ändern oder trotzdem weitergehen.`);
           this.step.set(8);
         } else {
-          this.loadHelpOffers();
+          this.showReview();
         }
       });
     } else {
-      this.loadHelpOffers();
+      this.showReview();
     }
   }
 
-  private loadHelpOffers(): void {
-    // ohne passende Kategorie liefert das Backend alle Angebote
-    this.request(this.api.helpOffers([...this.selectedCategories()]), (offers) => {
-      this.helpOffers.set(offers);
-      this.reviewSeen.set(true);
-      this.step.set(9);
-    });
+  private showReview(): void {
+    this.reviewSeen.set(true);
+    this.step.set(9);
   }
 
   // ---------- Schritt 9: Absenden ----------
@@ -538,8 +537,21 @@ export class ShareDialog {
         help,
         platform_ids: [...this.platformIds()],
       }),
-      (created) => this.result.set(created),
+      (created) => {
+        this.result.set(created);
+        this.step.set(10);
+      },
     );
+  }
+
+  // ---------- Nach dem Absenden: 10 Danke, 11 Hilfsangebote ----------
+
+  protected showHelpOffers(): void {
+    this.step.set(11);
+  }
+
+  protected showDeleteCode(): void {
+    this.step.set(10);
   }
 
   /** Loesch-Code in die Zwischenablage kopieren */
