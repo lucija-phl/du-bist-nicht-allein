@@ -22,8 +22,8 @@ import {
 import { GLOW_SHARE, shimmer, drawGlow } from '../glow';
 import { Api, CloudFilters, CloudPoint, Options, StoryDetail } from '../api';
 import {
-  Cluster, DIMENSIONS, DimKey, Group2Key, LOCAL_DIMS, Link, MIN_SHARED, MULTI_VALUE, ONGOING_VALUE,
-  buildClusters, categoryKey, dimensionValues, groupsOf, percent, sharedLinks, storyOrder, subcategoryValues,
+  Cluster, DIMENSIONS, DimKey, Group2Key, LOCAL_DIMS, MULTI_VALUE, ONGOING_VALUE,
+  buildClusters, categoryKey, dimensionValues, groupsOf, percent, storyOrder, subcategoryValues,
   valuesFromOptions,
 } from './cloud-groups';
 import { ColorBlob, Point3, categoryPosition, colorBlobs, gridPositions } from './cloud-layout';
@@ -107,25 +107,6 @@ interface LeavingDot {
   alpha: number;
 }
 
-/** Gezeichnete Linie zwischen zwei Gruppen (Bildschirm) */
-interface DrawnLink {
-  count: number;
-  /** Punkte entlang des Bogens (fuer den Treffer mit dem Zeiger) */
-  path: { x: number; y: number }[];
-  width: number;
-}
-
-/**
- * Leichter Bogen zwischen zwei Gruppen: Kontrollpunkt seitlich der Mitte, damit Linien zwischen
- * Gruppen derselben Reihe nicht durch die Gruppen dazwischen laufen und unterscheidbar bleiben.
- */
-function arc(ax: number, ay: number, bx: number, by: number): { cx: number; cy: number } {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const bend = 0.18;
-  return { cx: (ax + bx) / 2 + dy * bend, cy: (ay + by) / 2 - dx * bend };
-}
-
 /** Feiner, nicht klickbarer Staub, damit die Wolken dichter wirken */
 interface Dust {
   state: ClusterState;
@@ -174,7 +155,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   @ViewChildren('label') private labelRefs!: QueryList<ElementRef<HTMLElement>>;
   @ViewChild('popupClose') private popupCloseRef?: ElementRef<HTMLButtonElement>;
   @ViewChild('crumbBack') private crumbBackRef?: ElementRef<HTMLButtonElement>;
-  @ViewChild('tipBox', { static: true }) private tipRef?: ElementRef<HTMLElement>;
 
   private readonly zone = inject(NgZone);
   private readonly api = inject(Api);
@@ -300,20 +280,8 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   /** Ebene der gezeichneten Ansicht */
   protected readonly shownLevel = signal<1 | 2>(1);
 
-  /** Umschalter "Verbindungen zeigen" (steht in der URL) */
-  protected readonly connections = signal(false);
-  protected readonly minShared = MIN_SHARED;
-  /** Linien zwischen Gruppen der gezeigten Ansicht (erst ab MIN_SHARED gemeinsamen Geschichten) */
-  protected readonly links = computed<Link[]>(() => (this.connections() ? sharedLinks(this.shownClusters()) : []));
-  /** Linien als Text (fuer Screenreader) */
-  protected readonly linkTexts = computed(() => {
-    const label = new Map(this.shownClusters().map((c) => [c.key, c.label]));
-    return this.links().map((l) => `${label.get(l.a)} und ${label.get(l.b)}: ${l.count} gemeinsame Geschichten`);
-  });
   /** Geschichte mit Tastatur-Fokus (Pfeiltasten in der Wolke) */
   protected readonly keyStory = signal<number | null>(null);
-  /** Text des kleinen Tooltips (Anzahl gemeinsamer Geschichten auf einer Linie) */
-  protected readonly tip = signal<string | null>(null);
 
   /** Die Gruppierung laedt gerade (die Auswahl ist schon umgestellt) */
   protected readonly groupLoading = computed(() => this.source() === 'live' && this.scene() === null);
@@ -377,11 +345,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   private hover = -1;
   /** Punkt unter dem Zeiger (nur auf Ebene 2, dort oeffnet ein Klick die Geschichte) */
   private hoverDot = -1;
-  /** Linie unter dem Zeiger (Index in drawnLinks) */
-  private hoverLink = -1;
-  /** zuletzt gezeichnete Linien (Bildschirm), fuer den Treffer mit dem Zeiger */
-  private drawnLinks: DrawnLink[] = [];
-  private pointer = { x: 0, y: 0 };
   /** Hervorhebung einer Geschichte 0..1 (weiches Ein- und Ausblenden) und ihre id */
   private focusFade = 0;
   private lastFocus: number | null = null;
@@ -464,9 +427,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
         // Punkt unter dem Zeiger (beide Ebenen): seine Geschichte leuchtet in allen Gruppen auf
         this.hoverDot = this.findDot(x, y);
         this.hover = this.findCluster(x, y);
-        this.hoverLink = this.hoverDot < 0 && this.hover < 0 ? this.findLink(x, y) : -1;
-        this.pointer = { x, y };
-        this.updateTip();
         canvas.style.cursor = this.hoverDot >= 0 || this.hover >= 0 ? 'pointer' : 'grab';
         if (this.reducedMotion) this.start();
       };
@@ -493,8 +453,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       };
       const leave = () => {
         if (this.drag.active) return;
-        this.hover = this.hoverDot = this.hoverLink = -1;
-        this.updateTip();
+        this.hover = this.hoverDot = -1;
         if (this.reducedMotion) this.start();
       };
       const reducedMotionChanged = () => {
@@ -794,7 +753,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.selection.set(p.get('auswahl'));
     this.group2.set(g2);
     this.highlight.set(null);
-    this.connections.set(p.get('verbindungen') === '1');
   }
 
   /** Zustand in die URL schreiben; push = neuer Eintrag im Verlauf (nur beim Oeffnen von Ebene 2) */
@@ -804,7 +762,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     if (this.group1() !== 'gewaltform') p.set('gruppe', this.group1());
     if (this.selection()) p.set('auswahl', this.selection()!);
     if (this.selection() && this.group2() !== 'keine') p.set('gruppe2', this.group2());
-    if (this.connections()) p.set('verbindungen', '1');
 
     const query = p.toString();
     const url = window.location.pathname + (query ? `?${query}` : '') + window.location.hash;
@@ -847,7 +804,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       setTimeout(() => {
         this.canvasRef.nativeElement.focus();
         this.keyStory.set(back);
-        this.updateTip();
         this.start();
       });
     }
@@ -902,7 +858,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       this.close();
     } else if (this.keyStory() !== null) {
       this.keyStory.set(null);
-      this.updateTip();
       this.start();
     } else if (this.highlight()) {
       const c = this.highlighted();
@@ -913,37 +868,12 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     }
   }
 
-  // ---------- Verbindungen, Tooltip und Tastatur ----------
-
-  /** Umschalter "Verbindungen zeigen" */
-  protected setConnections(on: boolean): void {
-    this.connections.set(on);
-    this.writeUrl(false);
-    const n = this.links().length;
-    this.announce(
-      !on
-        ? 'Verbindungen ausgeblendet.'
-        : n
-          ? `Verbindungen eingeblendet: ${n} ${n === 1 ? 'Linie' : 'Linien'} zwischen Gruppen mit mindestens ${MIN_SHARED} gemeinsamen Geschichten.`
-          : `Keine Gruppen mit mindestens ${MIN_SHARED} gemeinsamen Geschichten.`,
-    );
-    this.start();
-  }
+  // ---------- Hervorhebung einer Geschichte und Tastatur ----------
 
   /** Geschichte, die gerade hervorgehoben ist: Punkt unter dem Zeiger, sonst Tastatur-Fokus */
   private focusId(): number | null {
     if (this.hoverDot >= 0) return this.dots[this.hoverDot]?.id ?? null;
     return this.keyStory();
-  }
-
-  /** Tooltip-Text setzen (nur bei Aenderung): Anzahl auf der Linie unter dem Zeiger */
-  private updateTip(): void {
-    let text: string | null = null;
-    if (this.focusId() === null && this.hoverLink >= 0 && this.drawnLinks[this.hoverLink]) {
-      const n = this.drawnLinks[this.hoverLink].count;
-      text = `${n} gemeinsame Geschichten`;
-    }
-    if (text !== this.tip()) this.zone.run(() => this.tip.set(text));
   }
 
   /**
@@ -992,7 +922,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.announce(
       `Geschichte ${order.indexOf(next) + 1} von ${order.length}, liegt in: ${groupsOf(next, clusters).join(', ')}. Enter öffnet sie.`,
     );
-    this.updateTip();
     this.start();
   }
 
@@ -1000,31 +929,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   protected onCloudBlur(): void {
     if (this.returnStory !== null) return;
     this.keyStory.set(null);
-    this.updateTip();
     this.start();
-  }
-
-  /** Linie unter dem Zeiger (Abstand zur Strecke) */
-  private findLink(x: number, y: number): number {
-    let best = -1;
-    let bestDistance = Infinity;
-    this.drawnLinks.forEach((l, i) => {
-      // kleinster Abstand zu den Teilstrecken des Bogens
-      for (let k = 1; k < l.path.length; k++) {
-        const p = l.path[k - 1];
-        const q = l.path[k];
-        const dx = q.x - p.x;
-        const dy = q.y - p.y;
-        const len = dx * dx + dy * dy || 1;
-        const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy) / len));
-        const d = Math.hypot(x - (p.x + t * dx), y - (p.y + t * dy));
-        if (d < Math.max(6, l.width / 2 + 4) && d < bestDistance) {
-          best = i;
-          bestDistance = d;
-        }
-      }
-    });
-    return best;
   }
 
   /** CSS-Farbe einer Gewaltform */
@@ -1065,10 +970,9 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.shownClusters.set(scene.clusters);
     this.shownLevel.set(scene.level);
     // alte Punkte gelten nicht mehr; Tastatur-Fokus nur behalten, wenn die Geschichte noch da ist
-    this.hoverDot = this.hoverLink = -1;
+    this.hoverDot = -1;
     const key = this.keyStory();
     if (key !== null && !scene.clusters.some((c) => c.ids.includes(key))) this.keyStory.set(null);
-    this.updateTip();
     if (!this.viewReady) return;
 
     const first = this.dots.length === 0 && this.dust.length === 0 && this.flyIn < 1;
@@ -1380,37 +1284,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       ctx.fillRect(sx, sy, size, size);
     }
 
-    // Verbindungen zwischen Gruppen: Dicke nach Anzahl gemeinsamer Geschichten
-    const stateByKey = new Map(this.states.map((s) => [s.cluster.key, s]));
-    const links = this.links();
-    const maxCount = Math.max(1, ...links.map((l) => l.count));
-    const drawn: DrawnLink[] = [];
-    for (const l of links) {
-      const a = stateByKey.get(l.a);
-      const b = stateByKey.get(l.b);
-      if (!a || !b) continue;
-      const vis = Math.min(a.appear, b.appear) * (1 - 0.6 * fFocus);
-      const width = 1 + 5 * (l.count / maxCount);
-      const hot = drawn.length === this.hoverLink;
-      const c = arc(a.cx, a.cy, b.cx, b.cy);
-      ctx.beginPath();
-      ctx.moveTo(a.cx, a.cy);
-      ctx.quadraticCurveTo(c.cx, c.cy, b.cx, b.cy);
-      ctx.strokeStyle = `rgba(${ink},${(hot ? 0.5 : 0.18) * vis})`;
-      ctx.lineWidth = width;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-      const path = Array.from({ length: 17 }, (_, k) => {
-        const u = k / 16;
-        return {
-          x: (1 - u) * (1 - u) * a.cx + 2 * (1 - u) * u * c.cx + u * u * b.cx,
-          y: (1 - u) * (1 - u) * a.cy + 2 * (1 - u) * u * c.cy + u * u * b.cy,
-        };
-      });
-      drawn.push({ count: l.count, path, width });
-    }
-    this.drawnLinks = drawn;
-
     // feine Linien zwischen den Punkten der Geschichte im Fokus (unter den Punkten, Stand des letzten Bilds)
     if (focusOn !== null) {
       const own = this.dots.filter((d) => d.id === focusOn && d.alpha > 0.3 && d.sx > -900);
@@ -1509,16 +1382,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       el.style.opacity = String(opacity);
       el.style.visibility = opacity < 0.05 ? 'hidden' : 'visible';
     });
-
-    // Tooltip bei einer Linie: am Zeiger
-    const tipEl = this.tipRef?.nativeElement;
-    if (tipEl) {
-      const at = fid === null && this.hoverLink >= 0 ? { x: this.pointer.x, y: this.pointer.y - 14 } : null;
-      if (at) {
-        const x = Math.max(90, Math.min(this.width - 90, at.x));
-        tipEl.style.transform = `translate(${x}px, ${Math.max(30, at.y)}px) translate(-50%, -100%)`;
-      }
-    }
 
     return animating;
   }

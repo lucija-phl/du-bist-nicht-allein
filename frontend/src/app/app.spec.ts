@@ -371,14 +371,11 @@ describe('App', () => {
       await fixture.whenStable();
     };
     const said = () => el.querySelector('app-story-cloud .sr-only[aria-live]')?.textContent?.trim();
-    const tip = () => el.querySelector('app-story-cloud .tip')?.textContent?.trim();
     expect(canvas.getAttribute('tabindex')).toBe('0');
 
     // Reihenfolge der Gruppen: zuerst Hatespeech (Geschichte 100, liegt auch in Datenmissbrauch)
     await key('ArrowRight');
     expect(said()).toBe('Geschichte 1 von 31, liegt in: Hatespeech, Datenmissbrauch. Enter öffnet sie.');
-    // kein Tooltip an der Geschichte selbst
-    expect(tip()).toBe('');
     await key('End');
     expect(said()).toBe('Geschichte 31 von 31, liegt in: Bildmissbrauch. Enter öffnet sie.');
     await key('ArrowRight');
@@ -407,33 +404,6 @@ describe('App', () => {
     await fixture.whenStable();
     await key('ArrowRight');
     expect(said()).toContain('Geschichte 1 von 31');
-  });
-
-  it('should show connections between groups from 2 shared stories on', async () => {
-    const { fixture, el } = await render();
-    const toggle = () => el.querySelector<HTMLInputElement>('.switch input')!;
-    // nach Gewaltform: Hatespeech und Datenmissbrauch teilen nur 1 Geschichte
-    toggle().click();
-    await fixture.whenStable();
-    expect(location.search).toBe('?verbindungen=1');
-    expect(el.querySelector('.grouping-bar .notice')?.textContent?.trim()).toBe(
-      'Keine Gruppen mit mindestens 2 gemeinsamen Geschichten',
-    );
-
-    // nach Plattform: TikTok und Instagram teilen 6 Geschichten, Snapchat teilt keine
-    radio(el, '.grouping', 'Plattform').click();
-    fixture.detectChanges();
-    const reqs = http.match((r) => r.url.endsWith('/stories/cloud'));
-    reqs.forEach((r, i) => r.flush(i < 2 ? points(range(1, 6)) : i === 2 ? points([7, 8]) : []));
-    await fixture.whenStable();
-    expect(location.search).toBe('?gruppe=plattform&verbindungen=1');
-    const list = Array.from(el.querySelectorAll('ul[aria-label="Verbindungen zwischen Gruppen"] li')).map((l) => l.textContent?.trim());
-    expect(list).toEqual(['TikTok und Instagram: 6 gemeinsame Geschichten']);
-
-    toggle().click();
-    await fixture.whenStable();
-    expect(location.search).toBe('?gruppe=plattform');
-    expect(el.querySelector('ul[aria-label="Verbindungen zwischen Gruppen"]')).toBeNull();
   });
 
   it('should group by subcategory without extra requests and only show the own subcategories inside a violence type', async () => {

@@ -158,30 +158,7 @@ export function percent(part: number, total: number): string {
   return p === 0 && part > 0 ? '<1 %' : `${p} %`;
 }
 
-// ---------- Verbindungen zwischen Gruppen ----------
-
-/** Linien zwischen Gruppen erst ab so vielen gemeinsamen Geschichten */
-export const MIN_SHARED = 2;
-
-/** Zwei Gruppen mit gemeinsamen Geschichten */
-export interface Link {
-  a: string;
-  b: string;
-  count: number;
-}
-
-/** Paare von Gruppen mit mindestens min gemeinsamen Geschichten (in der Reihenfolge der Gruppen) */
-export function sharedLinks(clusters: Cluster[], min = MIN_SHARED): Link[] {
-  const sets = clusters.map((c) => new Set(c.ids));
-  const links: Link[] = [];
-  for (let i = 0; i < clusters.length; i++) {
-    for (let j = i + 1; j < clusters.length; j++) {
-      const count = clusters[j].ids.filter((id) => sets[i].has(id)).length;
-      if (count >= min) links.push({ a: clusters[i].key, b: clusters[j].key, count });
-    }
-  }
-  return links;
-}
+// ---------- Tastatur ----------
 
 /** Geschichten in der Reihenfolge der Gruppen, jede nur einmal (fuer die Pfeiltasten) */
 export function storyOrder(clusters: Cluster[]): number[] {

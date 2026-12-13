@@ -1,4 +1,4 @@
-import { NO_ANSWER, buildClusters, dimensionValues, percent, groupsOf, sharedLinks, slug, storyOrder, subcategoryValues, valuesFromOptions } from './cloud-groups';
+import { NO_ANSWER, buildClusters, dimensionValues, percent, groupsOf, slug, storyOrder, subcategoryValues, valuesFromOptions } from './cloud-groups';
 import { Options } from '../api';
 
 const AGES = [
@@ -74,14 +74,9 @@ describe('subcategoryValues', () => {
   });
 });
 
-describe('Verbindungen', () => {
+describe('Tastatur-Reihenfolge', () => {
   const c = (key: string, ids: number[]) => ({ key, label: key.toUpperCase(), members: [key], ids });
   const clusters = [c('a', [1, 2, 3, 4, 5, 6]), c('b', [1, 2, 3, 4, 5, 9]), c('c', [1, 7])];
-
-  it('links groups only from 2 shared stories on', () => {
-    expect(sharedLinks(clusters)).toEqual([{ a: 'a', b: 'b', count: 5 }]);
-    expect(sharedLinks(clusters, 1).length).toBe(3);
-  });
 
   it('orders stories by group and lists the groups of a story', () => {
     expect(storyOrder(clusters)).toEqual([1, 2, 3, 4, 5, 6, 9, 7]);

@@ -92,29 +92,6 @@ canvas {
   }
 }
 
-// kleines Tooltip ueber einer Geschichte oder einer Linie
-.tip {
-  position: absolute;
-  left: 0;
-  top: 0;
-  max-width: 260px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--surface-background) 90%, transparent);
-  font-size: 12px;
-  line-height: 1.35;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 150ms ease;
-  backdrop-filter: blur(4px);
-  will-change: transform;
-
-  &.shown {
-    opacity: 1;
-  }
-}
-
 .label {
   position: absolute;
   left: 0;
@@ -300,61 +277,6 @@ canvas {
 // weil _base.scss :host auf display: contents setzt und die Wolke ihre eigene Box braucht)
 
 // wie .underlined in _base.scss
-// Umschalter "Verbindungen zeigen" (Checkbox als Schalter)
-.switch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-
-  input {
-    position: absolute;
-    opacity: 0;
-    width: 1px;
-    height: 1px;
-  }
-
-  .switch-track {
-    position: relative;
-    width: 36px;
-    height: 20px;
-    border: 1px solid var(--text-muted);
-    border-radius: 999px;
-    transition: background 150ms ease;
-
-    &::after {
-      content: '';
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--text-muted);
-      transition: transform 150ms ease;
-    }
-  }
-
-  input:checked + .switch-track {
-    background: var(--text);
-    border-color: var(--text);
-
-    &::after {
-      background: var(--surface-background);
-      transform: translateX(16px);
-    }
-  }
-
-  input:focus-visible + .switch-track {
-    outline: 2px solid var(--text);
-    outline-offset: 3px;
-  }
-}
-
 .filters-reset {
   display: inline-flex;
   align-items: center;
