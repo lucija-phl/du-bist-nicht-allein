@@ -136,6 +136,8 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
   private drag = { active: false, id: -1, lastX: 0, lastY: 0 };
   /** Orbit: Drehung um die senkrechte Achse (yaw) und Neigung (pitch), mit Geschwindigkeiten */
   private orbit = { yaw: 0, pitch: BASE_TILT, vYaw: AUTO_ROTATION, vPitch: 0 };
+  /** Richtung der Eigendrehung (+1/-1); uebernimmt nach dem Ziehen die Richtung der Hand */
+  private autoDir = Math.sign(AUTO_ROTATION);
   /** zuletzt gezeichnete Mittelpunkte und Radien, fuer die Treffererkennung */
   private centers: { cx: number; cy: number; r: number }[] = [];
 
@@ -197,6 +199,8 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
       const release = (e: PointerEvent) => {
         if (!this.drag.active || e.pointerId !== this.drag.id) return;
         this.drag.active = false;
+        // in die Richtung weiterdrehen, in die zuletzt gezogen wurde (kein Umkehren)
+        if (Math.abs(this.orbit.vYaw) > 0.0001) this.autoDir = Math.sign(this.orbit.vYaw);
         area.releasePointerCapture?.(e.pointerId);
         area.style.cursor = 'grab';
       };
@@ -325,14 +329,15 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
     this.flyIn = Math.min(1, this.flyIn + dt / 120);
     const spring = (1 - Math.pow(1 - this.flyIn, 3)) * 0.022;
 
-    // Orbit: nach dem Loslassen mit Schwung auslaufen, dann wieder Eigendrehung
+    // Orbit: nach dem Loslassen mit Schwung auslaufen und von der neuen Lage aus weiterdrehen.
+    // Keine Feder zurueck zur Grundneigung, die Eigendrehung laeuft in Zugrichtung weiter.
     const o = this.orbit;
     if (!this.drag.active && !this.reducedMotion) {
-      o.vYaw += (AUTO_ROTATION - o.vYaw) * (1 - Math.pow(0.965, dt));
+      const target = this.autoDir * Math.abs(AUTO_ROTATION);
+      o.vYaw += (target - o.vYaw) * (1 - Math.pow(0.965, dt));
       o.vPitch *= Math.pow(0.94, dt);
       o.yaw += o.vYaw * dt;
       o.pitch = Math.max(-1.3, Math.min(1.3, o.pitch + o.vPitch * dt));
-      o.pitch += (BASE_TILT - o.pitch) * 0.012 * dt;
     }
     const sinY = Math.sin(o.yaw);
     const cosY = Math.cos(o.yaw);

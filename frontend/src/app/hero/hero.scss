@@ -10,6 +10,12 @@
   @media (max-width: $mobile) {
     padding-bottom: 96px;
   }
+
+  // Wolke nur ganz unten (kurz vor "Geschichten") weich ausblenden statt hart abzuschneiden
+  app-particle-bubbles {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 220px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 220px), transparent);
+  }
 }
 
 // Spalte so breit wie die Ueberschrift (fit-content). Alle anderen Texte darin melden mit
