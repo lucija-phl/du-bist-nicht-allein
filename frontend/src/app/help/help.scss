@@ -49,46 +49,140 @@
   }
 }
 
-.counseling-row {
+// ---------- Beratung: Filter nach Kategorie ----------
+
+.chips {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 22px;
-  padding: 10px 0;
+  gap: 8px;
+  padding-bottom: 20px;
 }
 
-.counseling-category {
-  display: flex;
+.chip {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 32px;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--text-muted);
+  border-radius: 22px;
+  background: none;
+  font-size: 14px;
   font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: -0.03em;
+  cursor: pointer;
 
-  @media (max-width: $mobile) {
-    font-size: 22px;
+  &[aria-pressed='true'] {
+    border-color: transparent;
+    background: var(--text);
+    color: var(--surface-background);
   }
 }
 
-.counseling-links {
+// ---------- Beratung: Karten ----------
+
+.offer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+  }
+}
+
+// ganze Karte ist ein Link; ohne Rahmenlinie, nur leicht abgesetzt
+.offer-card {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 22px;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--surface-overlay);
+  text-decoration: none;
+  transition: translate 0.2s ease;
 
-  a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    font-size: 16px;
-    font-weight: 500;
-    line-height: 1.25;
-    text-decoration: none;
+  &:hover {
+    translate: 0 -2px;
 
-    &:hover {
+    .offer-link {
       text-decoration: underline;
       text-underline-offset: 4px;
     }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      translate: none;
+    }
+  }
+}
+
+.offer-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+// Kurzzeichen statt Logo, in der Farbe der ersten Kategorie
+.monogram {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--monogram-color, var(--text-muted));
+  // immer dunkle Schrift: auf allen Kategoriefarben gut lesbar (hell und dunkel)
+  color: #0e0d14;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.offer-name {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.offer-text {
+  flex: 1;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.offer-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.offer-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.offer-link {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

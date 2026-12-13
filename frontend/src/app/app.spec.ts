@@ -6,6 +6,7 @@ import { CloudPoint, Options } from './api';
 import { quickExit } from './page';
 import { By } from '@angular/platform-browser';
 import { StoryCloud } from './story-cloud/story-cloud';
+import { domain, monogram } from './help/help';
 
 // ---------- Testdaten (so wie das Backend antwortet) ----------
 
@@ -129,6 +130,42 @@ describe('App', () => {
   it('should create the app', async () => {
     const { fixture } = await render();
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  it('should show the help offers as cards with their categories and filter them', async () => {
+    const { fixture, el } = await render();
+    const cards = () => el.querySelectorAll('.offer-card');
+    expect(cards().length).toBe(1);
+    const card = cards()[0] as HTMLAnchorElement;
+    expect(card.getAttribute('href')).toBe('https://hateaid.org');
+    expect(card.querySelector('.monogram')?.textContent).toBe('HA');
+    expect(card.textContent).toContain('Beratung');
+    expect(card.textContent).toContain('hateaid.org ↗');
+    // hilft bei allen Kategorien (der Test-Server liefert HateAid fuer jede), "Sonstige" nicht
+    expect(card.querySelectorAll('.offer-tag').length).toBe(6);
+    expect(card.textContent).not.toContain('Sonstige');
+
+    const chip = (name: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.help .chip')).find((b) => b.textContent?.trim() === name)!;
+    chip('Bildmissbrauch').click();
+    await fixture.whenStable();
+    expect(chip('Bildmissbrauch').getAttribute('aria-pressed')).toBe('true');
+    expect(cards().length).toBe(1);
+    chip('Alle').click();
+    await fixture.whenStable();
+    expect(chip('Alle').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('should build a short sign and the domain for help offers', () => {
+    expect(monogram('HateAid')).toBe('HA');
+    expect(monogram('aktiv gegen digitale Gewalt (bff)')).toBe('bff');
+    expect(monogram('WEISSER RING')).toBe('WR');
+    expect(monogram('Nummer gegen Kummer')).toBe('NK');
+    expect(monogram('Internet-Beschwerdestelle')).toBe('IB');
+    expect(monogram('JUUUPORT')).toBe('J');
+    expect(monogram('jugendschutz.net')).toBe('J');
+    expect(monogram('StopNCII')).toBe('SN');
+    expect(domain('https://www.hilfetelefon.de')).toBe('hilfetelefon.de');
   });
 
   it('should show the real number of stories and the introduction', async () => {

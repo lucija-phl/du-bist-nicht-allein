@@ -343,23 +343,23 @@ ON CONFLICT DO NOTHING;
 -- ---------------------------------------------------------------------------
 INSERT INTO help_offer (name, url, description) VALUES
     ('HateAid', 'https://hateaid.org/betroffenenberatung/',
-     'Beratung und Prozesskostenfinanzierung bei digitaler Gewalt.'),
+     'Berät Betroffene von digitaler Gewalt kostenlos, hilft beim Sichern von Beweisen und beim Melden. Kann in manchen Fällen die Kosten für ein Gerichtsverfahren übernehmen.'),
     ('Hilfetelefon Gewalt gegen Frauen', 'https://www.hilfetelefon.de',
-     'Rund um die Uhr, kostenlos und anonym: 116 016.'),
+     'Rund um die Uhr erreichbar unter 116 016, kostenlos und anonym, auch per Chat und in vielen Sprachen. Für Frauen und ihr Umfeld, auch bei Stalking und Gewalt im Netz.'),
     ('aktiv gegen digitale Gewalt (bff)', 'https://www.aktiv-gegen-digitale-gewalt.de',
-     'Informationen und Beratungsstellen des Bundesverbands Frauenberatungsstellen und Frauennotrufe.'),
+     'Erklärt, wie digitale Gewalt funktioniert und wie du dich schützen kannst, z.B. wenn dein Handy überwacht wird. Vermittelt Frauenberatungsstellen in deiner Nähe.'),
     ('JUUUPORT', 'https://www.juuuport.de/beratung',
-     'Online-Beratung von jungen Menschen für junge Menschen bei Problemen im Netz.'),
+     'Junge Ehrenamtliche beraten junge Menschen online bei Cybermobbing, Hass und Stress im Netz. Kostenlos und anonym.'),
     ('Nummer gegen Kummer', 'https://www.nummergegenkummer.de',
-     'Kostenlose und anonyme Beratung für Kinder, Jugendliche und Eltern: 116 111.'),
+     'Kinder und Jugendliche erreichen unter 116 111 kostenlos und anonym jemanden zum Reden, auch online. Es gibt außerdem ein Elterntelefon.'),
     ('WEISSER RING', 'https://weisser-ring.de',
-     'Unterstützung für Opfer von Kriminalität und Gewalt: 116 006.'),
+     'Unterstützt Menschen, die Opfer von Kriminalität und Gewalt geworden sind: unter 116 006, online oder persönlich, auch auf dem Weg zu Polizei und Gericht.'),
     ('StopNCII', 'https://stopncii.org/',
-     'Hilft dabei, intime Bilder, die ohne Einverständnis geteilt werden, von Plattformen entfernen zu lassen.'),
+     'Hilft Erwachsenen, intime Bilder, die ohne Einverständnis geteilt werden oder werden könnten, auf teilnehmenden Plattformen sperren zu lassen. Die Bilder selbst verlassen dabei nicht dein Gerät.'),
     ('jugendschutz.net', 'https://www.jugendschutz.net/',
-     'Kompetenzzentrum für den Jugendschutz im Internet; nimmt Hinweise auf gefährdende Inhalte entgegen.'),
+     'Hier kannst du Inhalte melden, die Kinder und Jugendliche gefährden, z.B. Cybergrooming oder sexualisierte Darstellungen. jugendschutz.net sorgt dafür, dass sie entfernt werden.'),
     ('Internet-Beschwerdestelle', 'https://www.internet-beschwerdestelle.de/',
-     'Hier kannst du rechtswidrige Inhalte im Netz melden.')
+     'Hier kannst du rechtswidrige Inhalte im Netz melden, auch anonym, z.B. Hetze, Gewaltdarstellungen oder Darstellungen sexuellen Missbrauchs.')
 ON CONFLICT DO NOTHING;
 
 -- Welches Hilfsangebot passt zu welcher Hauptkategorie (Zuordnung ueber Namen).

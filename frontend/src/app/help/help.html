@@ -19,24 +19,45 @@
 
   <div class="block">
     <div class="block-header">
-      <h3>Beratung nach Kategorie</h3>
-      <p class="lead muted">Externe Angebote für Unterstützung, Meldung und Entfernung.</p>
+      <h3>Beratung und Unterstützung</h3>
+      <p class="lead muted">Stellen, die dir zuhören, beraten und helfen, Inhalte melden oder entfernen zu lassen. Alle sind extern und kostenlos.</p>
     </div>
     @if (loadFailed()) {
       <p class="small muted">Die Beratungsangebote konnten gerade nicht geladen werden. Die Nummern oben erreichst du immer.</p>
     }
-    <ul class="list">
-      @for (c of counseling(); track c.category) {
-        <li class="counseling-row">
-          <span class="counseling-category">
-            <span class="dot" [style.background]="color(c.category)"></span>
-            {{ c.category }}
-          </span>
-          <span class="counseling-links">
-            @for (o of c.offers; track o.name) {
-              <a [href]="o.url" target="_blank" rel="noopener noreferrer" [attr.title]="o.description">{{ o.name }} ↗</a>
+    @if (categories().length) {
+      <div class="chips" role="group" aria-label="Nach Kategorie filtern">
+        <button type="button" class="chip" [attr.aria-pressed]="!filter()" (click)="filter.set(null)">Alle</button>
+        @for (c of categories(); track c) {
+          <button type="button" class="chip" [attr.aria-pressed]="filter() === c" (click)="selectCategory(c)">
+            <span class="dot" [style.background]="color(c)"></span>{{ c }}
+          </button>
+        }
+      </div>
+    }
+    <ul class="offer-grid">
+      @for (o of visible(); track o.id) {
+        <li>
+          <!-- ganze Karte ist der Link (grosse Klickflaeche) -->
+          <a class="offer-card" [href]="o.url" target="_blank" rel="noopener noreferrer">
+            <span class="offer-head">
+              <span
+                class="monogram"
+                aria-hidden="true"
+                [style.--monogram-color]="o.categories.length ? color(o.categories[0]) : null">{{ o.monogram }}</span>
+              <span class="offer-name">{{ o.name }}</span>
+            </span>
+            <span class="offer-text muted">{{ o.description }}</span>
+            @if (o.categories.length) {
+              <span class="offer-tags">
+                <span class="visually-hidden">Hilft bei:</span>
+                @for (c of o.categories; track c) {
+                  <span class="offer-tag"><span class="dot" [style.background]="color(c)"></span>{{ c }}</span>
+                }
+              </span>
             }
-          </span>
+            <span class="offer-link">{{ o.domain }} ↗</span>
+          </a>
         </li>
       }
     </ul>
