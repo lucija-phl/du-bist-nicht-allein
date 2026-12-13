@@ -56,24 +56,43 @@ ON CONFLICT DO NOTHING;
 -- ---------------------------------------------------------------------------
 INSERT INTO category (name, description) VALUES
     ('Cybermobbing',
-     'Wenn dich jemand online immer wieder beleidigt, bloßstellt, bedroht oder bewusst ausschließt, '
-     'zum Beispiel in Gruppenchats oder Kommentaren.'),
+     'Beim Cybermobbing werden Menschen meist über einen längeren Zeitraum absichtlich und '
+     'wiederholt über digitale Medien beleidigt, bedroht, bloßgestellt oder ausgegrenzt. Das kann '
+     'z.B. in Chatgruppen, Online-Foren oder sozialen Netzwerken passieren. Oft beteiligen sich '
+     'viele Personen gleichzeitig, bis hin zu einem Shitstorm.'),
     ('Hatespeech',
-     'Hasserfüllte, abwertende oder hetzende Inhalte gegen dich, oft wegen Herkunft, Geschlecht, '
-     'Religion, Sexualität oder anderer Merkmale.'),
+     'Hatespeech (Hassrede im Netz) meint beleidigende, abwertende, bedrohende oder aufhetzende '
+     'Äußerungen in digitalen Medien. Sie richtet sich gegen Einzelpersonen oder ganze Gruppen, '
+     'z.B. aufgrund von Herkunft, Geschlecht, sexueller Orientierung, geschlechtlicher Identität, '
+     'Religion, Alter oder Behinderung. Hatespeech reicht von Diskriminierung und Rassismus über '
+     'Frauenhass bis zur Entmenschlichung ganzer Gruppen.'),
     ('Cyberstalking',
-     'Wenn dich jemand online verfolgt, dich ständig kontaktiert, belästigt oder heimlich ortet.'),
+     'Cyberstalking bezeichnet das hartnäckige Nachstellen, Belästigen, Überwachen und '
+     'Kontaktieren einer Person über digitale Medien und Technologien, z.B. durch Ortung, '
+     'massenhafte Nachrichten oder ständiges Kontaktieren. Den Täter*innen geht es oft um '
+     'Kontrolle, Macht und Einschüchterung. Häufig kommen sie aus dem persönlichen Umfeld der '
+     'Betroffenen, z.B. Ex-Partner*innen.'),
     ('Datenmissbrauch',
-     'Wenn deine Daten oder deine Identität ohne dein Einverständnis veröffentlicht, gestohlen oder '
-     'missbraucht werden.'),
+     'Datenmissbrauch bezeichnet das unerlaubte Sammeln, Verwenden oder Veröffentlichen '
+     'persönlicher Daten einer Person. Täter*innen nutzen die Daten, um Betroffene bloßzustellen, '
+     'zu täuschen, finanziell zu schädigen oder in ihrem Namen zu handeln, z.B. durch Doxxing, '
+     'Fake-Profile, Phishing oder Identitätsmissbrauch.'),
     ('Bildmissbrauch',
-     'Wenn Bilder oder Videos von dir ohne dein Einverständnis geteilt, verändert oder gefälscht werden.'),
+     'Beim Bildmissbrauch werden Fotos oder Videos einer Person ohne ihre Zustimmung aufgenommen, '
+     'verbreitet oder manipuliert. Das kann private oder intime Aufnahmen betreffen, aber auch '
+     'öffentlich gepostete Bilder, die aus dem Zusammenhang gerissen oder mit KI verfälscht '
+     'werden, z.B. durch Deep Fakes oder Face-Swaps.'),
     ('Sexualisierte Gewalt',
-     'Wenn dich jemand online sexuell erpresst, manipuliert oder ausnutzt.'),
+     'Sexualisierte Gewalt im Netz umfasst verschiedene Formen von sexueller Belästigung, '
+     'Nötigung, Erpressung oder Ausbeutung mithilfe digitaler Technologien. Dazu zählen z.B. die '
+     'Erpressung mit intimen Aufnahmen (Sextortion), vorgetäuschte Liebesbeziehungen, die zum '
+     'Erschleichen von Geld oder Bildern dienen (Romance Scam), und die gezielte Kontaktaufnahme '
+     'Erwachsener zu Minderjährigen, um sie sexuell zu missbrauchen (Cybergrooming).'),
     -- Sammelkategorie ohne Unterkategorien: wird direkt gewaehlt. Hierunter haengen auch
     -- alle selbst eingetragenen Kategorien (oeffentlich als "Sonstige")
     ('Sonstige',
-     'Alles, was in keine der anderen Kategorien passt. Hier erscheinen auch selbst eingetragene Kategorien.')
+     'Unter "Sonstige" fallen Erfahrungen mit digitaler Gewalt, die keiner der anderen Kategorien '
+     'eindeutig zugeordnet werden können oder mehrere Formen miteinander verbinden.')
 ON CONFLICT DO NOTHING;
 
 -- Unterkategorien: parent_id = Hauptkategorie (Zuordnung ueber den Namen)
@@ -81,49 +100,107 @@ INSERT INTO category (name, parent_id, description)
 SELECT v.name, p.id, v.description
 FROM (VALUES
     ('Beleidigung', 'Cybermobbing',
-     'Wenn du online beschimpft, lächerlich gemacht oder bloßgestellt wirst.'),
+     'Beleidigungen sind abwertende, herabwürdigende oder ehrverletzende Äußerungen über eine '
+     'Person, z.B. in Kommentaren, Direktnachrichten oder Posts. Im Netz erreichen sie oft ein '
+     'großes Publikum und bleiben dauerhaft sichtbar, weil Screenshots und Weiterleitungen sie '
+     'schnell verbreiten. Beleidigungen können strafbar sein und angezeigt werden.'),
     ('Ausgrenzung', 'Cybermobbing',
-     'Wenn du gezielt aus Gruppen, Chats oder Communitys ausgeschlossen wirst.'),
+     'Bei der digitalen Ausgrenzung wird eine Person gezielt aus Online-Gruppen oder '
+     '-Gemeinschaften ausgeschlossen, z.B. aus Klassen- oder Arbeitschats, Messenger-Gruppen oder '
+     'Online-Spielen. Dazu gehört auch, sie bewusst zu ignorieren oder Gerüchte über sie zu '
+     'streuen, damit sich andere von ihr abwenden.'),
     ('Gewaltandrohung', 'Cybermobbing',
-     'Wenn dir online Gewalt angedroht wird, bis hin zu Mord- oder Vergewaltigungsdrohungen.'),
+     'Bei einer Gewaltandrohung wird einer Person oder ihr nahestehenden Menschen körperliche oder '
+     'andere Gewalt angekündigt, z.B. per Nachricht, Kommentar oder E-Mail. Auch wenn die Drohung '
+     'nicht umgesetzt wird, kann sie Betroffene stark verängstigen und einschüchtern. Drohungen '
+     'sollten gesichert (z.B. per Screenshot) und können angezeigt werden.'),
     ('Shitstorm', 'Cybermobbing',
-     'Wenn sehr viele Menschen in kurzer Zeit Hass und Beleidigungen gegen dich richten.'),
+     'Ein Shitstorm ist eine Welle massenhafter, oft aggressiver und beleidigender Kommentare und '
+     'Nachrichten, die sich innerhalb kurzer Zeit gegen eine Person, Gruppe oder Organisation '
+     'richtet. Auslöser ist häufig ein einzelner Post oder eine Aussage. Viele Beteiligte kennen '
+     'den eigentlichen Anlass gar nicht, sondern schließen sich einfach der Masse an.'),
     ('Rassismus', 'Hatespeech',
-     'Abwertung oder Hetze wegen deiner Herkunft, Hautfarbe oder Religion.'),
+     'Rassismus im Netz meint die Abwertung, Ausgrenzung oder Angriffe auf Menschen aufgrund ihrer '
+     '(zugeschriebenen) Herkunft, Hautfarbe, Sprache, Religion oder Kultur. Er zeigt sich z.B. in '
+     'Kommentaren, Memes, Hashtags oder gezielten Angriffen auf Einzelpersonen. Oft werden dabei '
+     'Vorurteile und Stereotype verbreitet, die ganze Gruppen abwerten.'),
     ('Frauenhass', 'Hatespeech',
-     'Abwertung, Hetze oder Drohungen, weil du eine Frau bist (Misogynie, Sexismus).'),
+     'Frauenhass (Misogynie) beschreibt Hass, Abwertung und Gewalt gegen Frauen und Mädchen, weil '
+     'sie Frauen sind. Online äußert sich das z.B. in sexistischen Beleidigungen, '
+     'Vergewaltigungsdrohungen, abwertenden Kommentaren über das Aussehen oder dem Versuch, Frauen '
+     'aus öffentlichen Debatten zu drängen. Besonders häufig betroffen sind Frauen, die sich '
+     'öffentlich äußern, z.B. Politikerinnen, Journalistinnen oder Aktivistinnen.'),
     ('Diskriminierung', 'Hatespeech',
-     'Benachteiligung oder Abwertung wegen eines Merkmals, z. B. Sexualität, Behinderung oder Alter.'),
+     'Diskriminierung meint die Benachteiligung oder Herabsetzung von Menschen aufgrund bestimmter '
+     '(zugeschriebener) Merkmale wie Herkunft, Geschlecht, sexueller Orientierung, '
+     'geschlechtlicher Identität, Religion, Alter oder Behinderung. Im digitalen Raum kann das '
+     'durch abwertende Inhalte, gezielten Ausschluss oder auch durch Algorithmen passieren, die '
+     'bestimmte Gruppen benachteiligen.'),
     ('Entmenschlichung', 'Hatespeech',
-     'Wenn dir dein Wert als Mensch abgesprochen wird, z. B. durch Vergleiche mit Tieren oder Dingen.'),
+     'Bei der Entmenschlichung wird Menschen oder Gruppen ihre Menschlichkeit abgesprochen, z.B. '
+     'durch Vergleiche mit Tieren, Ungeziefer, Krankheiten oder Gegenständen. Entmenschlichende '
+     'Sprache senkt die Hemmschwelle für Gewalt und ist oft ein Baustein gezielter Hetze.'),
     ('Ortung', 'Cyberstalking',
-     'Wenn jemand heimlich deinen Standort verfolgt oder dein Handy überwacht, z. B. mit Spyware oder AirTags.'),
+     'Bei der digitalen Ortung wird der Aufenthaltsort einer Person heimlich verfolgt, z.B. über '
+     'geteilte Standorte, Tracking-Apps, Spionage-Software auf dem Handy (Stalkerware) oder '
+     'versteckte GPS-Tracker. Betroffene merken oft lange nicht, dass sie überwacht werden.'),
     ('Spam', 'Cyberstalking',
-     'Wenn du mit Nachrichten, Anrufen oder Kontaktversuchen überflutet wirst, oft über immer neue Konten.'),
+     'Spam bezeichnet das massenhafte, unerwünschte Zusenden von Nachrichten, Anrufen, E-Mails '
+     'oder Kommentaren. Im Zusammenhang mit Cyberstalking dient das Überfluten dazu, Betroffene '
+     'unter Druck zu setzen, einzuschüchtern und ihnen zu zeigen, dass sie nicht in Ruhe gelassen '
+     'werden.'),
     ('Belästigung', 'Cyberstalking',
-     'Wenn dich jemand gegen deinen Willen immer wieder anschreibt, verfolgt oder bedrängt.'),
+     'Digitale Belästigung meint das wiederholte, unerwünschte Kontaktieren oder Bedrängen einer '
+     'Person, z.B. durch Nachrichten, Kommentare oder Anrufe. Häufig legen Täter*innen neue '
+     'Accounts an, wenn sie blockiert wurden. Die Grenzen der Betroffenen werden dabei bewusst '
+     'ignoriert.'),
     ('Doxxing', 'Datenmissbrauch',
      'Wenn private Daten wie Adresse, Telefonnummer oder Arbeitsort ohne dein Einverständnis veröffentlicht werden.'),
     ('Fake-Profil', 'Datenmissbrauch',
-     'Wenn jemand ein gefälschtes Profil mit deinem Namen oder deinen Bildern anlegt.'),
+     'Ein Fake-Profil ist ein gefälschter Account in sozialen Netzwerken oder auf anderen '
+     'Plattformen. Es wird entweder unter einer erfundenen Identität oder im Namen einer realen '
+     'Person (z.B. mit ihren Fotos und ihrem Namen) angelegt. Fake-Profile werden genutzt, um '
+     'andere zu täuschen, Kontakt zu erschleichen, Betroffene in Verruf zu bringen oder Hass zu '
+     'verbreiten.'),
     ('Phishing', 'Datenmissbrauch',
-     'Wenn jemand dich mit gefälschten Links oder Nachrichten dazu bringt, Passwörter oder Daten preiszugeben.'),
+     'Beim Phishing versuchen Täter*innen, über gefälschte E-Mails, SMS, Nachrichten oder '
+     'Webseiten an persönliche Daten wie Passwörter, Zugangs- oder Bankdaten zu kommen. Die '
+     'Nachrichten wirken oft täuschend echt, z.B. als kämen sie von der Bank, einem Paketdienst '
+     'oder einer Plattform.'),
     ('Identitätsmissbrauch', 'Datenmissbrauch',
-     'Wenn sich jemand als dich ausgibt, z. B. in deinem Namen schreibt, bestellt oder Verträge abschließt.'),
+     'Beim Identitätsmissbrauch nutzt jemand die persönlichen Daten einer anderen Person, um in '
+     'ihrem Namen aufzutreten, z.B. um Accounts anzulegen, Waren zu bestellen, Verträge '
+     'abzuschließen oder Nachrichten zu verschicken. Betroffene können dadurch finanziellen '
+     'Schaden erleiden und ihr Ruf kann beschädigt werden.'),
     ('Bildbasierte Gewalt', 'Bildmissbrauch',
-     'Wenn intime Bilder oder Videos von dir ohne dein Einverständnis gemacht oder geteilt werden. '
-     'Auch ungewollt zugeschickte sexuelle Bilder, zum Beispiel Dickpics.'),
+     'Bildbasierte (sexualisierte) Gewalt meint das Aufnehmen, Verbreiten oder das Drohen mit der '
+     'Verbreitung intimer Bilder oder Videos ohne Einverständnis der abgebildeten Person. Dazu '
+     'zählen z.B. heimliche Aufnahmen, das Weiterleiten von Nacktbildern nach einer Trennung oder '
+     'gefälschte Nacktbilder. Statt "Revenge Porn" wird heute meist von bildbasierter '
+     'sexualisierter Gewalt gesprochen, weil der Begriff den Betroffenen keine Mitschuld '
+     'unterstellt.'),
     ('Deepfakes', 'Bildmissbrauch',
      'Mit KI gefälschte Bilder oder Videos, die dich in Situationen zeigen, die nie passiert sind.'),
     ('Face-Swap', 'Bildmissbrauch',
-     'Wenn dein Gesicht in andere Bilder oder Videos montiert wird, z. B. in pornografisches Material.'),
+     'Beim Face-Swap wird das Gesicht einer Person per App oder KI in ein anderes Bild oder Video '
+     'eingesetzt. Was als Spaß-Filter bekannt ist, wird auch missbraucht, um Menschen in '
+     'Situationen zu zeigen, in denen sie nie waren, z.B. in pornografischen Inhalten. Face-Swaps '
+     'sind eine Form von Deep Fakes.'),
     ('Sextortion', 'Sexualisierte Gewalt',
-     'Wenn dich jemand mit intimen Bildern oder Videos erpresst, z. B. um Geld oder weitere Bilder zu bekommen.'),
+     'Sextortion setzt sich aus "Sex" und "Extortion" (Erpressung) zusammen. Täter*innen erpressen '
+     'Betroffene mit intimen Bildern oder Videos, die sie vorher erschlichen, heimlich aufgenommen '
+     'oder gefälscht haben. Sie drohen mit der Veröffentlichung, wenn kein Geld gezahlt wird oder '
+     'keine weiteren Aufnahmen geschickt werden.'),
     ('Romance Scam', 'Sexualisierte Gewalt',
-     'Wenn dir jemand online Liebe vortäuscht, um dich emotional abhängig zu machen und auszunutzen.'),
+     'Beim Romance Scam (Liebesbetrug) täuschen Täter*innen über Fake-Profile auf '
+     'Dating-Plattformen oder in sozialen Netzwerken eine Liebesbeziehung vor. Wenn genug '
+     'Vertrauen da ist, bitten sie unter Vorwänden um Geld oder erschleichen intime Bilder, mit '
+     'denen sie die Betroffenen später erpressen können.'),
     ('Cybergrooming', 'Sexualisierte Gewalt',
-     'Wenn Erwachsene online gezielt Kontakt zu Kindern oder Jugendlichen aufnehmen, Vertrauen aufbauen '
-     'und sie sexuell manipulieren oder missbrauchen wollen.')
+     'Beim Cybergrooming nehmen Erwachsene über soziale Netzwerke, Messenger oder Online-Spiele '
+     'gezielt Kontakt zu Kindern und Jugendlichen auf, um Vertrauen aufzubauen und sie sexuell zu '
+     'missbrauchen, online oder bei einem Treffen. Täter*innen geben sich dabei oft als '
+     'Gleichaltrige aus. Cybergrooming ist in Deutschland strafbar.')
 ) AS v(name, parent, description)
 JOIN category p ON p.name = v.parent AND p.parent_id IS NULL
 ON CONFLICT DO NOTHING;
