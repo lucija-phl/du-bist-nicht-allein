@@ -797,17 +797,22 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
   /**
    * Gewaltform oeffnen (Link im Popup, Legende).
-   * keep: Untergruppierung und Hervorhebung von Ebene 2 mitnehmen (Legende). Gruppiert man darin
-   * nach Gewaltform, geht das in einer Gewaltform nicht: dann "keine". Eine hervorgehobene Gruppe,
-   * die es in der neuen Gewaltform nicht gibt, ist einfach nicht hervorgehoben.
+   * keep (Legende): die aktuelle Gruppierung mitnehmen, nur fuer die gewaehlte Gewaltform:
+   * - auf Ebene 2: Untergruppierung und Hervorhebung bleiben (eine hervorgehobene Gruppe, die es
+   *   in der neuen Gewaltform nicht gibt, ist einfach nicht hervorgehoben)
+   * - auf Ebene 1, z. B. nach Zeitraum: die Gewaltform wird darin nach Zeitraum gruppiert
+   * Nach Gewaltform gruppieren geht innerhalb einer Gewaltform nicht: dann "keine".
    */
   protected showCategory(category: string, keep = false): void {
     const c = this.categoryClusters().find((x) => x.key === categoryKey(category));
     if (!c) return;
-    const stay = keep && !!this.selection() && this.group2() !== 'gewaltform';
+    const inner: Group2Key = !keep ? 'keine' : this.selection() ? this.group2() : this.group1();
+    const keepHighlight = keep && !!this.selection();
     this.selected.set(null);
     this.group1.set('gewaltform');
-    this.openCluster(c, stay);
+    this.openCluster(c, keepHighlight);
+    this.group2.set(inner === 'gewaltform' ? 'keine' : inner);
+    this.writeUrl(false);
   }
 
   /** true = diese Gewaltform ist gerade geoeffnet (Ebene 2) */

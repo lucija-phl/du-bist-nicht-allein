@@ -338,6 +338,31 @@ describe('App', () => {
     expect(location.search).toBe('?auswahl=bildmissbrauch');
   });
 
+  it('should keep a grouping from the overview when choosing a violence type in the legend', async () => {
+    const { fixture, el } = await render();
+    const item = (name: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.legend .legend-item')).find((b) => b.textContent?.includes(name))!;
+    radio(el, '.grouping', 'Zeitraum').click();
+    fixture.detectChanges();
+    // "dauert noch an" und der eine Zeitraum aus OPTIONS
+    const reqs = http.match((r) => r.url.endsWith('/stories/cloud'));
+    reqs.forEach((r, i) => r.flush(i === 0 ? points([1, 2, 200]) : points([3, 201, 202])));
+    await fixture.whenStable();
+
+    item('Datenmissbrauch').click();
+    await fixture.whenStable();
+    // nur Datenmissbrauch, weiter nach Zeitraum gruppiert (Anteile an deren 6 Geschichten)
+    expect(el.querySelector('.crumbs .current')?.textContent).toBe('Gewaltform: Datenmissbrauch');
+    expect(location.search).toBe('?auswahl=datenmissbrauch&gruppe2=zeitraum');
+    expect(labels(el)).toEqual(['dauert noch an · 17 %', '<1 Monat · 33 %', 'keine Angabe · 50 %']);
+
+    // Zurueck fuehrt wieder zur Uebersicht nach Zeitraum
+    el.querySelector<HTMLButtonElement>('.crumbs .back')!.click();
+    await popstate();
+    await fixture.whenStable();
+    expect(location.search).toBe('?gruppe=zeitraum');
+  });
+
   it('should group by subcategory without extra requests and only show the own subcategories inside a violence type', async () => {
     const { fixture, el } = await render();
     radio(el, '.grouping', 'Unterkategorie').click();
