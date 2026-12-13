@@ -22,33 +22,6 @@
   }
 }
 
-.number-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 84px;
-  font-size: 30px;
-  font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-
-  .number {
-    white-space: nowrap;
-  }
-
-  &:hover .number-name {
-    text-decoration: underline;
-    text-underline-offset: 6px;
-  }
-
-  @media (max-width: $mobile) {
-    min-height: 64px;
-    font-size: 20px;
-  }
-}
-
 // ---------- Beratung: Filter nach Kategorie ----------
 
 .chips {

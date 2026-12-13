@@ -22,16 +22,6 @@ export class Help {
   readonly light = input(false);
   private readonly api = inject(Api);
 
-  /**
-   * Die wichtigsten Nummern, die rund um die Uhr erreichbar sind. Bleiben fest im Frontend:
-   * sie sollen auch ohne Backend funktionieren. Alle weiteren Stellen stehen in den Karten darunter.
-   */
-  protected readonly hotlines = [
-    { name: 'Polizei-Notruf', number: '110', tel: '110' },
-    { name: 'TelefonSeelsorge', number: '0800 111 0 111', tel: '08001110111' },
-    { name: 'Hilfetelefon Gewalt gegen Frauen', number: '116 016', tel: '116016' },
-  ];
-
   /** alle Beratungsangebote aus der Datenbank, mit ihren Kategorien */
   protected readonly offers = signal<OfferCard[]>([]);
   /** Kategorien, nach denen man filtern kann (Hauptkategorien ohne "Sonstige") */

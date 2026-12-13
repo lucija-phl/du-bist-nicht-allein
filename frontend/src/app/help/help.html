@@ -4,26 +4,12 @@
   </div>
 
   <div class="block">
-    <h3>Rund um die Uhr erreichbar</h3>
-    <ul class="list">
-      @for (h of hotlines; track h.tel) {
-        <li>
-          <a class="number-row" [href]="'tel:' + h.tel">
-            <span class="number-name">{{ h.name }}</span>
-            <span class="number">{{ h.number }}</span>
-          </a>
-        </li>
-      }
-    </ul>
-  </div>
-
-  <div class="block">
     <div class="block-header">
       <h3>Beratung und Unterstützung</h3>
       <p class="lead muted">Stellen, die dir zuhören, beraten und helfen, Inhalte melden oder entfernen zu lassen. Alle sind extern und kostenlos.</p>
     </div>
     @if (loadFailed()) {
-      <p class="small muted">Die Beratungsangebote konnten gerade nicht geladen werden. Die Nummern oben erreichst du immer.</p>
+      <p class="small muted">Die Beratungsangebote konnten gerade nicht geladen werden. Bitte versuche es später noch einmal.</p>
     }
     @if (categories().length) {
       <div class="chips" role="group" aria-label="Nach Kategorie filtern">

@@ -173,11 +173,10 @@ describe('App', () => {
     expect(el.querySelector('.offer-body')).toBeNull();
   });
 
-  it('should show only the most important hotlines', async () => {
+  it('should not show a separate hotline list on the help page', async () => {
     const { el } = await render();
-    const rows = Array.from(el.querySelectorAll<HTMLAnchorElement>('.help .number-row'));
-    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['tel:110', 'tel:08001110111', 'tel:116016']);
-    expect(el.querySelector('.help h3')?.textContent).toBe('Rund um die Uhr erreichbar');
+    expect(el.querySelector('.help .number-row')).toBeNull();
+    expect(el.querySelector('.help h3')?.textContent).toBe('Beratung und Unterstützung');
   });
 
   it('should split off the first sentence of a help offer', () => {
