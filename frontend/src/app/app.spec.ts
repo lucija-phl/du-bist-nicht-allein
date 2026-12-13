@@ -176,7 +176,7 @@ describe('App', () => {
   it('should not show a separate hotline list on the help page', async () => {
     const { el } = await render();
     expect(el.querySelector('.help .number-row')).toBeNull();
-    expect(el.querySelector('.help h3')?.textContent).toBe('Beratung und Unterstützung');
+    expect(el.querySelector('.help h3')).toBeNull();
   });
 
   it('should split off the first sentence of a help offer', () => {

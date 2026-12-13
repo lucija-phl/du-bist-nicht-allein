@@ -11,22 +11,6 @@
   width: 100%;
 }
 
-.block-header {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 20px;
-
-  h3 {
-    letter-spacing: -0.04em;
-  }
-
-  .lead {
-    max-width: 540px;
-    line-height: 1.55;
-  }
-}
-
 // ---------- Beratung: Filter nach Kategorie ----------
 
 .chips {
