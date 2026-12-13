@@ -563,11 +563,11 @@ describe('App', () => {
     expect(labels(el)).toEqual(['Bildmissbrauch']);
   });
 
-  it('should have no single filters or story lists, but reset the view to the start', async () => {
+  it('should have no single filters, start with the cloud and reset the view to the start', async () => {
     const { fixture, el } = await render();
     expect(el.querySelector('.filters')).toBeNull();
-    expect(el.querySelector('.view-toggle')).toBeNull();
-    expect(el.querySelector('app-story-cloud .list')).toBeNull();
+    // Start ist die Wolke, die Liste gibt es erst nach dem Umschalten
+    expect(el.querySelector('app-story-list')).toBeNull();
     // in der Startansicht gibt es nichts zurueckzusetzen
     expect(el.querySelector('.grouping-bar .filters-reset')).toBeNull();
 
@@ -632,6 +632,120 @@ describe('App', () => {
     expect(label(el, 'Bildbasierte Gewalt').getAttribute('aria-pressed')).toBe('true');
   });
 
+  describe('list view', () => {
+    /** Textanfaenge wie vom Backend: neueste zuerst; Geschichte 1 ist gekuerzt */
+    const summaries = () =>
+      [...CLOUD].reverse().map((p) => ({
+        id: p.id,
+        preview: p.id === 1 ? 'Ein persönliches Bild wurde …' : `Geschichte ${p.id}`,
+        created_on: p.created_on,
+        categories: p.categories,
+        subcategories: p.subcategories,
+        platforms: [],
+      }));
+    const switchTo = async (fixture: ComponentFixture<App>, el: HTMLElement, view: 'Wolke' | 'Liste') => {
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.view-switch button')).find((b) => b.textContent?.trim() === view)!.click();
+      await fixture.whenStable();
+    };
+    /** Anfrage der Liste (100 je Seite) beantworten */
+    const serveList = () => {
+      const reqs = http.match((r) => r.url.endsWith('/stories') && r.params.get('limit') === '100');
+      expect(reqs.length).toBe(1);
+      reqs[0].flush({ items: summaries(), total: CLOUD.length, limit: 100, offset: 0 });
+    };
+    const sections = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('.list-section')).map((s) => [
+        s.querySelector('.list-heading')?.textContent?.trim().replace(/\s+/g, ' ') ?? null,
+        s.querySelectorAll('.story').length,
+        s.querySelector('.list-more')?.textContent?.trim() ?? null,
+      ]);
+
+    it('should show the groups of the cloud as a list and open a group', async () => {
+      const { fixture, el } = await render();
+      await switchTo(fixture, el, 'Liste');
+      expect(location.search).toBe('?ansicht=liste');
+      expect(el.querySelector('.stage-wrap')?.classList).toContain('as-list');
+      expect(el.querySelector('app-story-list .list-notice')?.textContent).toContain('werden geladen');
+      serveList();
+      await fixture.whenStable();
+
+      // Uebersicht: je Gewaltform die 3 neuesten, "Alle ansehen" nur wenn es mehr gibt
+      expect(sections(el)).toEqual([
+        ['Hatespeech 1 Geschichte', 1, null],
+        ['Datenmissbrauch 6 Geschichten', 3, 'Alle 6 ansehen →'],
+        ['Bildmissbrauch 25 Geschichten', 3, 'Alle 25 ansehen →'],
+      ]);
+      // Karte: Datum, Schlagwoerter, Textanfang; neueste zuerst
+      const first = el.querySelector('.list-section:nth-child(3) .story')!;
+      expect(first.querySelector('.story-date')?.textContent?.trim()).toBe('01.12.2026');
+      expect(Array.from(first.querySelectorAll('.tag')).map((t) => t.textContent?.trim())).toEqual(['Bildmissbrauch', 'Bildbasierte Gewalt']);
+      expect(first.querySelector('.story-text')?.textContent).toBe('Geschichte 25');
+
+      // "Alle ansehen": Gruppe oeffnen wie in der Wolke, mit Erklaerungs-Karte
+      el.querySelectorAll<HTMLButtonElement>('.list-more')[1].click();
+      await fixture.whenStable();
+      expect(location.search).toBe('?auswahl=bildmissbrauch&ansicht=liste');
+      expect(el.querySelector('.crumbs .current')?.textContent).toContain('Gewaltform: Bildmissbrauch');
+      expect(el.querySelector('.info .info-title')?.textContent?.trim()).toBe('Bildmissbrauch');
+      expect(sections(el)).toEqual([[null, 20, 'Mehr laden (5 weitere)']]);
+      el.querySelector<HTMLButtonElement>('.list-more')!.click();
+      await fixture.whenStable();
+      expect(sections(el)).toEqual([[null, 25, null]]);
+
+      // Unterkategorie in der Erklaerungs-Karte: nur deren Geschichten
+      el.querySelector<HTMLButtonElement>('.info-sub:not(:disabled)')!.click();
+      await fixture.whenStable();
+      expect(sections(el)).toEqual([['Bildbasierte Gewalt · 100 % 25 Geschichten', 20, 'Mehr laden (5 weitere)']]);
+
+      // zurueck zur Wolke: Gruppierung und Auswahl bleiben
+      await switchTo(fixture, el, 'Wolke');
+      expect(location.search).toBe('?auswahl=bildmissbrauch&gruppe2=unterkategorie');
+      expect(el.querySelector('app-story-list')).toBeNull();
+      expect(el.querySelector('.crumbs .current')?.textContent).toContain('Gewaltform: Bildmissbrauch');
+      // die Textanfaenge bleiben geladen: kein neuer Abruf beim naechsten Umschalten
+      await switchTo(fixture, el, 'Liste');
+      expect(http.match((r) => r.url.endsWith('/stories') && r.params.get('limit') === '100').length).toBe(0);
+    });
+
+    it('should read a whole story in the list and open its tags', async () => {
+      const { fixture, el } = await render();
+      await switchTo(fixture, el, 'Liste');
+      serveList();
+      await fixture.whenStable();
+
+      // Geschichte 1 (gekuerzt) aufklappen: der ganze Text wird nachgeladen
+      el.querySelectorAll<HTMLButtonElement>('.list-more')[1].click();
+      await fixture.whenStable();
+      el.querySelector<HTMLButtonElement>('.list-more')!.click();
+      await fixture.whenStable();
+      const story = () => Array.from(el.querySelectorAll('.story')).find((s) => s.textContent?.includes('Ein persönliches Bild'))!;
+      const toggle = story().querySelector<HTMLButtonElement>('.story-toggle')!;
+      expect(toggle.textContent?.trim()).toBe('Weiterlesen');
+      toggle.click();
+      expectOne(http, 'GET', '/stories/1').flush({
+        id: 1, text: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben.', created_on: '2026-12-01',
+        gender: null, age_group: null, perpetrator_relation: null, only_digital: true, ongoing: true,
+        time_since: null, frequency: 'täglich', categories: ['Bildmissbrauch'],
+        subcategories: ['Bildbasierte Gewalt'], platforms: ['Instagram'], help: [],
+      });
+      await fixture.whenStable();
+      expect(story().querySelector('.story-toggle')?.getAttribute('aria-expanded')).toBe('true');
+      // Screenreader bekommen den ganzen Text; sichtbar steht der Anfang, der Rest wird getippt (Klick: ganz)
+      expect(story().querySelector('.sr-only')?.textContent).toContain('ohne mein Einverständnis');
+      expect(story().querySelector('.story-text')?.textContent).toContain('Ein persönliches Bild wurde');
+      story().querySelector<HTMLElement>('.story-text')!.click();
+      await fixture.whenStable();
+      expect(story().querySelector('.story-text')?.textContent).toBe('Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben.');
+      expect(story().querySelector('.story-facts')?.textContent).toContain('dauert noch an · täglich · Instagram');
+
+      // Schlagwort Unterkategorie: in der Gewaltform nach Unterkategorie, sie hervorgehoben
+      Array.from(story().querySelectorAll<HTMLButtonElement>('.tag')).find((t) => t.textContent?.includes('Bildbasierte Gewalt'))!.click();
+      await fixture.whenStable();
+      expect(location.search).toBe('?auswahl=bildmissbrauch&gruppe2=unterkategorie&ansicht=liste');
+      expect(sections(el)[0][0]).toBe('Bildbasierte Gewalt · 100 % 25 Geschichten');
+    });
+  });
+
   it('should show marked examples when the server is not reachable', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -642,6 +756,13 @@ describe('App', () => {
     expect(el.querySelector('.toolbar .notice')?.textContent).toContain('erfundene Beispiele');
     // Beispiele sind nicht gruppierbar
     expect(el.querySelector('.grouping')).toBeNull();
+
+    // auch als Liste, ohne Anfrage an den Server; als Beispiel gekennzeichnet
+    el.querySelectorAll<HTMLButtonElement>('.view-switch button')[1].click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('.list-section').length).toBe(7);
+    expect(el.querySelector('.story-date')?.textContent?.trim()).toBe('Erfundenes Beispiel');
+    expect(el.querySelector('.story-toggle')).toBeNull();
   });
 
   it('should walk through the share dialog and submit the story', async () => {

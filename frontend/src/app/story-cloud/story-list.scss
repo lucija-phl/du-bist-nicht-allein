@@ -1,0 +1,211 @@
+$mobile: 900px;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.list-notice {
+  margin: 40px 0;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+// ---------- Abschnitte ----------
+
+.list-section + .list-section {
+  margin-top: 48px;
+}
+
+.list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.list-count {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.list-items {
+  display: grid;
+  // Uebersicht: Karten nebeneinander; in einer Gruppe untereinander mit voller Breite lesbar
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// ---------- Karte je Geschichte (Look wie die Erklaerungs-Karte) ----------
+
+.story {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 100%;
+  padding: 18px 20px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-background) 85%, transparent);
+  animation: fade-in 600ms ease both;
+
+  &.open {
+    border-color: var(--text-muted);
+  }
+}
+
+// aufgeklappt: ganze Breite der Liste
+li:has(.story.open) {
+  grid-column: 1 / -1;
+}
+
+.story-date {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.story-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+// Schlagwort als Pill, in der Farbe der Gewaltform umrandet (wie die Unterkategorien der Erklaerungs-Karte)
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--tag-color);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms ease;
+
+  &.main {
+    font-weight: 600;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, var(--tag-color) 15%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: $mobile) {
+    min-height: 36px;
+  }
+}
+
+// Worte der Person, die die Geschichte geteilt hat: kursiv wie in der Karte der Wolke
+.story-text {
+  margin: 0;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.6;
+  white-space: pre-line; // Absaetze aus dem Formular behalten
+
+  // Textanfang: hoechstens 3 Zeilen
+  &.preview {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+}
+
+.story-full {
+  max-width: 68ch; // lange Texte bleiben gut lesbar
+}
+
+.story-facts {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+// ---------- Knoepfe wie Text ----------
+
+.story-toggle,
+.list-more {
+  min-height: 40px;
+  margin-top: auto;
+  padding: 8px 0 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration-color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+}
+
+.list-more {
+  margin-top: 14px;
+  padding: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story {
+    animation: none;
+  }
+}

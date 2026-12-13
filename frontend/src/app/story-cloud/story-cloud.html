@@ -22,7 +22,11 @@
           @if (stories().length) {
             <!-- zweiter Satz nur, wenn eine Geschichte gerade wirklich in mehreren Clustern steht -->
             <span class="notice">
-              Jeder Punkt ist eine Geschichte. Wähle eine Gruppe, um sie genauer anzusehen.
+              @if (view() === 'liste') {
+                Wähle eine Gruppe, um alle ihre Geschichten zu lesen.
+              } @else {
+                Jeder Punkt ist eine Geschichte. Wähle eine Gruppe, um sie genauer anzusehen.
+              }
               @if (multiHint()) {
                 Geschichten können mehreren Gruppen zugeordnet sein.
               }
@@ -36,8 +40,8 @@
   </div>
 </div>
 
-<!-- Gruppieren nach: auf Ebene 1 eine Dimension, auf Ebene 2 "keine" oder eine andere -->
-@if (canGroup() || changed()) {
+<!-- Gruppieren nach: auf Ebene 1 eine Dimension, auf Ebene 2 "keine" oder eine andere; rechts Wolke/Liste -->
+@if (source() !== 'loading') {
   <div class="grouping-bar">
     @if (canGroup()) {
       <fieldset class="grouping">
@@ -61,10 +65,17 @@
         }
       </fieldset>
     }
-    @if (changed()) {
-      <!-- zurueck zur Startansicht (Gewaltform, keine Auswahl) -->
-      <button type="button" class="filters-reset" (click)="reset()">Filter zurücksetzen</button>
-    }
+    <div class="bar-end">
+      @if (changed()) {
+        <!-- zurueck zur Startansicht (Gewaltform, keine Auswahl) -->
+        <button type="button" class="filters-reset" (click)="reset()">Filter zurücksetzen</button>
+      }
+      <!-- Ansicht: dieselben Gruppen als Punktwolke oder als Liste -->
+      <div class="view-switch" role="group" aria-label="Ansicht">
+        <button type="button" [attr.aria-pressed]="view() === 'wolke'" (click)="setView('wolke')">Wolke</button>
+        <button type="button" [attr.aria-pressed]="view() === 'liste'" (click)="setView('liste')">Liste</button>
+      </div>
+    </div>
   </div>
 }
 
@@ -72,7 +83,7 @@
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
 
 <!-- Wolke und (auf Ebene 2 einer Gewaltform) rechts die Spalte mit Titel, Unterkategorien und Erklaerung -->
-<div class="stage-wrap">
+<div class="stage-wrap" [class.as-list]="view() === 'liste'">
 <div
   class="stage"
   #stage
@@ -152,6 +163,15 @@
         </div>
       </div>
     </aside>
+}
+@if (view() === 'liste') {
+  <app-story-list
+    [sections]="listSections()"
+    [examples]="source() === 'examples' ? stories() : null"
+    [options]="options()"
+    [color]="colorOf"
+    (openGroup)="listOpen($event)"
+    (tagClicked)="listTag($event)" />
 }
 @if (selected(); as s) {
   <!-- Geschichten-Karte im Look der Erklaerungs-Karte: Datum, Schlagwoerter, Text Buchstabe fuer Buchstabe -->

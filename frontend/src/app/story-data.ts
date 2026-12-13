@@ -6,7 +6,7 @@
  * gezeigt, wenn das Backend nicht erreichbar ist, und sind dann als Beispiel gekennzeichnet.
  */
 
-import { CloudPoint } from './api';
+import { CloudPoint, StoryDetail } from './api';
 
 export interface Story {
   id: number;
@@ -84,6 +84,16 @@ export function categoryRgb(name: string, light: boolean): string {
 /** Farbe einer Oberkategorie als CSS-Wert */
 export function categoryColor(name: string, light: boolean): string {
   return `rgb(${categoryRgb(name, light)})`;
+}
+
+/** Kurze Angaben zu einer Geschichte (Zeitraum, Haeufigkeit, analog, Plattformen) */
+export function storyFacts(d: StoryDetail): string[] {
+  return [
+    d.ongoing === true ? 'dauert noch an' : d.time_since ? `liegt ${d.time_since} zurück` : null,
+    d.frequency,
+    d.only_digital === false ? 'auch analoge Gewalt' : null,
+    d.platforms.length ? d.platforms.join(', ') : null,
+  ].filter((f): f is string => !!f);
 }
 
 /** Datum aus dem Backend (YYYY-MM-DD) deutsch anzeigen */

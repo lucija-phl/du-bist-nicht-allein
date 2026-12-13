@@ -17,16 +17,26 @@ import {
 } from '@angular/core';
 import { Observable, Subscription, forkJoin, map } from 'rxjs';
 import {
-  Story, CLOUD_CATEGORIES, generateStories, categoryColor, categoryRgb, formatDate, storiesFromApi,
+  Story, CLOUD_CATEGORIES, generateStories, categoryColor, categoryRgb, formatDate, storiesFromApi, storyFacts,
 } from '../story-data';
 import { GLOW_SHARE, shimmer, drawGlow } from '../glow';
 import { Api, CloudFilters, CloudPoint, Options, StoryDetail } from '../api';
 import {
   Cluster, DIMENSIONS, DimKey, Group2Key, LOCAL_DIMS, MULTI_VALUE, ONGOING_VALUE,
-  buildClusters, categoryKey, dimensionValues, groupsOf, percent, storyOrder, subcategoryValues,
-  valuesFromOptions,
+  StoryTag, buildClusters, categoryKey, dimensionValues, groupsOf, percent, storyOrder, storyTagsFor,
+  subcategoryValues, valuesFromOptions,
 } from './cloud-groups';
 import { ColorBlob, Point3, categoryPosition, colorBlobs, gridPositions } from './cloud-layout';
+import { ListSection, StoryListView } from './story-list';
+import { Typewriter, prefersReducedMotion } from './typewriter';
+
+/** Ansicht: Punktwolke oder Liste (beide zeigen dieselben Gruppen) */
+type View = 'wolke' | 'liste';
+
+/** Liste: so viele Geschichten je Gruppe in der Uebersicht, in einer Gruppe und je Untergruppe */
+const LIST_OVERVIEW = 3;
+const LIST_SINGLE = 20;
+const LIST_SUBGROUP = 6;
 
 /** Ladezustand der Geschichten: laden, echte Daten oder Beispiele (Backend nicht erreichbar) */
 type Source = 'loading' | 'live' | 'examples';
@@ -149,6 +159,7 @@ const DIM_PARAM: Partial<Record<DimKey, keyof CloudFilters>> = {
   selector: 'app-story-cloud',
   templateUrl: './story-cloud.html',
   styleUrl: './story-cloud.scss',
+  imports: [StoryListView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'onEscape()' },
 })
@@ -326,14 +337,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     if (!s) return [];
     const cats = this.categoriesById().get(s.id) ?? [s.category];
     const subs = this.subcategoriesById().get(s.id) ?? s.subcategories;
-    const parents = this.subParent();
-    const keyOf = new Map(subcategoryValues(this.options()).map((v) => [v.label, v.key]));
-    return cats.flatMap((category) => [
-      { kind: 'category' as const, label: category, category, key: categoryKey(category) },
-      ...subs
-        .filter((sub) => parents.get(keyOf.get(sub) ?? '') === category)
-        .map((sub) => ({ kind: 'sub' as const, label: sub, category, key: keyOf.get(sub)! })),
-    ]);
+    return storyTagsFor(cats, subs, this.options());
   });
 
   /** Text der Geschichte, sobald er gezeigt werden darf (geladen und ggf. aufgedeckt) */
@@ -343,8 +347,8 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     return this.detail()?.text ?? (s.example ? s.text : null);
   });
   /** bisher sichtbarer Teil des Textes (Buchstabe fuer Buchstabe) */
-  protected readonly storyTyped = signal('');
-  private storyTimer?: ReturnType<typeof setInterval>;
+  private readonly storyTyper = new Typewriter(() => this.reducedMotion || prefersReducedMotion());
+  protected readonly storyTyped = this.storyTyper.typed;
 
   /** angezeigte Textebenen (waehrend der Ueberblendung zwei uebereinander) */
   protected readonly textLayers = signal<{ id: number; key: string; heading: string | null; text: string; leaving: boolean }[]>([]);
@@ -387,6 +391,87 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     return this.level2Clusters()?.find((c) => c.key === key) ?? null;
   });
 
+  // ---------- Liste ----------
+
+  protected readonly view = signal<View>('wolke');
+  /** zuletzt berechnete Ansicht (bleibt stehen, waehrend eine neue Gruppierung laedt) */
+  private readonly listScene = signal<Scene | null>(null);
+  /** Farbe einer Gewaltform als Funktion (fuer die Liste) */
+  protected readonly colorOf = (category: string) => this.color(category);
+
+  /**
+   * Abschnitte der Liste, genau die Gruppen der Wolke:
+   * - Uebersicht: je Gruppe die neuesten Geschichten und "Alle ansehen"
+   * - in einer Gruppe: alle (mit "Mehr laden"), bei Untergruppen je Untergruppe ein Abschnitt;
+   *   eine hervorgehobene Untergruppe zeigt nur ihre Geschichten
+   */
+  protected readonly listSections = computed<ListSection[]>(() => {
+    const scene = this.listScene();
+    if (!scene) return [];
+    const active = this.activeCluster();
+    const prefix = `${scene.level}-${this.group1()}-${active?.key ?? ''}-${scene.dim}`;
+    const total = scene.level === 1 ? this.allIds().length : (active?.ids.length ?? 0);
+    const dim = scene.level === 1 ? this.group1() : scene.dim;
+    const section = (c: Cluster, heading: boolean, limit: number): ListSection => ({
+      key: `${prefix}-${c.key}`,
+      cluster: c.key,
+      heading: heading ? this.listHeading(c, dim, total) : null,
+      color: heading && dim !== 'keine' ? this.singleColor(dim, c) : null,
+      ids: c.ids,
+      limit,
+      openable: scene.level === 1,
+    });
+    if (scene.level === 1) return scene.clusters.map((c) => section(c, true, LIST_OVERVIEW));
+    if (scene.dim === 'keine') return scene.clusters.map((c) => section(c, false, LIST_SINGLE));
+    const hi = this.highlighted();
+    if (hi) return [section(hi, true, LIST_SINGLE)];
+    return scene.clusters.map((c) => section(c, true, LIST_SUBGROUP));
+  });
+
+  /** Ueberschrift eines Abschnitts: wie das Label in der Wolke (ausser Gewaltform mit Anteil) */
+  private listHeading(c: Cluster, dim: Group2Key, total: number): string {
+    if (dim === 'gewaltform' || dim === 'keine') return c.label;
+    return `${c.label} · ${percent(c.ids.length, total)}`;
+  }
+
+  /** Farbe eines Clusters, wenn es genau zu einer Gewaltform gehoert */
+  private singleColor(dim: DimKey, c: Cluster): string | null {
+    const keys = this.clusterColors(dim, c);
+    if (!keys || keys.size !== 1) return null;
+    const cat = CLOUD_CATEGORIES.find((x) => keys.has(categoryKey(x.name)));
+    return cat ? this.color(cat.name) : null;
+  }
+
+  /** Wechsel zwischen Wolke und Liste (Gruppierung und Auswahl bleiben) */
+  protected setView(view: View): void {
+    if (this.view() === view) return;
+    this.selected.set(null);
+    this.keyStory.set(null);
+    this.view.set(view);
+    this.writeUrl(false);
+    this.announce(view === 'liste' ? 'Listenansicht.' : 'Wolkenansicht.');
+    this.start();
+  }
+
+  /** "Alle ansehen" in der Liste: Gruppe oeffnen wie ein Klick in der Wolke */
+  protected listOpen(key: string): void {
+    const c = this.level1Clusters()?.find((x) => x.key === key);
+    if (c) this.openCluster(c);
+    this.scrollToList();
+  }
+
+  /** Schlagwort in der Liste: wie in der Karte der Wolke, danach nach oben zur Liste */
+  protected listTag(tag: StoryTag): void {
+    this.tagClicked(tag);
+    this.scrollToList();
+  }
+
+  private scrollToList(): void {
+    const el = this.host.nativeElement.querySelector('.stage-wrap') as HTMLElement | null;
+    if (!el || typeof el.scrollIntoView !== 'function') return;
+    if (el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
   /** Cluster je Gewaltform (fuer den Link im Popup) */
   private readonly categoryClusters = computed(() => this.clustersFor('gewaltform', this.allIds()) ?? []);
 
@@ -410,7 +495,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     // Text der Geschichte Buchstabe fuer Buchstabe zeigen
     effect(() => {
       const text = this.storyText();
-      untracked(() => this.typeStory(text));
+      untracked(() => this.storyTyper.run(text));
     });
     // Karte bleibt beim Wechsel stehen: ihre Animationen neu starten (andere Gewaltform: Rahmen
     // waechst und Inhalt blendet ein; anderer Text: nur der Text blendet ein)
@@ -434,7 +519,9 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     effect(() => {
       const scene = this.scene();
       untracked(() => {
-        if (scene) this.applyScene(scene);
+        if (!scene) return;
+        this.listScene.set(scene);
+        this.applyScene(scene);
       });
     });
   }
@@ -585,7 +672,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    clearInterval(this.storyTimer);
+    this.storyTyper.stop();
     clearTimeout(this.fadeTimer);
     this.request?.unsubscribe();
     this.dimRequests.forEach((r) => r.unsubscribe());
@@ -742,10 +829,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     if (!scene) return null;
     // Ebene 2 ohne Untergruppen: das Cluster ist das von Ebene 1
     const dim = scene.layout === 'fill' ? this.group1() : scene.colorDim;
-    const keys = dim ? this.clusterColors(dim, c) : null;
-    if (!keys || keys.size !== 1) return null;
-    const cat = CLOUD_CATEGORIES.find((x) => keys.has(categoryKey(x.name)));
-    return cat ? this.color(cat.name) : null;
+    return dim ? this.singleColor(dim, c) : null;
   }
 
   /**
@@ -861,6 +945,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.selection.set(p.get('auswahl'));
     this.group2.set(g2);
     this.highlight.set(null);
+    this.view.set(p.get('ansicht') === 'liste' ? 'liste' : 'wolke');
   }
 
   /** Zustand in die URL schreiben; push = neuer Eintrag im Verlauf (nur beim Oeffnen von Ebene 2) */
@@ -870,6 +955,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     if (this.group1() !== 'gewaltform') p.set('gruppe', this.group1());
     if (this.selection()) p.set('auswahl', this.selection()!);
     if (this.selection() && this.group2() !== 'keine') p.set('gruppe2', this.group2());
+    if (this.view() === 'liste') p.set('ansicht', 'liste');
 
     const query = p.toString();
     const url = window.location.pathname + (query ? `?${query}` : '') + window.location.hash;
@@ -1103,39 +1189,9 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   /** Datum deutsch anzeigen (fuer das Template) */
   protected readonly formatDate = formatDate;
 
-  /** Zusatzangaben der geoeffneten Geschichte als kurze Liste */
-  /**
-   * Text nach und nach zeigen; lange Texte mit mehreren Zeichen je Schritt, damit es nie laenger als
-   * etwa 4 Sekunden dauert. Reduzierte Bewegung: sofort ganz.
-   */
-  private typeStory(text: string | null): void {
-    clearInterval(this.storyTimer);
-    const instant =
-      !text ||
-      this.reducedMotion ||
-      (typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (instant) {
-      this.storyTyped.set(text ?? '');
-      return;
-    }
-    const step = Math.max(1, Math.ceil(text.length / 250));
-    let n = 0;
-    this.storyTyped.set('');
-    this.storyTimer = setInterval(() => {
-      n = Math.min(text.length, n + step);
-      this.storyTyped.set(text.slice(0, n));
-      if (n >= text.length) clearInterval(this.storyTimer);
-    }, 16);
-  }
-
   /** Klick in den Text: sofort ganz zeigen */
   protected finishTyping(): void {
-    const text = this.storyText();
-    if (!text || this.storyTyped() === text) return;
-    clearInterval(this.storyTimer);
-    this.storyTyped.set(text);
+    this.storyTyper.finish();
   }
 
   /** Datum oben in der Karte (Beispiele haben keins) */
@@ -1146,7 +1202,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   }
 
   /** Schlagwort angeklickt: die Gewaltform oeffnen, bei einer Unterkategorie diese darin hervorheben */
-  protected tagClicked(tag: { kind: 'category' | 'sub'; category: string; key: string; label: string }): void {
+  protected tagClicked(tag: StoryTag): void {
     if (this.legendOpen(tag.category)) this.close();
     else this.showCategory(tag.category);
     if (tag.kind === 'sub' && !(this.group2() === 'unterkategorie' && this.highlight() === tag.key)) {
@@ -1154,14 +1210,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     }
   }
 
-  protected facts(d: StoryDetail): string[] {
-    return [
-      d.ongoing === true ? 'dauert noch an' : d.time_since ? `liegt ${d.time_since} zurück` : null,
-      d.frequency,
-      d.only_digital === false ? 'auch analoge Gewalt' : null,
-      d.platforms.length ? d.platforms.join(', ') : null,
-    ].filter((f): f is string => !!f);
-  }
+  protected readonly facts = storyFacts;
 
   // ---------- Wolken ----------
 

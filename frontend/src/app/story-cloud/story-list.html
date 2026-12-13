@@ -1,0 +1,88 @@
+<!-- Listenansicht: dieselben Gruppen wie die Wolke, je Gruppe ein Abschnitt -->
+@if (failed()) {
+  <p class="list-notice" role="status">Die Geschichten konnten gerade nicht geladen werden.</p>
+} @else if (loading()) {
+  <p class="list-notice" role="status">Geschichten werden geladen …</p>
+} @else {
+  @for (sec of view(); track sec.key) {
+    <section class="list-section" [attr.aria-labelledby]="sec.heading ? 'list-h-' + sec.key : null">
+      @if (sec.heading) {
+        <h3 class="list-heading" [id]="'list-h-' + sec.key">
+          @if (sec.color) {
+            <span class="dot" [style.background]="sec.color"></span>
+          }
+          {{ sec.heading }}
+          <span class="list-count">{{ sec.total }} {{ sec.total === 1 ? 'Geschichte' : 'Geschichten' }}</span>
+        </h3>
+      }
+
+      <ul class="list-items">
+        @for (item of sec.items; track item.id) {
+          <li>
+            <article class="story" [class.open]="openId() === item.id" [attr.aria-label]="'Geschichte vom ' + item.date">
+              <p class="story-date">{{ item.date }}</p>
+
+              <!-- Gewaltformen und Unterkategorien: Klick oeffnet sie -->
+              <div class="story-tags" role="group" aria-label="Schlagwörter dieser Geschichte">
+                @for (tag of item.tags; track tag.kind + tag.label) {
+                  <button
+                    type="button"
+                    class="tag"
+                    [class.main]="tag.kind === 'category'"
+                    [style.--tag-color]="color()(tag.category)"
+                    [attr.aria-label]="(tag.kind === 'category' ? 'Gewaltform ' : 'Unterkategorie ') + tag.label + ' ansehen'"
+                    (click)="tagClicked.emit(tag)">
+                    @if (tag.kind === 'category') {
+                      <span class="dot" [style.background]="color()(tag.category)"></span>
+                    }
+                    {{ tag.label }}
+                  </button>
+                }
+              </div>
+
+              @if (openId() === item.id) {
+                <!-- ganzer Text: sichtbar Buchstabe fuer Buchstabe (Klick zeigt ihn ganz), Screenreader ganz -->
+                <div class="story-full" [id]="'story-' + item.id">
+                  <p class="story-text" aria-hidden="true" (click)="finishTyping()">{{ typed() }}</p>
+                  <p class="sr-only">{{ detail()?.text ?? item.preview }}</p>
+                  @if (detail(); as d) {
+                    @if (facts(d).length) {
+                      <p class="story-facts">{{ facts(d).join(' · ') }}</p>
+                    }
+                  } @else if (detailFailed()) {
+                    <p class="story-facts">Der vollständige Text konnte gerade nicht geladen werden.</p>
+                  }
+                </div>
+              } @else {
+                <p class="story-text preview">{{ item.preview }}</p>
+              }
+
+              @if (item.cut || !item.example) {
+                <button
+                  type="button"
+                  class="story-toggle"
+                  [attr.aria-expanded]="openId() === item.id"
+                  [attr.aria-controls]="openId() === item.id ? 'story-' + item.id : null"
+                  (click)="toggle(item)">
+                  {{ openId() === item.id ? 'Weniger anzeigen' : 'Weiterlesen' }}
+                </button>
+              }
+            </article>
+          </li>
+        }
+      </ul>
+
+      @if (sec.openable && sec.total > sec.items.length) {
+        <button type="button" class="list-more" (click)="openGroup.emit(sec.cluster)">
+          Alle {{ sec.total }} ansehen →
+        </button>
+      } @else if (!sec.openable && sec.rest > 0) {
+        <button type="button" class="list-more" (click)="more(sec.key)">
+          Mehr laden ({{ sec.rest }} weitere)
+        </button>
+      }
+    </section>
+  } @empty {
+    <p class="list-notice">Hier gibt es noch keine Geschichten.</p>
+  }
+}

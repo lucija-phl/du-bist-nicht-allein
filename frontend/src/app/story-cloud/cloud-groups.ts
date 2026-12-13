@@ -169,3 +169,26 @@ export function storyOrder(clusters: Cluster[]): number[] {
 export function groupsOf(id: number, clusters: Cluster[]): string[] {
   return clusters.filter((c) => c.ids.includes(id)).map((c) => c.label);
 }
+
+// ---------- Schlagwoerter einer Geschichte ----------
+
+/** Schlagwort: Gewaltform oder Unterkategorie (mit der Gewaltform, deren Farbe es traegt) */
+export interface StoryTag {
+  kind: 'category' | 'sub';
+  label: string;
+  category: string;
+  key: string;
+}
+
+/** Gewaltformen einer Geschichte, jeweils gefolgt von ihren Unterkategorien */
+export function storyTagsFor(categories: string[], subcategories: string[], options: Options | null): StoryTag[] {
+  const values = subcategoryValues(options);
+  const byLabel = new Map(values.map((v) => [v.label, v]));
+  return categories.flatMap((category) => [
+    { kind: 'category' as const, label: category, category, key: categoryKey(category) },
+    ...subcategories
+      .map((sub) => byLabel.get(sub))
+      .filter((v): v is SubcategoryValue => !!v && v.parent === category)
+      .map((v) => ({ kind: 'sub' as const, label: v.label, category, key: v.key })),
+  ]);
+}
