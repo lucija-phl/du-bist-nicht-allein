@@ -1,14 +1,14 @@
 import { Component, output } from '@angular/core';
 import { scrollToSection } from '../page';
 
-/** Footer with legal links and partner logos */
+/** Footer mit rechtlichen Links und Partner-Logos */
 @Component({
   selector: 'app-footer',
   templateUrl: './footer.html',
   styleUrl: './footer.scss',
 })
 export class Footer {
-  /** Asks the page to show the code of conduct popup */
+  /** Bittet die Seite, das Popup mit dem Code of Conduct zu zeigen */
   readonly showCodeOfConduct = output<void>();
 
   protected readonly scrollToSection = scrollToSection;

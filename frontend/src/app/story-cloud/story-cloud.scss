@@ -16,7 +16,7 @@ $mobile: 900px;
   border-radius: 50%;
 }
 
-// ---------- Toolbar ----------
+// ---------- Werkzeugleiste ----------
 
 .toolbar {
   display: flex;
@@ -84,7 +84,7 @@ $mobile: 900px;
   }
 }
 
-// ---------- Cloud ----------
+// ---------- Wolke ----------
 
 .stage {
   position: relative;
@@ -106,7 +106,7 @@ canvas {
   width: 100%;
   height: 100%;
   cursor: grab;
-  // on touch devices, swiping keeps scrolling the page
+  // auf Touch-Geraeten scrollt Wischen weiter die Seite
   touch-action: pan-y;
 }
 
@@ -141,7 +141,7 @@ canvas {
   }
 }
 
-// ---------- List ----------
+// ---------- Liste ----------
 
 .list-wrap {
   display: flex;
@@ -356,7 +356,7 @@ canvas {
   }
 }
 
-// ---------- Legend ----------
+// ---------- Legende ----------
 
 .legend {
   display: flex;

@@ -2,7 +2,7 @@
   <app-content-warning />
 }
 
-<!-- While the content warning is shown, the page behind it cannot be reached (also not by keyboard) -->
+<!-- Solange die Inhaltswarnung zu sehen ist, ist die Seite dahinter nicht erreichbar (auch nicht per Tastatur) -->
 <a class="skip-link" href="#stories" [attr.inert]="locked()">Zum Inhalt springen</a>
 
 <app-header [light]="light()" (toggleMode)="toggleMode()" [attr.inert]="locked()" />

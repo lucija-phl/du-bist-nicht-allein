@@ -1,6 +1,6 @@
 # Endpunkte rund um Geschichten: Pruefen (POST /stories/check), automatisch anonymisieren
 # (POST /stories/anonymize), Speichern (POST /stories), Loeschen per Code (POST /stories/delete),
-# Lesen (GET /stories, GET /stories/{id}).
+# Lesen (GET /stories, GET /stories/cloud fuer die Wolke, GET /stories/{id}).
 # WICHTIG Datenschutz: Texte und Loesch-Codes werden hier nie geloggt.
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg2 import errors
@@ -8,7 +8,7 @@ from psycopg2.extensions import connection, cursor
 
 from app.db import get_conn
 from app.models import (
-    AnonymizeRequest, AnonymizeResponse, CheckRequest, CheckResponse, CheckWarning,
+    AnonymizeRequest, AnonymizeResponse, CheckRequest, CheckResponse, CheckWarning, CloudPoint,
     DeleteRequest, DeleteResponse, FindingOut, HelpAnswerOut, StoryCreate, StoryCreated,
     StoryDetail, StoryList, StorySummary, SuggestedCategory,
 )
@@ -328,6 +328,30 @@ def list_stories(
             for r in cur.fetchall()
         ]
     return StoryList(items=items, total=total, limit=limit, offset=offset)
+
+
+# Muss VOR "/{story_id}" stehen, sonst wuerde "cloud" als id gelesen (-> 422)
+@router.get("/cloud", response_model=list[CloudPoint])
+def cloud_points(
+    filters: StoryFilters = Depends(),
+    conn: connection = Depends(get_conn, scope="function"),
+):
+    """Alle Punkte fuer die Wolke in EINER Antwort: nur id, Kategorien und Datum, kein Text.
+
+    Klein genug fuer alle Geschichten auf einmal; den Text laedt das Frontend erst beim Klick.
+    """
+    where, params = filters.where()
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT s.id, {CATEGORIES_SQL}, s.created_on
+            FROM story s
+            WHERE {where}
+            ORDER BY s.created_on DESC, s.id DESC
+            """,
+            params,
+        )
+        return [CloudPoint(id=r[0], categories=r[1], created_on=r[2]) for r in cur.fetchall()]
 
 
 @router.get("/{story_id}", response_model=StoryDetail)

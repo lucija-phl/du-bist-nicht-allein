@@ -1,14 +1,14 @@
-// Shared base styles for all sections. Every component includes them with @use.
+// Gemeinsame Grundstile fuer alle Abschnitte. Jede Komponente bindet sie mit @use ein.
 
 $mobile: 900px;
 
-// The component itself creates no box of its own, so the layout stays exactly as before
-// (e.g. the header stays "sticky" across the whole page).
+// Die Komponente erzeugt selbst keine eigene Box, damit das Layout genau gleich bleibt
+// (z. B. bleibt der Header ueber die ganze Seite "sticky").
 :host {
   display: contents;
 }
 
-// ---------- General ----------
+// ---------- Allgemein ----------
 
 .dot {
   display: inline-block;
@@ -123,7 +123,7 @@ h3 {
 
 .section {
   position: relative;
-  scroll-margin-top: 90px; // room for the fixed header
+  scroll-margin-top: 90px; // Platz fuer den festen Header
   display: flex;
   flex-direction: column;
   align-items: flex-start;

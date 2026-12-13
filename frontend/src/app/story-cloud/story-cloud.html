@@ -87,8 +87,14 @@
         Inhaltswarnung: {{ s.warning }} · Aufdecken
       </button>
     } @else {
-      <!-- voller Text, sobald geladen; bis dahin die Vorschau -->
-      <p class="popup-text">{{ detail()?.text ?? s.text }}</p>
+      <!-- echter Text wird erst beim Oeffnen geladen; Beispiele haben ihn schon -->
+      @if (detail(); as d) {
+        <p class="popup-text">{{ d.text }}</p>
+      } @else if (s.example) {
+        <p class="popup-text">{{ s.text }}</p>
+      } @else if (!detailFailed()) {
+        <p class="popup-facts" role="status">Geschichte wird geladen …</p>
+      }
       @if (detail(); as d) {
         @if (facts(d).length) {
           <p class="popup-facts">{{ facts(d).join(' · ') }}</p>

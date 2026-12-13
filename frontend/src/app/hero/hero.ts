@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 import { ParticleBubbles } from '../particle-bubbles/particle-bubbles';
 import { scrollToSection } from '../page';
 
-/** 01 Hero: entry section with the particle bubbles */
+/** 01 Hero: Einstiegsbereich mit den Partikel-Bubbles */
 @Component({
   selector: 'app-hero',
   imports: [ParticleBubbles],
@@ -12,7 +12,7 @@ import { scrollToSection } from '../page';
 export class Hero {
   readonly light = input(false);
 
-  /** Number of all shared stories */
+  /** Anzahl aller geteilten Geschichten */
   protected readonly total = 250;
   protected readonly scrollToSection = scrollToSection;
 }

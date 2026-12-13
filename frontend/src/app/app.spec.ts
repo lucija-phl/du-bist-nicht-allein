@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { App } from './app';
 import { CLOUD_CATEGORIES } from './story-data';
-import { Options, StoryList } from './api';
+import { CloudPoint, Options } from './api';
 
 // ---------- Testdaten (so wie das Backend antwortet) ----------
 
@@ -20,21 +20,15 @@ const OPTIONS: Options = {
 };
 const categoryId = (name: string) => OPTIONS.categories.find((c) => c.name === name)!.id;
 
-const STORIES: StoryList = {
-  items: [
-    ...Array.from({ length: 25 }, (_, i) => ({
-      id: i + 1,
-      preview: 'Ein persönliches Bild wurde weitergegeben …',
-      created_on: '2026-12-01',
-      categories: ['Bildbasierte sexualisierte Gewalt'],
-      platforms: ['Instagram'],
-    })),
-    { id: 100, preview: 'Meine Adresse stand im Netz.', created_on: '2026-11-02', categories: ['Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'], platforms: [] },
-  ],
-  total: 26,
-  limit: 100,
-  offset: 0,
-};
+// Punkte der Wolke: nur id, Kategorien und Datum (kein Text)
+const CLOUD: CloudPoint[] = [
+  ...Array.from({ length: 25 }, (_, i) => ({
+    id: i + 1,
+    created_on: '2026-12-01',
+    categories: ['Bildbasierte sexualisierte Gewalt'],
+  })),
+  { id: 100, created_on: '2026-11-02', categories: ['Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'] },
+];
 
 const HELP_OFFERS = [{ id: 1, name: 'HateAid', url: 'https://hateaid.org', description: 'Beratung' }];
 
@@ -45,7 +39,7 @@ function serveDefaults(http: HttpTestingController): void {
       const url = req.request.url;
       if (url.endsWith('/options')) req.flush(OPTIONS);
       else if (url.endsWith('/help-offers')) req.flush(HELP_OFFERS);
-      else if (url.endsWith('/stories') && req.request.method === 'GET') req.flush(STORIES);
+      else if (url.endsWith('/stories/cloud')) req.flush(CLOUD);
       else throw new Error(`unerwartete Anfrage: ${req.request.method} ${url}`);
     }
   }
@@ -60,7 +54,7 @@ describe('App', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
-    // most tests start on the page itself, as if the content warning was already confirmed
+    // die meisten Tests starten direkt auf der Seite, als waere die Inhaltswarnung schon bestaetigt
     sessionStorage.setItem('visit', JSON.stringify({ ageGroup: '18-plus' }));
     await TestBed.configureTestingModule({
       imports: [App],
@@ -148,7 +142,7 @@ describe('App', () => {
   it('should show marked examples when the server is not reachable', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    expectOne(http, 'GET', '/stories').error(new ProgressEvent('error'));
+    expectOne(http, 'GET', '/stories/cloud').error(new ProgressEvent('error'));
     serveDefaults(http);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
@@ -321,14 +315,14 @@ describe('App', () => {
     expect(el.querySelector('.coc')?.textContent).toContain('Kritische Selbstreflexion');
     expect(el.querySelector('.dialog')).toBeTruthy();
 
-    // Escape closes only the code of conduct, the form stays open
+    // Escape schliesst nur den Code of Conduct, das Formular bleibt offen
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await fixture.whenStable();
     expect(el.querySelector('.coc')).toBeNull();
     expect(el.querySelector('.dialog')).toBeTruthy();
     expect(next().disabled).toBe(true);
 
-    // "Gelesen" closes the popup and ticks the checkbox
+    // "Gelesen" schliesst das Popup und setzt das Haekchen
     el.querySelector<HTMLButtonElement>('.consent .underlined')!.click();
     await fixture.whenStable();
     Array.from(el.querySelectorAll<HTMLButtonElement>('.coc-footer button'))

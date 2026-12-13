@@ -1,6 +1,6 @@
 @use '../base' as *;
 
-// Covers the whole page until the visitor confirms
+// Verdeckt die ganze Seite, bis bestaetigt wurde
 .content-warning {
   position: fixed;
   inset: 0;

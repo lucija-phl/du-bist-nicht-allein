@@ -17,7 +17,7 @@ interface Segment {
 }
 
 /**
- * "Geschichte teilen" (share story) in sechs Schritten, angebunden ans Backend:
+ * "Geschichte teilen" in sechs Schritten, angebunden ans Backend:
  * 1 Einverstaendnis, 2 Erzaehlen, 3 Fragen, 4 Pruefen/Anonymisieren, 5 Kategorien, 6 Hilfe & Absenden.
  */
 @Component({
@@ -28,9 +28,9 @@ interface Segment {
 })
 export class ShareDialog {
   readonly light = input(false);
-  /** Another popup (the code of conduct) lies on top: Escape is meant for that one */
+  /** Ein anderes Popup (Code of Conduct) liegt darueber: Escape gilt dann dafuer */
   readonly covered = input(false);
-  /** Asks the page to show the code of conduct on top of the dialog */
+  /** Bittet die Seite, den Code of Conduct ueber dem Dialog zu zeigen */
   readonly showCodeOfConduct = output<void>();
 
   private readonly api = inject(Api);
@@ -133,14 +133,14 @@ export class ShareDialog {
     return this.options()?.categories.find((c) => c.id === first);
   });
 
-  /** Opens the dialog at step 1 (called from the "Share" section) */
+  /** Oeffnet den Dialog bei Schritt 1 (aus dem Abschnitt "Teilen") */
   open(): void {
     this.reset();
     this.isOpen.set(true);
     if (!this.options()) this.loadOptions();
   }
 
-  /** Ticks "Ich habe den Code of Conduct gelesen" (after "Gelesen" in the code of conduct popup) */
+  /** Setzt das Haekchen "Ich habe den Code of Conduct gelesen" (nach "Gelesen" im Popup) */
   confirmConsent(): void {
     this.consent.set(true);
   }
@@ -177,7 +177,7 @@ export class ShareDialog {
     });
   }
 
-  /** Color of a category according to the color code */
+  /** Farbe einer Kategorie laut Farbcode */
   protected color(category: string): string {
     return categoryColor(category, this.light());
   }

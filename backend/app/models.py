@@ -220,6 +220,14 @@ class StorySummary(BaseModel):
     platforms: list[str]
 
 
+class CloudPoint(BaseModel):
+    """Ein Punkt der Wolke: nur was zum Zeichnen noetig ist. Den Text holt das Frontend
+    erst beim Klick ueber GET /stories/{id} (spart Datenmenge beim Laden der Seite)."""
+    id: int
+    categories: list[str]  # bestimmt, in welcher Wolke der Punkt liegt
+    created_on: date       # fuer die Listenansicht
+
+
 class StoryList(BaseModel):
     items: list[StorySummary]
     total: int            # wie viele Geschichten insgesamt zum Filter passen (fuer Seitenanzeige)

@@ -1,14 +1,14 @@
 /**
- * Selective glow effect for the particle clouds.
- * Only a small share of the dots glows, slowly fading in and out.
+ * Leuchteffekt fuer die Partikelwolken.
+ * Nur ein kleiner Teil der Punkte leuchtet und blendet langsam ein und aus.
  */
 
-/** Share of dots that may glow */
+/** Anteil der Punkte, die leuchten duerfen */
 export const GLOW_SHARE = 0.05;
 
 const sprites = new Map<string, HTMLCanvasElement>();
 
-/** Soft radial glow in one color ("r,g,b"); created only once per color */
+/** Weiches, rundes Leuchten in einer Farbe ("r,g,b"); wird pro Farbe nur einmal erzeugt */
 function sprite(rgb: string): HTMLCanvasElement {
   let c = sprites.get(rgb);
   if (!c) {
@@ -27,15 +27,15 @@ function sprite(rgb: string): HTMLCanvasElement {
 }
 
 /**
- * Shimmer over time: mostly off, occasionally a soft flare.
- * @param t time in seconds, @param seed random offset per dot
+ * Schimmern ueber die Zeit: meist aus, ab und zu ein sanftes Aufleuchten.
+ * @param t Zeit in Sekunden, @param seed zufaelliger Versatz pro Punkt
  */
 export function shimmer(t: number, seed: number): number {
   const wave = Math.sin(t * (0.5 + (seed % 0.4)) + seed * 7);
   return Math.pow(Math.max(0, wave), 3);
 }
 
-/** Draws the glow around a dot (additive, so it really shines) */
+/** Zeichnet das Leuchten um einen Punkt (additiv, damit es wirklich strahlt) */
 export function drawGlow(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -47,7 +47,7 @@ export function drawGlow(
 ): void {
   if (strength <= 0.01) return;
   const previous = ctx.globalCompositeOperation;
-  // additive on a dark background, normal blending on a light one
+  // auf dunklem Hintergrund additiv, auf hellem normal ueberblenden
   ctx.globalCompositeOperation = additive ? 'lighter' : 'source-over';
   ctx.globalAlpha = Math.min(1, strength);
   ctx.drawImage(sprite(rgb), x - radius, y - radius, radius * 2, radius * 2);

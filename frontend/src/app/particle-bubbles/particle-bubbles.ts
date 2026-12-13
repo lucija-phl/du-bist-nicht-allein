@@ -12,41 +12,41 @@ import {
 import { GLOW_SHARE, shimmer, drawGlow } from '../glow';
 
 /**
- * Rotating 3D cluster of particle spheres for the hero section.
- * - The whole cluster auto-rotates; click and drag rotates it via orbit control,
- *   after letting go it spins out with inertia and returns to auto-rotation.
- * - When the mouse comes close, dots are pushed away and spring back
- *   (physics from the Figma code layer "Sichtbar · Partikel-Bubbles").
+ * Sich drehender 3D-Haufen aus Partikelkugeln fuer den Hero-Bereich.
+ * - Der ganze Haufen dreht sich von selbst; Klicken und Ziehen dreht ihn (Orbit),
+ *   nach dem Loslassen laeuft er mit Schwung aus und dreht dann wieder von selbst.
+ * - Kommt die Maus nah, werden Punkte weggeschoben und federn zurueck
+ *   (Physik aus der Figma-Code-Ebene "Sichtbar · Partikel-Bubbles").
  */
 
 type Color = 'purple' | 'mint' | 'coral';
 
 interface Sphere {
   color: Color;
-  /** Diameter, distance to the right edge and from the top (px, from Figma) */
+  /** Durchmesser, Abstand zum rechten Rand und von oben (px, aus Figma) */
   size: number;
   right: number;
   top: number;
-  /** Depth in the cluster (px, positive = towards the front) */
+  /** Tiefe im Haufen (px, positiv = nach vorne) */
   z: number;
 }
 
 interface Dot {
   sphere: number;
-  // position on the unit sphere
+  // Position auf der Einheitskugel
   ux: number;
   uy: number;
   uz: number;
-  // displacement by the mouse (screen coordinates)
+  // Verschiebung durch die Maus (Bildschirmkoordinaten)
   ox: number;
   oy: number;
   vx: number;
   vy: number;
-  // last drawn position
+  // zuletzt gezeichnete Position
   sx: number;
   sy: number;
   seed: number;
-  /** only a few dots glow */
+  /** nur wenige Punkte leuchten */
   glows: boolean;
 }
 
@@ -73,11 +73,11 @@ const MOBILE: Sphere[] = [
 
 const MOUSE_RADIUS = 120;
 const PERSPECTIVE = 700;
-/** Auto-rotation (rad per frame at 60 fps) */
+/** Eigendrehung (rad pro Bild bei 60 fps) */
 const AUTO_ROTATION = 0.0012;
-/** Base tilt of the cluster */
+/** Grundneigung des Haufens */
 const BASE_TILT = 0.25;
-/** Rotation per pixel of mouse movement */
+/** Drehung pro Pixel Mausbewegung */
 const DRAG_FACTOR = 0.006;
 
 @Component({
@@ -98,7 +98,7 @@ const DRAG_FACTOR = 0.006;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParticleBubbles implements AfterViewInit, OnDestroy {
-  /** Light mode: darker dot colors */
+  /** Hellmodus: dunklere Punktfarben */
   readonly light = input(false);
 
   @ViewChild('canvas', { static: true }) private canvasRef!: ElementRef<HTMLCanvasElement>;
@@ -115,11 +115,11 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
   private flyIn = 0;
   private reducedMotion = false;
   private mouse = { x: -9999, y: -9999, active: false };
-  /** Dragging the whole picture with the mouse */
+  /** Ziehen des ganzen Bildes mit der Maus */
   private drag = { active: false, id: -1, lastX: 0, lastY: 0 };
-  /** Orbit: yaw (around the vertical axis) and pitch, with velocities */
+  /** Orbit: Drehung um die senkrechte Achse (yaw) und Neigung (pitch), mit Geschwindigkeiten */
   private orbit = { yaw: 0, pitch: BASE_TILT, vYaw: AUTO_ROTATION, vPitch: 0 };
-  /** last drawn centers and radii, for hit testing */
+  /** zuletzt gezeichnete Mittelpunkte und Radien, fuer die Treffererkennung */
   private centers: { cx: number; cy: number; r: number }[] = [];
 
   private resizeObserver?: ResizeObserver;
@@ -146,7 +146,7 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
       });
       this.intersectionObserver.observe(this.host.nativeElement);
 
-      // the canvas itself lets clicks through, so track the mouse on the section
+      // das Canvas laesst Klicks durch, deshalb die Maus auf dem Abschnitt verfolgen
       const area = this.host.nativeElement.parentElement ?? this.host.nativeElement;
       const move = (e: PointerEvent) => {
         const rect = this.host.nativeElement.getBoundingClientRect();
@@ -157,7 +157,7 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
           const dy = e.clientY - this.drag.lastY;
           this.drag.lastX = e.clientX;
           this.drag.lastY = e.clientY;
-          // rotation follows the mouse: dragging to the right turns the front to the right
+          // Drehung folgt der Maus: nach rechts ziehen dreht die Vorderseite nach rechts
           this.orbit.yaw += dx * DRAG_FACTOR;
           this.orbit.pitch = Math.max(-1.3, Math.min(1.3, this.orbit.pitch - dy * DRAG_FACTOR));
           this.orbit.vYaw = dx * DRAG_FACTOR;
@@ -168,7 +168,7 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
       };
       const press = (e: PointerEvent) => {
         move(e);
-        // touch stays free for scrolling; drag only on a sphere
+        // Touch bleibt frei zum Scrollen; ziehen nur auf einer Kugel
         if (this.reducedMotion || e.pointerType === 'touch' || e.button !== 0) return;
         if ((e.target as HTMLElement).closest('a, button, input, textarea')) return;
         if (!this.hitsSphere(this.mouse.x, this.mouse.y)) return;
@@ -234,21 +234,21 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Point clouds instead of perfect spheres: every cloud consists of several
-   * irregular clusters with a soft, fraying edge.
-   * Coordinates are relative to the radius (1 = sphere edge).
+   * Punktwolken statt perfekter Kugeln: jede Wolke besteht aus mehreren
+   * unregelmaessigen Haufen mit weichem, ausfransendem Rand.
+   * Koordinaten relativ zum Radius (1 = Kugelrand).
    */
   private createDots(): Dot[] {
     const dots: Dot[] = [];
     const gauss = () => {
-      // Box-Muller: normally distributed random number
+      // Box-Muller: normalverteilte Zufallszahl
       const u = 1 - Math.random();
       return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
     };
     this.spheres.forEach((sphere, index) => {
       const r = sphere.size / 2;
       const count = Math.round(r * r * 0.16);
-      // 3 to 5 clusters per cloud, randomly spread around the center
+      // 3 bis 5 Haufen pro Wolke, zufaellig um die Mitte verteilt
       const clusters = Array.from({ length: 3 + Math.floor(Math.random() * 3) }, () => ({
         x: gauss() * 0.28,
         y: gauss() * 0.28,
@@ -257,14 +257,14 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
       }));
       for (let i = 0; i < count; i++) {
         const b = clusters[Math.floor(Math.random() * clusters.length)];
-        // single outliers make the edge fray
+        // einzelne Ausreisser lassen den Rand ausfransen
         const spread = Math.random() < 0.06 ? b.spread * 2.2 : b.spread;
         dots.push({
           sphere: index,
           ux: b.x + gauss() * spread,
           uy: b.y + gauss() * spread,
           uz: b.z + gauss() * spread,
-          // during the fly-in the dots start scattered
+          // beim Einfliegen starten die Punkte verstreut
           ox: this.reducedMotion ? 0 : (Math.random() - 0.5) * this.width,
           oy: this.reducedMotion ? 0 : (Math.random() - 0.5) * this.height,
           vx: 0,
@@ -308,7 +308,7 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
     this.flyIn = Math.min(1, this.flyIn + dt / 120);
     const spring = (1 - Math.pow(1 - this.flyIn, 3)) * 0.022;
 
-    // Orbit: after letting go, spin out with inertia, then back to auto-rotation
+    // Orbit: nach dem Loslassen mit Schwung auslaufen, dann wieder Eigendrehung
     const o = this.orbit;
     if (!this.drag.active && !this.reducedMotion) {
       o.vYaw += (AUTO_ROTATION - o.vYaw) * (1 - Math.pow(0.965, dt));
@@ -322,7 +322,7 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
     const sinP = Math.sin(o.pitch);
     const cosP = Math.cos(o.pitch);
 
-    // pivot: center of all spheres
+    // Drehpunkt: Mitte aller Kugeln
     const positions = this.spheres.map((s) => ({ x: this.width - s.right - s.size / 2, y: s.top + s.size / 2, z: s.z }));
     const mx = positions.reduce((a, l) => a + l.x, 0) / positions.length;
     const my = positions.reduce((a, l) => a + l.y, 0) / positions.length;
@@ -330,11 +330,11 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
     const state = this.spheres.map((s, i) => {
       const r = s.size / 2;
       const direction = i % 2 === 0 ? 1 : -1;
-      // position relative to the pivot, with a slight float
+      // Position relativ zum Drehpunkt, mit leichtem Schweben
       const ox = positions[i].x - mx + Math.sin(t * 0.35 + i * 1.7) * 10;
       const oy = positions[i].y - my + Math.cos(t * 0.29 + i * 2.3) * 12;
       const oz = positions[i].z;
-      // cluster rotation: yaw around y, then pitch around x
+      // Drehung des Haufens: erst um y (yaw), dann um x (pitch)
       const x1 = ox * cosY + oz * sinY;
       const z1 = -ox * sinY + oz * cosY;
       const y2 = oy * cosP - z1 * sinP;
@@ -359,7 +359,7 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
     for (const p of this.dots) {
       const s = state[p.sphere];
 
-      // the sphere's own rotation, then the same cluster rotation
+      // Eigendrehung der Kugel, dann dieselbe Drehung wie der Haufen
       const ex = p.ux * s.cosO + p.uz * s.sinO;
       const ez = -p.ux * s.sinO + p.uz * s.cosO;
       const x1 = ex * cosY + ez * sinY;
@@ -372,7 +372,7 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
       const by = my + (s.y + y2 * s.r) * perspective;
 
       if (!this.reducedMotion) {
-        // the mouse pushes dots away, a spring pulls them back
+        // die Maus schiebt Punkte weg, eine Feder zieht sie zurueck
         if (this.mouse.active && !this.drag.active) {
           const dx = p.sx - this.mouse.x;
           const dy = p.sy - this.mouse.y;
@@ -391,12 +391,12 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
         p.oy += p.vy * dt;
       }
 
-      // slow drift of every dot, so the clouds feel alive
+      // langsames Treiben jedes Punktes, damit die Wolken lebendig wirken
       const drift = this.reducedMotion ? 0 : 1.6;
       p.sx = bx + p.ox + Math.sin(t * 0.7 + p.seed) * drift;
       p.sy = by + p.oy + Math.cos(t * 0.55 + p.seed * 1.7) * drift;
 
-      // brighter and larger in front, paler at the back
+      // vorne heller und groesser, hinten blasser
       const front = Math.max(0, Math.min(1, (z2 + 1) / 2));
       const size = (1 + front * 1.3) * perspective;
       ctx.fillStyle = `rgba(${s.color},${0.18 + front * 0.82})`;

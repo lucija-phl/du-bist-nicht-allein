@@ -13,8 +13,8 @@ import { ContentWarning } from './content-warning/content-warning';
 import { Visit } from './visit';
 
 /**
- * The whole page as a one-pager: the sections are stacked on top of each other,
- * and each section is its own component.
+ * Die ganze Seite als One-Pager: die Abschnitte stehen untereinander,
+ * und jeder Abschnitt ist eine eigene Komponente.
  */
 @Component({
   selector: 'app-root',
@@ -23,12 +23,12 @@ import { Visit } from './visit';
   styleUrl: './app.scss',
 })
 export class App {
-  /** Light/dark mode, passed down to the sections */
+  /** Hell-/Dunkelmodus, wird an die Abschnitte weitergegeben */
   protected readonly light = signal(false);
 
-  /** Content warning and age group of the current visit */
+  /** Inhaltswarnung und Altersgruppe des aktuellen Besuchs */
   protected readonly visit = inject(Visit);
-  /** Value for the inert attribute: '' locks the page behind the content warning, null unlocks it */
+  /** Wert fuer das inert-Attribut: '' sperrt die Seite hinter der Inhaltswarnung, null gibt sie frei */
   protected readonly locked = computed(() => (this.visit.confirmed() ? null : ''));
 
   protected toggleMode(): void {

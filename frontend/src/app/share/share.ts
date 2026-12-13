@@ -5,7 +5,7 @@ import { Api } from '../api';
 /** Ergebnis beim Loeschen mit dem Loesch-Code */
 type DeleteState = 'idle' | 'confirm' | 'busy' | 'deleted' | 'not-found' | 'failed';
 
-/** 03 Share: opens the "Geschichte teilen" (share story) dialog; Geschichte per Loesch-Code loeschen */
+/** 03 Teilen: oeffnet den Dialog "Geschichte teilen"; Geschichte per Loesch-Code loeschen */
 @Component({
   selector: 'app-share',
   templateUrl: './share.html',

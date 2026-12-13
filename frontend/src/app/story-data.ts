@@ -4,15 +4,15 @@
  * gezeigt, wenn das Backend nicht erreichbar ist, und sind dann als Beispiel gekennzeichnet.
  */
 
-import { StorySummary } from './api';
+import { CloudPoint } from './api';
 
 export interface Story {
   id: number;
   /** Kategorie, in deren Wolke der Punkt liegt (oeffentlicher Name) */
   category: string;
-  /** kurze Zusatzinfo, z. B. Plattformen */
+  /** kurze Zusatzinfo fuer die Liste, z. B. das Datum */
   context: string;
-  /** Vorschau bzw. Beispieltext; der volle Text wird beim Oeffnen geladen */
+  /** nur bei Beispielen gefuellt; echte Texte werden erst beim Oeffnen geladen */
   text: string;
   /** Inhaltswarnung: der Text ist erst verdeckt */
   warning?: string;
@@ -60,7 +60,6 @@ export const CLOUD_CATEGORIES: CloudCategory[] = [
     example: 'Jemand drohte, private Bilder von mir zu verbreiten, wenn ich nicht zahle. Ich habe nicht gezahlt und mir Hilfe geholt.',
   },
   {
-    // Farbe ist ein Platzhalter: bitte vom Design-Team festlegen
     name: 'Cybergrooming', hex: '#FF8A3D', x: 300, y: 170, z: -20,
     warning: 'Sexualisierte Gewalt gegen Kinder und Jugendliche',
     example: 'Ein Erwachsener hat sich in einem Spiel als gleichaltrig ausgegeben und wollte, dass ich ihm Bilder schicke. Meine Eltern haben mir geholfen, den Kontakt abzubrechen.',
@@ -93,20 +92,26 @@ export function categoryWarning(name: string): string | undefined {
   return CLOUD_CATEGORIES.find((c) => c.name === name)?.warning;
 }
 
+/** Datum aus dem Backend (YYYY-MM-DD) deutsch anzeigen */
+export function formatDate(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
+
 /**
- * Macht aus einer Geschichte des Backends Punkte fuer die Wolke: einen pro Kategorie.
+ * Macht aus den Punkten des Backends Punkte fuer die Wolke: einen pro Kategorie.
  * So stimmen Wolke, Kategorie-Filter und Statistik ueberein.
  */
-export function storiesFromApi(items: StorySummary[]): Story[] {
+export function storiesFromApi(points: CloudPoint[]): Story[] {
   const known = new Set(CLOUD_CATEGORIES.map((c) => c.name));
-  return items.flatMap((s) => {
+  return points.flatMap((p) => {
     // unbekannte Namen (sollte es nicht geben) landen bei "Sonstige"
-    const categories = [...new Set(s.categories.map((c) => (known.has(c) ? c : 'Sonstige')))];
+    const categories = [...new Set(p.categories.map((c) => (known.has(c) ? c : 'Sonstige')))];
     return (categories.length ? categories : ['Sonstige']).map((category) => ({
-      id: s.id,
+      id: p.id,
       category,
-      context: s.platforms.length ? s.platforms.join(', ') : 'Plattform nicht angegeben',
-      text: s.preview,
+      context: `geteilt am ${formatDate(p.created_on)}`,
+      text: '',
       warning: categoryWarning(category),
       example: false,
     }));

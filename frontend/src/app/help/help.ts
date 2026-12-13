@@ -3,7 +3,7 @@ import { forkJoin, map, switchMap } from 'rxjs';
 import { categoryColor } from '../story-data';
 import { Api, HelpOffer } from '../api';
 
-/** 04 Help: emergency numbers and counseling by category */
+/** 04 Hilfe: Notrufnummern und Beratung nach Kategorie */
 @Component({
   selector: 'app-help',
   templateUrl: './help.html',
@@ -43,7 +43,7 @@ export class Help {
       });
   }
 
-  /** Color of a category according to the color code */
+  /** Farbe einer Kategorie laut Farbcode */
   protected color(category: string): string {
     return categoryColor(category, this.light());
   }

@@ -13,18 +13,20 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { Story, CLOUD_CATEGORIES, generateStories, categoryColor, categoryRgb, storiesFromApi } from '../story-data';
+import {
+  Story, CLOUD_CATEGORIES, generateStories, categoryColor, categoryRgb, formatDate, storiesFromApi,
+} from '../story-data';
 import { GLOW_SHARE, shimmer, drawGlow } from '../glow';
-import { Api, MAX_PAGE_SIZE, StoryDetail, StorySummary } from '../api';
+import { Api, StoryDetail } from '../api';
 
 /** Ladezustand der Geschichten: laden, echte Daten oder Beispiele (Backend nicht erreichbar) */
 type Source = 'loading' | 'live' | 'examples';
 
 /**
- * Stories as 3D point clouds: every dot is a story.
- * - Clicking a dot opens the story as a popup.
- * - Clicking a category name shows only that cloud; "Alle Kategorien" goes back.
- * - Dragging rotates the cluster (orbit), followed by inertia and a return to auto-rotation.
+ * Geschichten als 3D-Punktwolken: jeder Punkt ist eine Geschichte.
+ * - Klick auf einen Punkt oeffnet die Geschichte als Popup.
+ * - Klick auf einen Kategorienamen zeigt nur diese Wolke; "Alle Kategorien" fuehrt zurueck.
+ * - Ziehen dreht den Haufen (Orbit), danach Auslaufen mit Schwung und wieder Eigendrehung.
  */
 
 interface Dot {
@@ -33,22 +35,22 @@ interface Dot {
   ux: number;
   uy: number;
   uz: number;
-  // fly-in offset (screen)
+  // Versatz beim Einfliegen (Bildschirm)
   ox: number;
   oy: number;
   vx: number;
   vy: number;
-  // last drawn
+  // zuletzt gezeichnet
   sx: number;
   sy: number;
   size: number;
   visible: number;
   seed: number;
-  /** only a few stories glow (double share, since there are fewer dots) */
+  /** nur wenige Geschichten leuchten (doppelter Anteil, weil es weniger Punkte sind) */
   glows: boolean;
 }
 
-/** Fine, non-clickable dust, so the clouds look denser */
+/** Feiner, nicht klickbarer Staub, damit die Wolken dichter wirken */
 interface Dust {
   cloud: number;
   ux: number;
@@ -61,7 +63,7 @@ interface Dust {
   seed: number;
 }
 
-/** Dust grains per story and base amount per cloud */
+/** Staubkoerner pro Geschichte und Grundmenge pro Wolke */
 const DUST_PER_STORY = 9;
 const DUST_BASE = 90;
 
@@ -122,7 +124,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
   private dots: Dot[] = [];
   private dust: Dust[] = [];
-  /** Animated state per cloud: visible (0..1) and in focus (0..1) */
+  /** Animierter Zustand pro Wolke: sichtbar (0..1) und im Fokus (0..1) */
   private clouds = CLOUD_CATEGORIES.map(() => ({ visible: 1, focus: 0, cx: 0, cy: 0, r: 0 }));
   private orbit = { yaw: 0, pitch: BASE_TILT, vYaw: AUTO_ROTATION, vPitch: 0 };
   private drag = { active: false, id: -1, startX: 0, startY: 0, lastX: 0, lastY: 0, moved: false };
@@ -173,7 +175,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
           active: true, id: e.pointerId, startX: e.clientX, startY: e.clientY,
           lastX: e.clientX, lastY: e.clientY, moved: false,
         };
-        // touch: tapping only, swiping stays free for scrolling
+        // Touch: nur Tippen, Wischen bleibt frei zum Scrollen
         if (e.pointerType !== 'touch') {
           canvas.setPointerCapture(e.pointerId);
         }
@@ -248,17 +250,13 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
   // ---------- Daten ----------
 
-  /** Laedt alle veroeffentlichten Geschichten seitenweise; bei einem Fehler die Beispiele */
-  private loadStories(collected: StorySummary[] = []): void {
-    this.api.stories(MAX_PAGE_SIZE, collected.length).subscribe({
-      next: (page) => {
-        const all = [...collected, ...page.items];
-        if (page.items.length && all.length < page.total) {
-          this.loadStories(all); // naechste Seite
-        } else {
-          this.setStories(storiesFromApi(all), 'live');
-        }
-      },
+  /**
+   * Laedt nur id, Kategorien und Datum aller Geschichten (eine kleine Anfrage).
+   * Der Text kommt erst beim Klick auf einen Punkt (open). Bei einem Fehler: Beispiele.
+   */
+  private loadStories(): void {
+    this.api.cloud().subscribe({
+      next: (points) => this.setStories(storiesFromApi(points), 'live'),
       error: () => this.setStories(generateStories(), 'examples'),
     });
   }
@@ -274,7 +272,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     }
   }
 
-  // ---------- Interaction ----------
+  // ---------- Bedienung ----------
 
   protected selectCategory(name: string): void {
     this.filter.set(this.filter() === name ? null : name);
@@ -297,7 +295,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.revealed.set(false);
     this.detail.set(null);
     this.detailFailed.set(false);
-    // volle Geschichte nachladen (die Liste liefert nur eine Vorschau)
+    // ganze Geschichte erst jetzt laden (die Wolke kennt nur id und Kategorien)
     if (!s.example) {
       this.api.story(s.id).subscribe({
         next: (d) => {
@@ -307,7 +305,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       });
     }
     this.start();
-    // move focus into the popup, so keyboard and screen readers follow
+    // Fokus ins Popup setzen, damit Tastatur und Screenreader folgen
     setTimeout(() => this.popupCloseRef?.nativeElement.focus());
   }
 
@@ -324,16 +322,13 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** CSS color of a category */
+  /** CSS-Farbe einer Kategorie */
   protected color(category: string): string {
     return categoryColor(category, this.light());
   }
 
-  /** Datum aus dem Backend (YYYY-MM-DD) deutsch anzeigen */
-  protected formatDate(iso: string): string {
-    const [y, m, d] = iso.split('-');
-    return `${d}.${m}.${y}`;
-  }
+  /** Datum deutsch anzeigen (fuer das Template) */
+  protected readonly formatDate = formatDate;
 
   /** Zusatzangaben der geoeffneten Geschichte als kurze Liste */
   protected facts(d: StoryDetail): string[] {
@@ -345,7 +340,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     ].filter((f): f is string => !!f);
   }
 
-  // ---------- Clouds ----------
+  // ---------- Wolken ----------
 
   private createDots(): Dot[] {
     const gauss = () => {
@@ -368,7 +363,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       const count = DUST_BASE + this.counts[cloud] * DUST_PER_STORY;
       for (let i = 0; i < count; i++) {
         const b = clusters[cloud][Math.floor(Math.random() * clusters[cloud].length)];
-        // dust spreads a bit wider than the stories, the edge frays
+        // Staub streut etwas weiter als die Geschichten, der Rand franst aus
         const spread = b.spread * (Math.random() < 0.15 ? 2.2 : 1.15);
         this.dust.push({
           cloud,
@@ -449,7 +444,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.frame = requestAnimationFrame(step);
   }
 
-  /** Draws one frame; returns whether transitions are still running (for reduced motion) */
+  /** Zeichnet ein Bild; gibt zurueck, ob Uebergaenge noch laufen (fuer reduzierte Bewegung) */
   private draw(now: number, dt: number): boolean {
     const ctx = this.canvasRef.nativeElement.getContext('2d');
     if (!ctx || !this.width) return false;
@@ -473,13 +468,13 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     const sinP = Math.sin(o.pitch);
     const cosP = Math.cos(o.pitch);
 
-    // Scale: the desktop layout is designed for a width of 1240 px
+    // Massstab: das Desktop-Layout ist fuer 1240 px Breite entworfen
     const scaleX = Math.min(1, this.width / 1240);
     const scale = Math.max(0.55, scaleX);
     const mx = this.width / 2;
     const my = this.height / 2;
 
-    // Filter transition
+    // Uebergang beim Filtern
     const filter = this.filter();
     let animating = false;
     const speed = this.reducedMotion ? 1 : 1 - Math.pow(0.9, dt);
@@ -493,7 +488,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
       const baseR = (34 + Math.sqrt(this.counts[i]) * 11) * scale;
       const r = baseR * (1 + w.focus * (Math.min(this.height * 0.36, 230) / baseR - 1));
-      // move to the center when in focus
+      // im Fokus in die Mitte wandern
       const ox = c.x * scaleX * 0.95 * (1 - w.focus);
       const oy = c.y * scale * (1 - w.focus);
       const oz = c.z * scale * (1 - w.focus);
@@ -513,7 +508,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     const selected = this.selected();
     const drift = this.reducedMotion ? 0 : 1.4;
 
-    // dust first, so the story dots lie on top
+    // erst der Staub, damit die Geschichten-Punkte obenauf liegen
     for (const s of this.dust) {
       const w = this.clouds[s.cloud];
       if (w.visible < 0.02) continue;
@@ -573,7 +568,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       ctx.fillStyle = `rgba(${color},${(0.35 + front * 0.65) * w.visible})`;
       ctx.fill();
 
-      // selective shimmer; the dot under the mouse and the open story always glow
+      // einzelnes Schimmern; der Punkt unter der Maus und die geoeffnete Geschichte leuchten immer
       const shine = highlighted ? 1 : p.glows ? shimmer(t, p.seed) * (0.4 + front * 0.6) : 0;
       drawGlow(ctx, p.sx, p.sy, 8 + p.size * 4, color, shine * w.visible, !this.light());
 
@@ -586,7 +581,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       }
     });
 
-    // category names above the clouds
+    // Kategorienamen ueber den Wolken
     this.labelRefs?.forEach((ref, i) => {
       const w = this.clouds[i];
       const el = ref.nativeElement;

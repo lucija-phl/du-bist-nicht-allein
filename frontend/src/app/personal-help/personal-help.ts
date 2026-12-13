@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 
-/** 05 Personal help: referral to a counseling service */
+/** 05 Persoenliche Hilfe: Verweis auf eine Beratungsstelle */
 @Component({
   selector: 'app-personal-help',
   templateUrl: './personal-help.html',

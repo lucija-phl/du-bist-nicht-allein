@@ -1,9 +1,9 @@
 import { Component, ElementRef, ViewChild, output, signal } from '@angular/core';
 
 /**
- * Popup with the full code of conduct.
- * Opened from the footer, the "About" section and the share dialog. When opened from the
- * share dialog, it lies on top of it, so the form stays open and keeps its state.
+ * Popup mit dem ganzen Code of Conduct.
+ * Wird aus dem Footer, dem Abschnitt "Ueber uns" und dem Teilen-Dialog geoeffnet. Aus dem
+ * Teilen-Dialog liegt es darueber, damit das Formular offen bleibt und seine Eingaben behaelt.
  */
 @Component({
   selector: 'app-code-of-conduct-dialog',
@@ -12,15 +12,15 @@ import { Component, ElementRef, ViewChild, output, signal } from '@angular/core'
   host: { '(document:keydown.escape)': 'onEscape()' },
 })
 export class CodeOfConductDialog {
-  /** Emitted when the "Gelesen" (read) button is clicked (only offered from the share dialog) */
+  /** Wird ausgeloest, wenn "Gelesen" geklickt wird (nur aus dem Teilen-Dialog angeboten) */
   readonly confirmed = output<void>();
 
   readonly isOpen = signal(false);
-  /** Opened from the share dialog: offers the "Gelesen" button */
+  /** Aus dem Teilen-Dialog geoeffnet: bietet den Knopf "Gelesen" an */
   protected readonly fromForm = signal(false);
 
   @ViewChild('closeButton') private closeButtonRef?: ElementRef<HTMLButtonElement>;
-  /** Element that had focus before opening; gets it back after closing */
+  /** Element, das vor dem Oeffnen den Fokus hatte; bekommt ihn nach dem Schliessen zurueck */
   private previousFocus: HTMLElement | null = null;
 
   protected readonly principles = [
@@ -54,12 +54,12 @@ export class CodeOfConductDialog {
     },
   ];
 
-  /** Opens the popup; fromForm = opened from the share dialog */
+  /** Oeffnet das Popup; fromForm = aus dem Teilen-Dialog geoeffnet */
   open(fromForm = false): void {
     this.previousFocus = document.activeElement as HTMLElement | null;
     this.fromForm.set(fromForm);
     this.isOpen.set(true);
-    // move focus into the popup, so keyboard and screen readers follow
+    // Fokus ins Popup setzen, damit Tastatur und Screenreader folgen
     setTimeout(() => this.closeButtonRef?.nativeElement.focus());
   }
 

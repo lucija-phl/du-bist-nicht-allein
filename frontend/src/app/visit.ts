@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-/** Age groups asked for in the content warning */
+/** Altersgruppen, nach denen die Inhaltswarnung fragt */
 export type AgeGroup = 'under-14' | '14-17' | '18-plus';
 
 export const AGE_GROUPS: { value: AgeGroup; label: string }[] = [
@@ -12,10 +12,10 @@ export const AGE_GROUPS: { value: AgeGroup; label: string }[] = [
 const STORAGE_KEY = 'visit';
 
 /**
- * State of the current visit: has the content warning been confirmed, and which age group was chosen.
- * Stored in sessionStorage only, so it stays in this browser tab and is gone after the visit.
- * Nothing is sent to the server. Later, sections can use ageGroup() to show age-appropriate content.
- * The age group is required: a stored value that is no longer valid means the visitor is asked again.
+ * Zustand des aktuellen Besuchs: wurde die Inhaltswarnung bestaetigt, und welche Altersgruppe wurde gewaehlt.
+ * Nur im sessionStorage gespeichert: bleibt in diesem Browser-Tab und ist nach dem Besuch weg.
+ * Nichts geht an den Server. Spaeter koennen Abschnitte mit ageGroup() altersgerechte Inhalte zeigen.
+ * Die Altersgruppe ist Pflicht: ist ein gespeicherter Wert nicht mehr gueltig, wird erneut gefragt.
  */
 @Injectable({ providedIn: 'root' })
 export class Visit {
@@ -24,14 +24,14 @@ export class Visit {
   readonly confirmed = signal(this.saved !== null);
   readonly ageGroup = signal<AgeGroup | null>(this.saved?.ageGroup ?? null);
 
-  /** Confirms the content warning with the chosen age group */
+  /** Bestaetigt die Inhaltswarnung mit der gewaehlten Altersgruppe */
   confirm(ageGroup: AgeGroup): void {
     this.ageGroup.set(ageGroup);
     this.confirmed.set(true);
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ageGroup }));
     } catch {
-      // storage blocked (e.g. strict privacy settings): it is then asked again on reload
+      // Speicher gesperrt (z. B. strenge Datenschutz-Einstellungen): dann wird nach dem Neuladen erneut gefragt
     }
   }
 

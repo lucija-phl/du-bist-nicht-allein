@@ -126,6 +126,13 @@ export interface StorySummary {
   platforms: string[];
 }
 
+/** Punkt der Wolke: nur id, Kategorien und Datum (der Text kommt erst beim Klick) */
+export interface CloudPoint {
+  id: number;
+  categories: string[];
+  created_on: string;
+}
+
 export interface StoryList {
   items: StorySummary[];
   total: number;
@@ -189,7 +196,12 @@ export class Api {
     return this.http.post<{ deleted: boolean }>(`${this.url}/stories/delete`, { delete_code: deleteCode });
   }
 
-  /** Eine Seite der veroeffentlichten Geschichten, neueste zuerst */
+  /** Alle Punkte fuer die Wolke in einer Anfrage (ohne Text, deshalb klein) */
+  cloud(): Observable<CloudPoint[]> {
+    return this.http.get<CloudPoint[]>(`${this.url}/stories/cloud`);
+  }
+
+  /** Eine Seite der veroeffentlichten Geschichten mit Textvorschau, neueste zuerst */
   stories(limit = MAX_PAGE_SIZE, offset = 0): Observable<StoryList> {
     return this.http.get<StoryList>(`${this.url}/stories`, { params: { limit, offset } });
   }

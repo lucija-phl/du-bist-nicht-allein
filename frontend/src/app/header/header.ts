@@ -1,7 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { EXIT_URL, scrollToSection } from '../page';
 
-/** Sticky header with navigation, "Verlassen" (leave) link and light/dark toggle */
+/** Fester Header mit Navigation, Link "Verlassen" und Hell-/Dunkel-Schalter */
 @Component({
   selector: 'app-header',
   templateUrl: './header.html',

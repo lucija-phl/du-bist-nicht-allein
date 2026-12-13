@@ -90,10 +90,11 @@ Alle Details (Felder, Beispiele, Ausprobieren) unter http://127.0.0.1:8000/docs.
 | `POST /stories` | Geschichte speichern und veröffentlichen (Mail/Telefon werden immer ersetzt), liefert passende Hilfsangebote und den Lösch-Code |
 | `POST /stories/delete` | Geschichte mit `{"delete_code": "..."}` endgültig löschen (404 bei falschem Code) |
 | `GET /stories` | Liste mit Vorschau, Filtern und Seiten (`limit`, `offset`), neueste zuerst |
-| `GET /stories/{id}` | Eine vollständige Geschichte mit allen Angaben |
+| `GET /stories/cloud` | Alle Punkte für die Wolke in einer Anfrage: nur `id`, Kategorien und Datum, kein Text |
+| `GET /stories/{id}` | Eine vollständige Geschichte mit allen Angaben (lädt das Frontend erst beim Klick auf einen Punkt) |
 | `GET /stats?group_by=..` | Zahlen für die Grafiken, mit denselben Filtern wie `GET /stories` |
 
-Filter für `GET /stories` und `GET /stats`: `category_id`, `platform_id`, `gender_id`, `age_group_id`, `perpetrator_relation_id`, `time_since_id`, `frequency_id`, `only_digital`, `ongoing`, `help_source_id` (Stelle wurde genutzt, also nicht „nicht in Anspruch genommen“).
+Filter für `GET /stories`, `GET /stories/cloud` und `GET /stats`: `category_id`, `platform_id`, `gender_id`, `age_group_id`, `perpetrator_relation_id`, `time_since_id`, `frequency_id`, `only_digital`, `ongoing`, `help_source_id` (Stelle wurde genutzt, also nicht „nicht in Anspruch genommen“).
 Mehrere Werte desselben Filters sind ODER-verknüpft (`platform_id=1&platform_id=3`), verschiedene Filter UND-verknüpft.
 Selbst eingetragene Kategorien erscheinen öffentlich als „Sonstige“.
 

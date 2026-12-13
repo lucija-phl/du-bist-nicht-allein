@@ -1,4 +1,4 @@
-/* Design tokens from Figma ("Sichtbar") */
+/* Design-Werte aus Figma ("Sichtbar") */
 :root {
   --surface-background: #0e0d14;
   --surface-overlay: #1a1824;
@@ -11,7 +11,7 @@
   --font: Inter, 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
-/* Light mode (colors from the Figma code layer "Partikel-Bubbles", mode "white") */
+/* Hellmodus (Farben aus der Figma-Code-Ebene "Partikel-Bubbles", Modus "white") */
 :root.light {
   --surface-background: #ffffff;
   --surface-overlay: #f3f1ec;

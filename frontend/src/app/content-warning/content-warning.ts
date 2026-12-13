@@ -3,8 +3,8 @@ import { AGE_GROUPS, AgeGroup, Visit } from '../visit';
 import { EXIT_URL } from '../page';
 
 /**
- * Content warning on entering the site (once per visit).
- * Covers the whole page; visitors confirm deliberately and give their age group.
+ * Inhaltswarnung beim Betreten der Seite (einmal pro Besuch).
+ * Verdeckt die ganze Seite; Besuchende bestaetigen bewusst und geben ihre Altersgruppe an.
  */
 @Component({
   selector: 'app-content-warning',
@@ -22,7 +22,7 @@ export class ContentWarning implements AfterViewInit, OnDestroy {
   private previousOverflow = '';
 
   ngAfterViewInit(): void {
-    // the page behind must not scroll while the warning is shown
+    // die Seite dahinter darf nicht scrollen, solange die Warnung zu sehen ist
     this.previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     this.dialogRef.nativeElement.focus();
