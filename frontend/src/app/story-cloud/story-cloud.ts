@@ -146,6 +146,12 @@ const INFO_WIDTH = 380;
 const INFO_BREAKPOINT = 900;
 /** Dauer der Ueberblendung der Texte in der Karte (ms, wie in story-cloud.scss) */
 const TEXT_FADE_MS = 900;
+/**
+ * Federkraft, mit der Punkte an ihren Platz gezogen werden: beim ersten Einfliegen kraeftig,
+ * beim Neusortieren (andere Gruppierung oder Ebene) weicher, damit man den Weg verfolgen kann
+ */
+const FLY_IN_SPRING = 0.022;
+const REGROUP_SPRING = 0.005;
 
 /** Filter-Parameter der API je Dimension */
 const DIM_PARAM: Partial<Record<DimKey, keyof CloudFilters>> = {
@@ -1446,7 +1452,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
     const t = this.reducedMotion ? 0 : now / 1000;
     this.flyIn = Math.min(1, this.flyIn + dt / 120);
-    const spring = (1 - Math.pow(1 - this.flyIn, 3)) * 0.022;
+    const spring = this.flyIn < 1 ? (1 - Math.pow(1 - this.flyIn, 3)) * FLY_IN_SPRING : REGROUP_SPRING;
 
     // Orbit
     const o = this.orbit;
