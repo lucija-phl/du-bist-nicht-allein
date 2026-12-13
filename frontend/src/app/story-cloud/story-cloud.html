@@ -110,35 +110,42 @@
 </div>
 
 @if (info(); as inf) {
-  <aside class="info" aria-labelledby="info-title">
-    <h3 id="info-title" class="info-title">
-      <span class="dot" [style.background]="color(inf.name)"></span>{{ inf.name }}
-    </h3>
-    @if (inf.subcategories.length) {
-      <!-- Unterkategorien: Klick hebt sie in der Wolke hervor, zweiter Klick zurueck zur ganzen Gewaltform -->
-      <div class="info-subs" role="group" aria-label="Unterkategorien">
-        @for (sub of inf.subcategories; track sub.key) {
-          <button
-            type="button"
-            class="info-sub"
-            [style.--sub-color]="color(inf.name)"
-            [disabled]="!sub.has"
-            [attr.aria-pressed]="highlighted()?.key === sub.key"
-            [attr.title]="sub.has ? null : 'Noch keine Geschichten'"
-            (click)="subClicked(sub.key, sub.label)">
-            {{ sub.label }}
-          </button>
+  <!-- je Gewaltform: der Rahmen waechst auf seine feste Groesse, dann blendet der Inhalt ein -->
+    <aside #infoCard class="info" aria-labelledby="info-title">
+      <div class="info-body">
+        <h3 id="info-title" class="info-title">
+          <span class="dot" [style.background]="color(inf.name)"></span>{{ inf.name }}
+        </h3>
+        @if (inf.subcategories.length) {
+          <!-- Unterkategorien: Klick hebt sie hervor und zeigt ihren Text, zweiter Klick zurueck zur Gewaltform -->
+          <div class="info-subs" role="group" aria-label="Unterkategorien">
+            @for (sub of inf.subcategories; track sub.key) {
+              <button
+                type="button"
+                class="info-sub"
+                [style.--sub-color]="color(inf.name)"
+                [disabled]="!sub.has"
+                [attr.aria-pressed]="highlighted()?.key === sub.key"
+                [attr.title]="sub.has ? null : 'Noch keine Geschichten'"
+                (click)="subClicked(sub.key, sub.label)">
+                {{ sub.label }}
+              </button>
+            }
+          </div>
+        }
+        <!-- Text blendet bei jedem Wechsel (Gewaltform/Unterkategorie) neu ein -->
+        @if (infoText(); as t) {
+          <div class="info-text" aria-live="polite">
+            @if (t.heading) {
+              <h4 class="info-heading">{{ t.heading }}</h4>
+            }
+            @if (t.text) {
+              <p>{{ t.text }}</p>
+            }
+          </div>
         }
       </div>
-    }
-    @if (inf.description) {
-      <!-- sichtbar Buchstabe fuer Buchstabe; Screenreader bekommen den ganzen Text -->
-      <p class="info-text" aria-hidden="true">
-        {{ typed() }}<span class="caret" [class.done]="typed().length >= inf.description.length"></span>
-      </p>
-      <p class="sr-only">{{ inf.description }}</p>
-    }
-  </aside>
+    </aside>
 }
 </div>
 

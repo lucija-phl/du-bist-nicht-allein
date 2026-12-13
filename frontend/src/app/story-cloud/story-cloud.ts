@@ -158,6 +158,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   @ViewChildren('label') private labelRefs!: QueryList<ElementRef<HTMLElement>>;
   @ViewChild('popupClose') private popupCloseRef?: ElementRef<HTMLButtonElement>;
   @ViewChild('crumbBack') private crumbBackRef?: ElementRef<HTMLButtonElement>;
+  @ViewChild('infoCard') private infoCardRef?: ElementRef<HTMLElement>;
 
   private readonly zone = inject(NgZone);
   private readonly api = inject(Api);
@@ -296,18 +297,32 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     if (!name) return null;
     const options = this.options();
     const subs = this.subcategoriesById();
+    const group = options?.categories.find((c) => c.name === name);
     const subcategories = subcategoryValues(options, new Set([name]))
       // "Sonstige" hat keine Unterkategorien und steht dort selbst
       .filter((v) => v.label !== name)
-      .map((v) => ({ key: v.key, label: v.label, has: a.ids.some((id) => subs.get(id)?.includes(v.label)) }));
-    const description = options?.categories.find((c) => c.name === name)?.description ?? '';
-    return { name, description, subcategories };
+      .map((v) => ({
+        key: v.key,
+        label: v.label,
+        has: a.ids.some((id) => subs.get(id)?.includes(v.label)),
+        description: group?.subcategories.find((c) => c.name === v.label)?.description ?? '',
+      }));
+    return { name, description: group?.description ?? '', subcategories };
   });
-  /** nur der Text (eigenes Signal, damit das Tippen nicht bei jeder Aenderung der Spalte neu beginnt) */
-  private readonly infoText = computed(() => this.info()?.description ?? '');
-  /** bisher getippter Teil des Erklaerungstexts */
-  protected readonly typed = signal('');
-  private typeTimer?: ReturnType<typeof setInterval>;
+
+  /**
+   * Text in der Karte: der Erklaerungstext der hervorgehobenen Unterkategorie, sonst der der Gewaltform.
+   * key wechselt mit dem Text, damit er neu einblendet.
+   */
+  protected readonly infoText = computed(() => {
+    const info = this.info();
+    if (!info) return null;
+    const key = this.highlighted()?.key;
+    const sub = this.group2() === 'unterkategorie' ? info.subcategories.find((s) => s.key === key) : undefined;
+    return sub
+      ? { key: sub.key, heading: sub.label, text: sub.description }
+      : { key: info.name, heading: null, text: info.description };
+  });
 
   /** Geschichte mit Tastatur-Fokus (Pfeiltasten in der Wolke) */
   protected readonly keyStory = signal<number | null>(null);
@@ -355,10 +370,21 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
         if (ready) dims.forEach((d) => d !== 'keine' && this.loadDimension(d));
       });
     });
-    // Erklaerungstext Buchstabe fuer Buchstabe tippen, sobald eine Gewaltform geoeffnet wird
+    // Karte bleibt beim Wechsel stehen: ihre Animationen neu starten (andere Gewaltform: Rahmen
+    // waechst und Inhalt blendet ein; anderer Text: nur der Text blendet ein)
+    let lastName: string | null = null;
+    let lastText: string | null = null;
     effect(() => {
-      const text = this.infoText();
-      untracked(() => this.typeText(text));
+      const name = this.info()?.name ?? null;
+      const text = this.infoText()?.key ?? null;
+      untracked(() => {
+        const nameChanged = lastName !== null && name !== null && name !== lastName;
+        const textChanged = lastText !== null && text !== null && text !== lastText;
+        lastName = name;
+        lastText = text;
+        if (nameChanged) this.replayAnimations('.info, .info-body, .info-text');
+        else if (textChanged) this.replayAnimations('.info-text');
+      });
     });
     // neue Ansicht zeichnen, sobald sie berechnet ist
     effect(() => {
@@ -515,7 +541,6 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    clearInterval(this.typeTimer);
     this.request?.unsubscribe();
     this.dimRequests.forEach((r) => r.unsubscribe());
     cancelAnimationFrame(this.frame);
@@ -907,31 +932,9 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
   // ---------- Seitenspalte einer Gewaltform ----------
 
-  /** Text nach und nach zeigen (bei reduzierter Bewegung sofort ganz) */
-  private typeText(text: string): void {
-    clearInterval(this.typeTimer);
-    const instant =
-      !text ||
-      this.reducedMotion ||
-      (typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (instant) {
-      this.typed.set(text);
-      return;
-    }
-    let n = 0;
-    this.typed.set('');
-    this.typeTimer = setInterval(() => {
-      n++;
-      this.typed.set(text.slice(0, n));
-      if (n >= text.length) clearInterval(this.typeTimer);
-    }, 16);
-  }
-
   /**
-   * Klick auf eine Unterkategorie in der Seitenspalte: innerhalb nach Unterkategorie gruppieren
-   * und sie hervorheben; ein zweiter Klick fuehrt zurueck zur ganzen Gewaltform.
+   * Klick auf eine Unterkategorie in der Karte: innerhalb nach Unterkategorie gruppieren, sie hervorheben
+   * und ihren Erklaerungstext zeigen; ein zweiter Klick fuehrt zurueck zur ganzen Gewaltform.
    */
   protected subClicked(key: string, label: string): void {
     if (this.group2() === 'unterkategorie' && this.highlight() === key) {
@@ -942,6 +945,21 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     if (this.group2() !== 'unterkategorie') this.setGroup2('unterkategorie');
     this.highlight.set(key);
     this.announce(`${label} hervorgehoben.`);
+  }
+
+  /** CSS-Animationen der Karte nach dem naechsten Rendern neu abspielen */
+  private replayAnimations(selector: string): void {
+    setTimeout(() => {
+      const card = this.infoCardRef?.nativeElement;
+      if (!card || typeof card.getAnimations !== 'function') return;
+      const targets = [card, ...Array.from(card.querySelectorAll<HTMLElement>('*'))].filter((el) => el.matches(selector));
+      for (const el of targets) {
+        for (const a of el.getAnimations()) {
+          a.cancel();
+          a.play();
+        }
+      }
+    });
   }
 
   // ---------- Hervorhebung einer Geschichte und Tastatur ----------
@@ -1271,7 +1289,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     const cosP = Math.cos(o.pitch);
 
     // Massstab: das Desktop-Layout ist fuer 1240 px Breite entworfen
-    // Seitenspalte rechts (nur breit genug): Wolke weich nach links ruecken
+    // Karte links (nur breit genug): Wolke weich nach rechts ruecken
     const panelTarget = this.info() && this.width > INFO_BREAKPOINT ? INFO_WIDTH : 0;
     this.infoShift += (panelTarget - this.infoShift) * (this.reducedMotion ? 1 : 1 - Math.pow(0.88, dt));
     const shifting = Math.abs(panelTarget - this.infoShift) > 0.5;
@@ -1279,7 +1297,7 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     const usable = this.width - this.infoShift;
     const scaleX = Math.min(1, usable / 1240);
     const scale = Math.max(0.55, scaleX);
-    const mx = usable / 2;
+    const mx = this.infoShift + usable / 2;
     const my = this.height / 2;
 
     let animating = shifting;

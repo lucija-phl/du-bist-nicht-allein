@@ -443,7 +443,7 @@ describe('App', () => {
     expect(said()).toContain('Geschichte 1 von 31');
   });
 
-  it('should show title, subcategories and the typed definition next to an opened violence type', async () => {
+  it('should show title, subcategories and the definition next to an opened violence type', async () => {
     const { fixture, el } = await render();
     expect(el.querySelector('.info')).toBeNull();
     label(el, 'Bildmissbrauch').click();
@@ -459,23 +459,24 @@ describe('App', () => {
       ['Bildbasierte Gewalt', false],
       ['Deepfakes', true],
     ]);
-    // Screenreader bekommen den ganzen Text sofort, sichtbar tippt er sich nach und nach
-    expect(info()!.querySelector('.sr-only')?.textContent?.trim()).toBe('Erklärung zu Bildmissbrauch');
-    await new Promise((r) => setTimeout(r, 800));
-    fixture.detectChanges();
-    expect(info()!.querySelector('.info-text')?.textContent?.trim()).toBe('Erklärung zu Bildmissbrauch');
+    // Erklaerung der Gewaltform (blendet ein)
+    const text = () => info()!.querySelector('.info-text')?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(text()).toBe('Erklärung zu Bildmissbrauch');
 
-    // Klick auf eine Unterkategorie: innerhalb nach Unterkategorie, hervorgehoben; Spalte bleibt
+    // Klick auf eine Unterkategorie: innerhalb nach Unterkategorie, hervorgehoben, ihr eigener Text; Karte bleibt
     subs()[0].click();
     await fixture.whenStable();
     expect(location.search).toBe('?auswahl=bildmissbrauch&gruppe2=unterkategorie');
     expect(subs()[0].getAttribute('aria-pressed')).toBe('true');
     expect(label(el, 'Bildbasierte Gewalt').getAttribute('aria-pressed')).toBe('true');
-    // zweiter Klick: zurueck zur ganzen Gewaltform
+    expect(info()!.querySelector('.info-heading')?.textContent?.trim()).toBe('Bildbasierte Gewalt');
+    expect(info()!.querySelector('.info-text p')?.textContent?.trim()).toBe('Erklärung zu Bildbasierte Gewalt');
+    // zweiter Klick: zurueck zur ganzen Gewaltform und ihrem Text
     subs()[0].click();
     await fixture.whenStable();
     expect(location.search).toBe('?auswahl=bildmissbrauch');
     expect(subs()[0].getAttribute('aria-pressed')).toBe('false');
+    expect(text()).toBe('Erklärung zu Bildmissbrauch');
 
     // andere Untergruppierung: Spalte verschwindet
     radio(el, '.grouping', 'Alter').click();
