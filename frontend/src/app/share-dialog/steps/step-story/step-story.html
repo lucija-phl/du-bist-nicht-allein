@@ -8,8 +8,7 @@
     [value]="form.story()"
     (input)="form.story.set($any($event.target).value)"></textarea>
   <div class="counter muted">
-    <p>Bitte lass Namen, Adressen, Schulen oder Benutzernamen weg. Im nächsten Schritt prüfen wir deinen Text und markieren, was dich oder andere verraten könnte.</p>
-    <p class="right">
+    <p>Bitte nenne keine Namen, Adressen, Schulen oder Benutzernamen. Im nächsten Schritt markieren wir Stellen, durch die jemand erkannt werden könnte.</p>    <p class="right">
       @if (form.story().trim().length < minChars) {
         noch mindestens {{ minChars - form.story().trim().length }} Zeichen ·
       }
