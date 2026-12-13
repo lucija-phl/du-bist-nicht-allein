@@ -150,17 +150,6 @@ input:focus-visible + .checkbox {
     line-height: 1.35;
   }
 
-  &.suggestion {
-    border-color: transparent;
-    background: var(--pill-color);
-    color: var(--surface-background);
-
-    &[aria-pressed='true'] {
-      outline: 2px solid var(--text);
-      outline-offset: 2px;
-    }
-  }
-
   &.selected {
     border-color: transparent;
     background: var(--pill-color, var(--text));

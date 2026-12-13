@@ -8,10 +8,12 @@
           <button
             type="button"
             class="pill suggestion"
+            [class.selected]="form.selectedCategories().has(s.id)"
             [style.--pill-color]="color(s.name)"
             [attr.aria-pressed]="form.selectedCategories().has(s.id)"
+            [disabled]="!form.selectedCategories().has(s.id) && form.categoryCount() >= maxCategories"
             (click)="form.toggleCategory(s.id)">
-            {{ s.name }}
+            <span class="dot" [style.background]="color(s.name)"></span>{{ s.name }}
           </button>
         }
       </div>

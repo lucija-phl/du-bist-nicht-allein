@@ -287,8 +287,13 @@ describe('App', () => {
     expect(el.querySelector('.step-title')?.textContent).toBe('Kategorie');
 
     // Kategorien: Vorschlag waehlen, Glossar ist da
-    el.querySelector<HTMLButtonElement>('.pill.suggestion')!.click();
+    const suggestion = () => el.querySelector<HTMLButtonElement>('.pill.suggestion')!;
+    // Vorschlag sieht erst nach dem Anwaehlen gewaehlt aus
+    expect(suggestion().classList).not.toContain('selected');
+    expect(suggestion().getAttribute('aria-pressed')).toBe('false');
+    suggestion().click();
     await fixture.whenStable();
+    expect(suggestion().classList).toContain('selected');
     expect(el.querySelector('.preview-text')?.textContent).toContain('Erklärung zu Cyberstalking & Überwachung');
 
     // ueber die Leiste zurueck zu "Weitere Fragen" (beginnt mit "Über dich"): Antwort ist noch da
