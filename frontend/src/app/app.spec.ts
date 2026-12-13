@@ -157,6 +157,11 @@ describe('App', () => {
     leave.mockRestore();
   });
 
+  it('should show the floating dot next to "Deine Geschichte zählt"', async () => {
+    const { el } = await render();
+    expect(el.querySelector('#share app-floating-dot')).toBeTruthy();
+  });
+
   it('should render headline', async () => {
     const { el } = await render();
     expect(el.querySelector('h1')?.textContent).toContain('Digitale Gewalt');

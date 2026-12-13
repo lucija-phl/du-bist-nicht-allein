@@ -1,6 +1,7 @@
-import { Component, inject, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Api } from '../api';
+import { FloatingDot } from '../floating-dot/floating-dot';
 
 /** Ergebnis beim Loeschen mit dem Loesch-Code */
 type DeleteState = 'idle' | 'confirm' | 'busy' | 'deleted' | 'not-found' | 'failed';
@@ -8,11 +9,14 @@ type DeleteState = 'idle' | 'confirm' | 'busy' | 'deleted' | 'not-found' | 'fail
 /** 03 Teilen: oeffnet den Dialog "Geschichte teilen"; Geschichte per Loesch-Code loeschen */
 @Component({
   selector: 'app-share',
+  imports: [FloatingDot],
   templateUrl: './share.html',
   styleUrl: './share.scss',
 })
 export class Share {
   readonly shareStory = output<void>();
+  /** Hellmodus, fuer die Farben des schwebenden Punktes */
+  readonly light = input(false);
   private readonly api = inject(Api);
 
   protected readonly deleteOpen = signal(false);
