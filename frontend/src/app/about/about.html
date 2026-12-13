@@ -7,8 +7,12 @@
       <div>
         <h3>Wer wir sind</h3>
         <p class="lead muted">
-          Sichtbar ist ein Projekt, das Erfahrungen mit digitaler Gewalt Raum gibt. Aus einzelnen Stimmen entsteht ein
-          Bild davon, was viele Menschen erleben.
+          Wir sind eine Gruppe von 7 Studierenden verschiedener Berliner Hochschulen und Universitäten. Auch in unserem
+          Umfeld gibt es Betroffene digitaler Gewalt. Unser Anliegen ist es, die Erfahrungen betroffener Personen
+          sichtbar zu machen und einem Gefühl der Vereinzelung entgegen zu wirken.
+        </p>
+        <p class="lead muted">
+          Dieses Projekt entstand im Rahmen des Hackathon- Bodies in digital contexts im Dezember 2026 im ECDF Berlin.
         </p>
       </div>
       <div id="code-of-conduct">
@@ -27,14 +31,46 @@
           (click)="imprintOpen.set(!imprintOpen())">
           Impressum
         </button>
-        <div class="impressum" id="impressum" [hidden]="!imprintOpen()">
-          <p class="small muted">
-            Wir sind eine Gruppe von 7 Studierenden verschiedener Berliner Hochschulen und Universitäten. Auch in unserem
-            Umfeld gibt es Betroffene digitaler Gewalt. Unser Anliegen ist es, die Erfahrungen betroffener Personen
-            sichtbar zu machen und einem Gefühl der Vereinzelung entgegen zu wirken.
+        <!-- Lorem-Ipsum-Angaben sind Platzhalter, bitte vor der Veroeffentlichung ausfuellen -->
+        <div class="impressum small muted" id="impressum" [hidden]="!imprintOpen()">
+          <p><strong>Angaben gemäß § 5 DDG</strong></p>
+          <p>
+            <strong>Anbieter:</strong><br />
+            Lorem Ipsum Plattform<br />
+            Lorem Ipsum Straße 00<br />
+            00000 Loremstadt<br />
+            Deutschland
           </p>
-          <p class="small muted">
-            Dieses Projekt entstand im Rahmen des Hackathon- Bodies in digital contexts im Dezember 2026 im ECDF Berlin.
+          <p>
+            <strong>Vertreten durch:</strong><br />
+            Lorem Ipsum
+          </p>
+          <p>
+            <strong>Kontakt:</strong><br />
+            E-Mail: lorem.ipsum&#64;example.invalid<br />
+            Telefon: Lorem Ipsum
+          </p>
+          <p>
+            <strong>Registereintrag:</strong><br />
+            Lorem Ipsum<br />
+            Registergericht: Lorem Ipsum<br />
+            Registernummer: Lorem Ipsum
+          </p>
+          <p>
+            <strong>Umsatzsteuer-Identifikationsnummer:</strong><br />
+            Lorem Ipsum
+          </p>
+          <p>
+            <strong>Verantwortlich für journalistisch-redaktionelle Inhalte, sofern erforderlich:</strong><br />
+            Lorem Ipsum<br />
+            Lorem Ipsum Straße 00<br />
+            00000 Loremstadt<br />
+            Deutschland
+          </p>
+          <p>
+            <strong>Hinweis zu externen Hilfsangeboten</strong><br />
+            Diese Plattform enthält Links zu externen Websites mit Hilfsangeboten. Für deren Inhalte sind die jeweiligen
+            Anbieter verantwortlich.
           </p>
         </div>
       </div>
@@ -43,18 +79,19 @@
       <div>
         <h3>So prüfen wir</h3>
         <p class="lead muted">
-          Bevor du absendest, markiert eine automatische Erkennung Angaben wie Namen, Orte, Mailadressen oder
-          Telefonnummern. Du entscheidest, was ersetzt wird; Mailadressen und Telefonnummern ersetzen wir immer. Danach
-          ist dein Beitrag sofort sichtbar. Eine Moderation durch Menschen gibt es im Moment nicht. Geschichten zu
-          besonders belastenden Themen liegen hinter einer Inhaltswarnung.
+          Bevor du absendest, markiert eine automatische Erkennung Angaben wie Namen, Orte, Mailadressen,
+          Telefonnummern, Links oder Benutzernamen. Du entscheidest, was ersetzt wird; Mailadressen und Telefonnummern
+          ersetzen wir immer. Danach ist dein Beitrag sofort sichtbar. Eine Moderation durch Menschen gibt es im Moment
+          nicht. Beim Betreten der Seite weist eine Inhaltswarnung darauf hin, dass die Geschichten belasten können.
         </p>
       </div>
       <div id="privacy">
         <h3>Deine Daten und Anonymität</h3>
         <p class="lead muted">
           Für einen Beitrag ist kein Konto und kein öffentliches Profil nötig. Teile keine Namen, Adressen oder
-          Nutzernamen. Nach dem Absenden bekommst du einen Lösch-Code: Damit kannst du deine Geschichte jederzeit selbst
-          sofort löschen. Musst du die Seite schnell verlassen, klick oben rechts auf „Verlassen“ oder drück zweimal
+          Nutzernamen. Zu deiner Geschichte speichern wir nur das Datum, keine Uhrzeit. Nach dem Absenden bekommst du
+          einen Lösch-Code: Damit kannst du deine Geschichte jederzeit selbst sofort löschen. Den Code selbst speichern
+          wir nicht, nur eine unumkehrbare Prüfsumme. Musst du die Seite schnell verlassen, klick oben rechts auf „Verlassen“ oder drück zweimal
           hintereinander die Esc-Taste.
         </p>
       </div>

@@ -1178,7 +1178,7 @@ describe('App', () => {
     await fixture.whenStable();
     expect(imprint.getAttribute('aria-expanded')).toBe('true');
     expect(el.querySelector<HTMLElement>('#impressum')!.hidden).toBe(false);
-    expect(el.querySelector('#impressum')?.textContent).toContain('Gruppe von 7 Studierenden');
+    expect(el.querySelector('#impressum')?.textContent).toContain('Angaben gemäß § 5 DDG');
     imprint.click();
     await fixture.whenStable();
     expect(el.querySelector<HTMLElement>('#impressum')!.hidden).toBe(true);

@@ -49,7 +49,8 @@
 .impressum {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  line-height: 1.5;
   animation: imprint-in 300ms ease;
 
   &[hidden] {
