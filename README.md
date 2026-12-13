@@ -84,7 +84,7 @@ Alle Details (Felder, Beispiele, Ausprobieren) unter http://127.0.0.1:8000/docs.
 | Endpunkt | Wofür |
 |---|---|
 | `GET /options` | Alle Antworten für das Formular. `categories` = Hauptkategorien mit `subcategories`, jeweils mit Glossartext (`description`) |
-| `GET /help-offers?category_id=..` | Hilfsangebote zu Kategorien (Unterkategorien bekommen die ihrer Hauptkategorie). Passt keins (z. B. nur „Sonstige“), kommen alle |
+| `GET /help-offers?category_id=..` | Hilfsangebote zu Kategorien (Unterkategorien bekommen die ihrer Hauptkategorie), spezifische zuerst. Passt keins (z. B. nur „Sonstige“), kommen alle. Jedes Angebot hat `audience` (Zielgruppe, z. B. „Kinder und Jugendliche“, sonst `null`) |
 | `POST /stories/check` | Geschichte oder nur eigene Kategorie prüfen (Hinweise + Kategorie-Vorschläge), speichert nichts |
 | `POST /stories/anonymize` | Text automatisch anonymisieren (alle Funde außer denen in `keep`), speichert nichts |
 | `POST /stories` | Geschichte speichern und veröffentlichen (Mail/Telefon werden immer ersetzt), liefert passende Hilfsangebote und den Lösch-Code |
