@@ -154,3 +154,22 @@ def test_name_neben_platzhalter_wird_gefunden(modell):
 def test_satzzeichen_teilen_keinen_ort(modell):
     found = find_pii("Ich war mit Anna in St. Pauli.")
     assert ("ORT", "St. Pauli") in [(f.type, f.text) for f in found]
+
+
+# ---------------------------------------------------------------------------
+# Fehlalarme: Pronomen und allgemeine Personenwoerter sind kein Name
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("anfang", ["Jemand", "Papa", "Mein Bruder"])
+def test_allgemeine_woerter_kein_name(modell, anfang):
+    text = f"{anfang} hat mir auf Instagram geschrieben, dass er weiß, wo ich wohne."
+    assert find_pii(text, {"instagram"}) == []
+
+
+@pytest.mark.parametrize("anfang, name", [
+    ("Mein Bruder Thomas", "Thomas"),
+    ("Herr Schmidt", "Schmidt"),
+    ("Will", "Will"),  # Name, obwohl auch ein deutsches Wort
+])
+def test_namen_werden_weiter_gefunden(modell, anfang, name):
+    text = f"{anfang} hat mir auf Instagram geschrieben, dass er weiß, wo ich wohne."
+    assert [f.text for f in find_pii(text, {"instagram"})] == [name]

@@ -34,6 +34,28 @@ SPACY_LABELS = {"PER": "PERSON", "LOC": "ORT", "ORG": "ORGANISATION"}
 # Grund: spaCy meldet z. B. "Schreibt" am Satzanfang als Person, obwohl es ein Verb ist.
 NAME_LIKE_POS = {"PROPN", "NOUN", "X"}
 
+# Allgemeine Woerter fuer Personen: verraten niemanden, spaCy haelt sie aber manchmal fuer Namen
+# ("Papa", "Mein Bruder"). Am Rand eines Treffers werden sie abgeschnitten: "Bruder Thomas" -> "Thomas".
+GENERIC_PERSON_WORDS = {
+    "mama", "mutti", "mutter", "papa", "vati", "vater", "eltern", "bruder", "schwester", "geschwister",
+    "oma", "opa", "omi", "opi", "tante", "onkel", "cousin", "cousine", "sohn", "tochter", "kind", "kinder",
+    "freund", "freundin", "freunde", "ex", "partner", "partnerin", "mann", "frau", "typ", "junge", "mädchen",
+    "chef", "chefin", "kollege", "kollegin", "lehrer", "lehrerin", "nachbar", "nachbarin", "trainer",
+    "trainerin", "mitschüler", "mitschülerin", "klassenkamerad", "klassenkameradin", "fremder", "fremde",
+    "polizei", "polizist", "polizistin", "internet",
+}
+
+# Pronomen und Artikel, die spaCy am Satzanfang manchmal fuer Namen haelt ("Jemand", "Mein Bruder").
+# Bewusst nicht spaCys allgemeine Stoppwortliste: die enthaelt auch Namen wie "Will".
+FUNCTION_WORDS = {
+    "jemand", "niemand", "irgendwer", "irgendjemand", "jeder", "jede", "jedes", "keiner", "keine",
+    "man", "alle", "wer", "ich", "du", "er", "sie", "es", "wir", "ihr",
+    "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "eines",
+    "mein", "meine", "meinen", "meinem", "meiner", "meines", "dein", "deine", "deinen", "deinem", "deiner",
+    "sein", "seine", "seinen", "seinem", "seiner", "ihre", "ihren", "ihrem", "ihrer",
+    "unser", "unsere", "unseren", "unserem", "unserer", "euer", "eure", "euren", "eurem", "eurer",
+}
+
 # Typen, die das Sicherheitsnetz beim Speichern automatisch ersetzt
 HARD_PII_TYPES = {"EMAIL", "TELEFON"}
 
@@ -127,16 +149,26 @@ def _find_entities(text: str, ignore: set[str]) -> list[Finding]:
     return findings
 
 
+def _not_a_name(token) -> bool:
+    """Satzzeichen, Fuellwort ("Jemand", "mein") oder allgemeines Personenwort ("Papa")."""
+    word = token.text.lower()
+    return token.is_punct or word in FUNCTION_WORDS or word in GENERIC_PERSON_WORDS
+
+
 def _runs(ent, free) -> list[list]:
-    """Zusammenhaengende Tokens eines Treffers, die free() erfuellen, ohne Satzzeichen am Rand."""
+    """Zusammenhaengende Tokens eines Treffers, die free() erfuellen.
+
+    Am Rand werden Woerter abgeschnitten, die kein Name sind: "Mein Bruder" -> nichts,
+    "Mein Bruder Thomas" -> "Thomas", "Jemand" -> nichts.
+    """
     runs, run = [], []
     for token in list(ent) + [None]:  # None am Ende schliesst die letzte Gruppe ab
         if token is not None and free(token):
             run.append(token)
             continue
-        while run and run[0].is_punct:
+        while run and _not_a_name(run[0]):
             run.pop(0)
-        while run and run[-1].is_punct:
+        while run and _not_a_name(run[-1]):
             run.pop()
         if run:
             runs.append(run)
@@ -153,7 +185,8 @@ def _names_in_misc(ent, ignore: set[str], free=lambda token: True) -> list[Findi
     """
     findings, run = [], []
     for token in list(ent) + [None]:  # None am Ende schliesst die letzte Gruppe ab
-        if token is not None and token.pos_ == "PROPN" and free(token) and token.text.lower() not in ignore:
+        if (token is not None and token.pos_ == "PROPN" and free(token) and not _not_a_name(token)
+                and token.text.lower() not in ignore):
             run.append(token)
             continue
         if run:
