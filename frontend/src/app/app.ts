@@ -4,7 +4,6 @@ import { Hero } from './hero/hero';
 import { Stories } from './stories/stories';
 import { Share } from './share/share';
 import { Help } from './help/help';
-import { PersonalHelp } from './personal-help/personal-help';
 import { About } from './about/about';
 import { ShareDialog } from './share-dialog/share-dialog';
 import { CodeOfConductDialog } from './code-of-conduct-dialog/code-of-conduct-dialog';
@@ -17,7 +16,7 @@ import { Visit } from './visit';
  */
 @Component({
   selector: 'app-root',
-  imports: [Header, Hero, Stories, Share, Help, PersonalHelp, About, ShareDialog, CodeOfConductDialog, ContentWarning],
+  imports: [Header, Hero, Stories, Share, Help, About, ShareDialog, CodeOfConductDialog, ContentWarning],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
