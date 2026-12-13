@@ -4,18 +4,12 @@
   </div>
 
   <div class="block">
-    <div class="block-header">
-      <h3>Jetzt sofort jemanden erreichen</h3>
-      <p class="lead muted">Rund um die Uhr, kostenlos. Tippe auf eine Nummer, um direkt anzurufen.</p>
-    </div>
+    <h3>Rund um die Uhr erreichbar</h3>
     <ul class="list">
       @for (h of hotlines; track h.tel) {
         <li>
           <a class="number-row" [href]="'tel:' + h.tel">
-            <span class="number-name">
-              <span>{{ h.name }}</span>
-              <span class="number-note muted">{{ h.note }}</span>
-            </span>
+            <span class="number-name">{{ h.name }}</span>
             <span class="number">{{ h.number }}</span>
           </a>
         </li>
@@ -59,7 +53,6 @@
           </button>
           @if (expanded().has(o.id)) {
             <div class="offer-body" [id]="'offer-' + o.id">
-              <span class="offer-text">{{ o.description }}</span>
               @if (o.categories.length || o.audience) {
                 <span class="offer-tags">
                   <span class="visually-hidden">Hilft bei:</span>
@@ -75,6 +68,7 @@
                   }
                 </span>
               }
+              <span class="offer-text">{{ o.description }}</span>
               <a class="offer-link" [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.domain }} ↗</a>
             </div>
           }

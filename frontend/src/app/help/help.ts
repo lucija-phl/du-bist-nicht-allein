@@ -27,9 +27,9 @@ export class Help {
    * sie sollen auch ohne Backend funktionieren. Alle weiteren Stellen stehen in den Karten darunter.
    */
   protected readonly hotlines = [
-    { name: 'Polizei-Notruf', note: 'Wenn du in Gefahr bist oder bedroht wirst', number: '110', tel: '110' },
-    { name: 'TelefonSeelsorge', note: 'Für alle, die reden möchten, anonym und kostenlos', number: '0800 111 0 111', tel: '08001110111' },
-    { name: 'Hilfetelefon Gewalt gegen Frauen', note: 'Beratung auch zu digitaler Gewalt, in vielen Sprachen', number: '116 016', tel: '116016' },
+    { name: 'Polizei-Notruf', number: '110', tel: '110' },
+    { name: 'TelefonSeelsorge', number: '0800 111 0 111', tel: '08001110111' },
+    { name: 'Hilfetelefon Gewalt gegen Frauen', number: '116 016', tel: '116016' },
   ];
 
   /** alle Beratungsangebote aus der Datenbank, mit ihren Kategorien */

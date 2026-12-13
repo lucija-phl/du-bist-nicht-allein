@@ -38,7 +38,7 @@
     white-space: nowrap;
   }
 
-  &:hover .number-name > span:first-child {
+  &:hover .number-name {
     text-decoration: underline;
     text-underline-offset: 6px;
   }
@@ -46,24 +46,6 @@
   @media (max-width: $mobile) {
     min-height: 64px;
     font-size: 20px;
-  }
-}
-
-// Name mit kurzer Erklaerung darunter (fuer wen, wann)
-.number-name {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-block: 12px;
-}
-
-.number-note {
-  font-size: 15px;
-  font-weight: 400;
-  letter-spacing: 0;
-
-  @media (max-width: $mobile) {
-    font-size: 13px;
   }
 }
 
@@ -110,12 +92,13 @@
   list-style: none;
 }
 
-// Karte ohne Rahmenlinie, nur leicht abgesetzt: ein anderer Ton des Seitenhintergrunds
+// Karte im Stil der Glossar-Karte im Formular (Radius, Abstaende, Schriftgroessen),
+// ohne Rahmenlinie, nur leicht abgesetzt: ein anderer Ton des Seitenhintergrunds
 // (leicht Richtung Schriftfarbe gemischt), gleiche Farbfamilie wie die Seite
 .offer-card {
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--surface-background) 93%, var(--text));
   color: var(--text);
 }
@@ -127,10 +110,10 @@
   justify-content: space-between;
   gap: 12px;
   // alle zugeklappten Karten gleich hoch: Platz fuer einen zweizeiligen Namen
-  height: 64px;
-  padding: 0 18px;
+  height: 60px;
+  padding: 0 16px;
   border: none;
-  border-radius: 14px;
+  border-radius: 10px;
   background: none;
   color: inherit;
   font: inherit;
@@ -166,8 +149,8 @@
 .offer-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 0 18px 10px;
+  gap: 4px;
+  padding: 0 16px 8px;
 }
 
 // hoechstens 2 Zeilen, damit alle Koepfe gleich hoch sind
@@ -178,12 +161,13 @@
   -webkit-line-clamp: 2;
   font-size: 15px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.4;
 }
 
 // Beschreibung kraeftiger als --text-muted, damit der Kontrast auf der Karte hoch genug ist
 .offer-text {
   color: color-mix(in srgb, var(--text) 82%, var(--surface-background));
+  margin-top: 4px;
   font-size: 13px;
   line-height: 1.45;
   // alle aufgeklappten Karten gleich hoch: Platz fuer die laengste Beschreibung (7 Zeilen)
@@ -194,16 +178,16 @@
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 4px 12px;
+  gap: 2px 12px;
   // Platz fuer zwei Zeilen Kategorien, damit die Karten gleich hoch bleiben
-  min-height: calc(2 * 1.4 * 12px + 4px);
+  min-height: calc(2 * 1.4 * 13px + 2px);
 }
 
 .offer-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   color: color-mix(in srgb, var(--text) 72%, var(--surface-background));
 }

@@ -172,12 +172,11 @@ describe('App', () => {
     expect(el.querySelector('.offer-body')).toBeNull();
   });
 
-  it('should show only the most important hotlines with a short note', async () => {
+  it('should show only the most important hotlines', async () => {
     const { el } = await render();
     const rows = Array.from(el.querySelectorAll<HTMLAnchorElement>('.help .number-row'));
     expect(rows.map((r) => r.getAttribute('href'))).toEqual(['tel:110', 'tel:08001110111', 'tel:116016']);
-    expect(rows[0].textContent).toContain('Wenn du in Gefahr bist');
-    expect(el.querySelector('.help h3')?.textContent).toBe('Jetzt sofort jemanden erreichen');
+    expect(el.querySelector('.help h3')?.textContent).toBe('Rund um die Uhr erreichbar');
   });
 
   it('should show the domain of a help offer', () => {
