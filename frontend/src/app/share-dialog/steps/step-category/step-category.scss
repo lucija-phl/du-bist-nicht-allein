@@ -32,14 +32,30 @@
   border-left: 2px solid var(--line);
 }
 
+// zwischen den Zeilen Platz fuer die unsichtbare Beruehrflaeche (siehe .pill.sub::after)
+.subcategories {
+  row-gap: 12px;
+}
+
+// Unterkategorie: kleinere, schlankere Pill, umrandet in der Farbe ihrer Hauptkategorie
 .pill.sub {
-  padding: 8px 12px;
-  border-color: var(--line);
+  position: relative;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1.5px solid var(--pill-color, var(--text-muted));
+  border-radius: 16px;
   font-size: 13px;
   font-weight: 400;
 
+  // Beruehrflaeche trotzdem 44px hoch (32px + 2 x 6px)
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+
   &.selected {
-    border-color: transparent;
+    border-color: var(--pill-color, var(--text));
   }
 }
 
