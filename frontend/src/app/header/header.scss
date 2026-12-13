@@ -117,13 +117,31 @@
   }
 }
 
-// fester Knopf, solange der Header weg ist. Groesse und Form wie der Hell/Dunkel-Schalter
-// (Pille, klein), gefuellt in den Knopffarben: dunkel Creme, hell Schwarz.
-.quick-exit {
+// feste Leiste, solange der Header weg ist: "Verlassen" und der Hell/Dunkel-Schalter nebeneinander,
+// an derselben Stelle wie im Header (oben rechts)
+.quick-bar {
   position: fixed;
   top: 12px;
   right: var(--content-edge);
   z-index: 41;
+  display: flex;
+  align-items: center;
+  gap: 0 14px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 200ms ease,
+    visibility 200ms;
+
+  &.visible {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+// Groesse und Form wie der Hell/Dunkel-Schalter (Pille, klein), gefuellt in den Knopffarben:
+// dunkel Creme, hell Schwarz
+.quick-exit {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
@@ -136,19 +154,24 @@
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 200ms ease,
-    visibility 200ms;
-
-  &.visible {
-    opacity: 1;
-    visibility: visible;
-  }
 
   // gleiche Reaktion auf die Maus wie .button
-  &.visible:hover {
+  &:hover {
     opacity: 0.88;
+  }
+}
+
+// Schalter wie im Header, mit Hintergrund, weil er ueber dem Inhalt schwebt
+.quick-mode {
+  background: var(--surface-background);
+}
+
+@media (max-width: 380px) {
+  .quick-bar {
+    gap: 0 10px;
+  }
+
+  .quick-exit {
+    padding: 0 14px;
   }
 }

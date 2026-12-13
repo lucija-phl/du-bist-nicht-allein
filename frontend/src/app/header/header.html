@@ -30,15 +30,26 @@
   </nav>
 </header>
 
-<!-- bleibt sichtbar, solange der Header weggeschoben ist (Sicherheit fuer Betroffene) -->
-<a
-  class="quick-exit"
-  [class.visible]="hidden()"
-  [href]="exitUrl"
-  target="_self"
-  [attr.aria-hidden]="!hidden()"
-  [attr.tabindex]="hidden() ? null : -1"
-  title="Schnell weg: 2× Esc drücken"
->
-  Verlassen
-</a>
+<!-- bleibt sichtbar, solange der Header weggeschoben ist: "Verlassen" (Sicherheit fuer Betroffene)
+     und daneben der Hell/Dunkel-Schalter, in derselben Reihenfolge wie im Header -->
+<div class="quick-bar" [class.visible]="hidden()" [attr.aria-hidden]="!hidden()">
+  <a
+    class="quick-exit"
+    [class.visible]="hidden()"
+    [href]="exitUrl"
+    target="_self"
+    [attr.tabindex]="hidden() ? null : -1"
+    title="Schnell weg: 2× Esc drücken"
+  >
+    Verlassen
+  </a>
+  <button
+    type="button"
+    class="mode-toggle quick-mode"
+    [attr.aria-pressed]="light()"
+    [attr.tabindex]="hidden() ? null : -1"
+    (click)="toggleMode.emit()"
+  >
+    {{ light() ? 'Dunkel' : 'Hell' }}
+  </button>
+</div>

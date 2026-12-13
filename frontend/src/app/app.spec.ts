@@ -208,6 +208,16 @@ describe('App', () => {
     await scrollTo(600);
     expect(el.querySelector('.header')!.classList).toContain('hidden');
     expect(el.querySelector('.quick-exit')!.classList).toContain('visible');
+    // daneben der Hell/Dunkel-Schalter, er schaltet wie der im Header
+    const mode = el.querySelector<HTMLButtonElement>('.quick-bar .quick-mode')!;
+    expect(el.querySelector('.quick-bar')!.classList).toContain('visible');
+    const before = mode.textContent?.trim();
+    mode.click();
+    await fixture.whenStable();
+    expect(mode.textContent?.trim()).not.toBe(before);
+    expect(el.querySelector('.header .mode-toggle')!.textContent?.trim()).toBe(mode.textContent?.trim());
+    mode.click();
+    await fixture.whenStable();
 
     await scrollTo(500);
     expect(el.querySelector('.header')!.classList).not.toContain('hidden');
