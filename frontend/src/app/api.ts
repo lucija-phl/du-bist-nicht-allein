@@ -138,6 +138,23 @@ export interface StorySummary {
   platforms: string[];
 }
 
+/**
+ * Filter fuer die Wolke (GET /stories/cloud). Mehrere IDs in einem Filter sind ODER-verknuepft,
+ * verschiedene Filter UND-verknuepft. Leere Listen und null/undefined werden nicht gesendet.
+ * Die Wolke nutzt sie, um die Werte je Gruppe abzufragen (siehe story-cloud.ts, loadDimension).
+ */
+export interface CloudFilters {
+  platform_id?: number[];
+  perpetrator_relation_id?: number[];
+  gender_id?: number[];
+  age_group_id?: number[];
+  frequency_id?: number[];
+  time_since_id?: number[];
+  help_source_id?: number[];
+  only_digital?: boolean | null;
+  ongoing?: boolean | null;
+}
+
 /** Punkt der Wolke: nur id, Kategorien und Datum (der Text kommt erst beim Klick) */
 export interface CloudPoint {
   id: number;
@@ -211,9 +228,18 @@ export class Api {
     return this.http.post<{ deleted: boolean }>(`${this.url}/stories/delete`, { delete_code: deleteCode });
   }
 
-  /** Alle Punkte fuer die Wolke in einer Anfrage (ohne Text, deshalb klein) */
-  cloud(): Observable<CloudPoint[]> {
-    return this.http.get<CloudPoint[]>(`${this.url}/stories/cloud`);
+  /** Alle Punkte fuer die Wolke in einer Anfrage (ohne Text, deshalb klein), optional gefiltert */
+  cloud(filters: CloudFilters = {}): Observable<CloudPoint[]> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (Array.isArray(value)) {
+        // mehrere Werte als ?platform_id=1&platform_id=3
+        value.forEach((id) => (params = params.append(key, id)));
+      } else if (typeof value === 'boolean') {
+        params = params.set(key, value);
+      }
+    }
+    return this.http.get<CloudPoint[]>(`${this.url}/stories/cloud`, { params });
   }
 
   /** Eine Seite der veroeffentlichten Geschichten mit Textvorschau, neueste zuerst */

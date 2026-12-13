@@ -9,50 +9,107 @@ import {
   ViewChild,
   ViewChildren,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
+import { Observable, Subscription, forkJoin, map } from 'rxjs';
 import {
   Story, CLOUD_CATEGORIES, generateStories, categoryColor, categoryRgb, formatDate, storiesFromApi,
 } from '../story-data';
 import { GLOW_SHARE, shimmer, drawGlow } from '../glow';
-import { Api, StoryDetail } from '../api';
+import { Api, CloudFilters, CloudPoint, Options, StoryDetail } from '../api';
+import {
+  Cluster, DIMENSIONS, DimKey, Group2Key, LOCAL_DIMS, MULTI_VALUE, ONGOING_VALUE,
+  buildClusters, categoryKey, dimensionValues, percent, subcategoryValues, valuesFromOptions,
+} from './cloud-groups';
+import { ColorBlob, Point3, categoryPosition, colorBlobs, gridPositions } from './cloud-layout';
 
 /** Ladezustand der Geschichten: laden, echte Daten oder Beispiele (Backend nicht erreichbar) */
 type Source = 'loading' | 'live' | 'examples';
 
 /**
- * Geschichten als 3D-Punktwolken: jeder Punkt ist eine Geschichte.
- * - Klick auf einen Punkt oeffnet die Geschichte als Popup.
- * - Klick auf einen Kategorienamen zeigt nur diese Wolke; "Alle Kategorien" fuehrt zurueck.
+ * Geschichten als 3D-Punktwolken in zwei Ebenen.
+ * - Ebene 1: Cluster nach einer Dimension ("Gruppieren nach", Standard: Gewaltform).
+ * - Klick auf ein Cluster (Label oder Punktflaeche) oeffnet Ebene 2: das Cluster fuellt die Flaeche
+ *   und kann noch einmal gruppiert werden. Klick auf ein Untercluster hebt es hervor,
+ *   Klick auf einen einzelnen Punkt oeffnet die Geschichte.
+ * - Punktfarbe ist immer die Gewaltform; eine Geschichte mit 2 Gewaltformen hat 2 Punkte.
+ * - Jede Auspraegung ist ein eigenes Cluster. Keine absoluten Zahlen; ausserhalb der Gruppierung
+ *   nach Gewaltform zeigt jedes Label seinen Anteil in Prozent.
+ * - Zustand steht in der URL (?gruppe=alter&auswahl=14-17&gruppe2=plattform), Zurueck funktioniert.
  * - Ziehen dreht den Haufen (Orbit), danach Auslaufen mit Schwung und wieder Eigendrehung.
  */
 
+/** Was gerade gezeigt wird: Ebene, Dimension und die Cluster dazu */
+interface Scene {
+  level: 1 | 2;
+  dim: Group2Key;
+  clusters: Cluster[];
+  layout: 'category' | 'grid' | 'fill';
+  /** Gewaltformen (Kuerzel), die ueberhaupt gezeigt werden (Ebene 2 einer Gewaltform/Unterkategorie), sonst null */
+  base: Set<string> | null;
+  /** Dimension der Cluster, falls sie die Farbe festlegt (Gewaltform, Unterkategorie), sonst null */
+  colorDim: DimKey | null;
+}
+
+/** Animierter Zustand eines Clusters */
+interface ClusterState {
+  cluster: Cluster;
+  pos: Point3;
+  /** Grundradius im Desktop-Massstab */
+  baseR: number;
+  /** Ebene 2 ohne Untergruppen: das Cluster fuellt die Flaeche */
+  fill: boolean;
+  // zuletzt gezeichnet (Bildschirm)
+  cx: number;
+  cy: number;
+  r: number;
+  /** Einblenden 0..1 */
+  appear: number;
+  /** Abdunkeln 0..1 (anderes Untercluster ist hervorgehoben) */
+  dim: number;
+}
+
 interface Dot {
-  story: Story;
-  cloud: number;
+  id: number;
+  category: string;
+  state: ClusterState;
   ux: number;
   uy: number;
   uz: number;
-  // Versatz beim Einfliegen (Bildschirm)
+  // Versatz zur Zielposition (Bildschirm); die Feder zieht ihn auf 0
   ox: number;
   oy: number;
   vx: number;
   vy: number;
+  /** alte Bildschirmposition nach einem Wechsel: daraus wird im naechsten Bild der Versatz */
+  from: { x: number; y: number } | null;
   // zuletzt gezeichnet
   sx: number;
   sy: number;
   size: number;
-  visible: number;
+  alpha: number;
   seed: number;
   /** nur wenige Geschichten leuchten (doppelter Anteil, weil es weniger Punkte sind) */
   glows: boolean;
 }
 
+/** Punkt, der nach einem Wechsel ausgeblendet wird (bleibt an seiner letzten Stelle) */
+interface LeavingDot {
+  x: number;
+  y: number;
+  size: number;
+  category: string;
+  alpha: number;
+}
+
 /** Feiner, nicht klickbarer Staub, damit die Wolken dichter wirken */
 interface Dust {
-  cloud: number;
+  state: ClusterState;
+  category: string;
   ux: number;
   uy: number;
   uz: number;
@@ -60,10 +117,11 @@ interface Dust {
   oy: number;
   vx: number;
   vy: number;
+  alpha: number;
   seed: number;
 }
 
-/** Staubkoerner pro Geschichte und Grundmenge pro Wolke */
+/** Staubkoerner pro Punkt und Grundmenge pro Cluster */
 const DUST_PER_STORY = 9;
 const DUST_BASE = 90;
 
@@ -72,6 +130,14 @@ const AUTO_ROTATION = 0.0005;
 const BASE_TILT = 0.2;
 const DRAG_FACTOR = 0.006;
 const CLICK_TOLERANCE = 5;
+
+/** Filter-Parameter der API je Dimension */
+const DIM_PARAM: Partial<Record<DimKey, keyof CloudFilters>> = {
+  alter: 'age_group_id',
+  geschlecht: 'gender_id',
+  plattform: 'platform_id',
+  beziehung: 'perpetrator_relation_id',
+};
 
 @Component({
   selector: 'app-story-cloud',
@@ -85,50 +151,196 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
   @ViewChild('stage', { static: true }) private stageRef!: ElementRef<HTMLElement>;
   @ViewChild('canvas', { static: true }) private canvasRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChildren('label') private labelRefs!: QueryList<ElementRef<HTMLButtonElement>>;
+  @ViewChildren('label') private labelRefs!: QueryList<ElementRef<HTMLElement>>;
   @ViewChild('popupClose') private popupCloseRef?: ElementRef<HTMLButtonElement>;
+  @ViewChild('crumbBack') private crumbBackRef?: ElementRef<HTMLButtonElement>;
 
   private readonly zone = inject(NgZone);
   private readonly api = inject(Api);
+  private readonly host = inject(ElementRef<HTMLElement>);
 
   protected readonly categories = CLOUD_CATEGORIES;
-  /** ein Eintrag pro Punkt; eine Geschichte mit 2 Kategorien steht in beiden Wolken */
+  /** ein Eintrag pro Gewaltform einer Geschichte (2 Gewaltformen = 2 Eintraege) */
   protected readonly stories = signal<Story[]>([]);
   protected readonly source = signal<Source>('loading');
 
-  protected readonly filter = signal<string | null>(null);
   protected readonly selected = signal<Story | null>(null);
   /** volle Geschichte zum geoeffneten Punkt (wird nachgeladen) */
   protected readonly detail = signal<StoryDetail | null>(null);
   protected readonly detailFailed = signal(false);
   protected readonly revealed = signal(false);
-  protected readonly listView = signal(false);
-  protected readonly listLimit = signal(20);
+  /** Ansage fuer Screenreader beim Wechsel von Ebene oder Gruppierung */
+  protected readonly announcement = signal('');
 
-  protected readonly filtered = computed(() => {
-    const f = this.filter();
-    const all = this.stories();
-    if (f) return all.filter((s) => s.category === f);
-    // ohne Filter jede Geschichte nur einmal in der Liste
-    const seen = new Set<number>();
-    return all.filter((s) => !seen.has(s.id) && seen.add(s.id));
+  // ---------- Gruppierung und Ebenen ----------
+
+  protected readonly dimensions = DIMENSIONS;
+  protected readonly group1 = signal<DimKey>('gewaltform');
+  /** Kuerzel des Clusters auf Ebene 1, das gerade geoeffnet ist (Ebene 2) */
+  protected readonly selection = signal<string | null>(null);
+  protected readonly group2 = signal<Group2Key>('keine');
+  /** hervorgehobenes Untercluster auf Ebene 2 (Liste darunter) */
+  protected readonly highlight = signal<string | null>(null);
+  /** Werte pro Geschichte je Dimension (id -> Kuerzel), nachgeladen ueber gefilterte Anfragen */
+  private readonly dimData = signal<Partial<Record<DimKey, Map<number, string[]>>>>({});
+  private readonly dimLoading = new Set<DimKey>();
+  protected readonly dimFailed = signal(false);
+
+  /** Antworten aus GET /options; null, solange nicht geladen */
+  protected readonly options = signal<Options | null>(null);
+
+  /** Gewaltformen je Geschichte */
+  private readonly categoriesById = computed(() => {
+    const m = new Map<number, string[]>();
+    for (const s of this.stories()) {
+      if (!m.has(s.id)) m.set(s.id, []);
+      m.get(s.id)!.push(s.category);
+    }
+    return m;
   });
 
-  /** Anzahl Punkte pro Wolke (bestimmt die Groesse) */
-  private counts: number[] = CLOUD_CATEGORIES.map(() => 0);
+  /** alle Geschichten-IDs nach dem Filtern (jede nur einmal) */
+  private readonly allIds = computed(() => [...this.categoriesById().keys()]);
+
+  /** Gruppierung geht nur bei echten Daten, nicht bei Beispielen */
+  protected readonly canGroup = computed(() => this.source() === 'live' && this.options() !== null);
+
+  /** Weicht die Ansicht von der Startansicht ab? Dann gibt es "Filter zuruecksetzen". */
+  protected readonly changed = computed(
+    () => this.group1() !== 'gewaltform' || this.selection() !== null || this.group2() !== 'keine' || this.highlight() !== null,
+  );
+
+  /** Auswahl fuer "Gruppieren nach": auf Ebene 2 "keine" und alles ausser der Dimension von Ebene 1 */
+  protected readonly groupChoices = computed<{ key: Group2Key; label: string }[]>(() => {
+    if (!this.activeCluster()) return DIMENSIONS;
+    const g1 = this.group1();
+    // innerhalb einer Unterkategorie ist die Gewaltform schon klar
+    const skip = new Set<DimKey>(g1 === 'unterkategorie' ? [g1, 'gewaltform'] : [g1]);
+    return [{ key: 'keine', label: 'keine' }, ...DIMENSIONS.filter((d) => !skip.has(d.key))];
+  });
+
+  /** Unterkategorien je Geschichte (Namen) */
+  private readonly subcategoriesById = computed(() => {
+    const m = new Map<number, string[]>();
+    for (const s of this.stories()) if (!m.has(s.id)) m.set(s.id, s.subcategories);
+    return m;
+  });
+
+  /** Kuerzel einer Unterkategorie -> Name ihrer Oberkategorie (fuer die Farbe) */
+  private readonly subParent = computed(
+    () => new Map(subcategoryValues(this.options()).map((v) => [v.key, v.parent])),
+  );
+
+  /** Cluster auf Ebene 1 (null, solange die Werte der Dimension noch laden) */
+  protected readonly level1Clusters = computed(() => this.clustersFor(this.group1(), this.allIds()));
+
+  /** geoeffnetes Cluster (Ebene 2); verborgene Cluster lassen sich nicht oeffnen */
+  protected readonly activeCluster = computed(() => {
+    const key = this.selection();
+    return this.level1Clusters()?.find((c) => c.key === key) ?? null;
+  });
+
+  /** Untercluster auf Ebene 2 */
+  private readonly level2Clusters = computed(() => {
+    const active = this.activeCluster();
+    const g2 = this.group2();
+    if (!active) return null;
+    if (g2 === 'keine') return [active];
+    // innerhalb einer Gewaltform nur deren eigene Unterkategorien
+    const parents =
+      g2 === 'unterkategorie' && this.group1() === 'gewaltform'
+        ? new Set(this.categoryNames(active.members))
+        : undefined;
+    return this.clustersFor(g2, active.ids, parents);
+  });
+
+  /** Was gezeichnet wird; null = Werte laden noch (die alte Ansicht bleibt so lange stehen) */
+  private readonly scene = computed<Scene | null>(() => {
+    const g1 = this.group1();
+    const l1 = this.level1Clusters();
+    if (!l1) return null;
+    const active = this.activeCluster();
+    if (!active) {
+      return {
+        level: 1, dim: g1, clusters: l1, layout: g1 === 'gewaltform' ? 'category' : 'grid',
+        base: null, colorDim: LOCAL_DIMS.has(g1) ? g1 : null,
+      };
+    }
+    const base = this.clusterColors(g1, active);
+    const g2 = this.group2();
+    const l2 = this.level2Clusters();
+    if (!l2) return null;
+    if (g2 === 'keine') return { level: 2, dim: 'keine', clusters: l2, layout: 'fill', base, colorDim: null };
+    return { level: 2, dim: g2, clusters: l2, layout: 'grid', base, colorDim: LOCAL_DIMS.has(g2) ? g2 : null };
+  });
+
+  /** Cluster, die gerade Labels haben (in der Reihenfolge der Anzeige) */
+  protected readonly shownClusters = signal<Cluster[]>([]);
+  /** Ebene der gezeichneten Ansicht */
+  protected readonly shownLevel = signal<1 | 2>(1);
+
+  /** Die Gruppierung laedt gerade (die Auswahl ist schon umgestellt) */
+  protected readonly groupLoading = computed(() => this.source() === 'live' && this.scene() === null);
+
+  /** Hinweis bei Mehrfachwerten, wenn wirklich eine Geschichte in mehreren Clustern steht */
+  protected readonly multiHint = computed(() => {
+    const s = this.scene();
+    if (!s || s.dim === 'keine' || !MULTI_VALUE.has(s.dim)) return false;
+    const seen = new Set<number>();
+    for (const c of s.clusters) {
+      for (const id of c.ids) {
+        if (seen.has(id)) return true;
+        seen.add(id);
+      }
+    }
+    return false;
+  });
+
+  /** hervorgehobenes Untercluster (nur sichtbare) */
+  protected readonly highlighted = computed(() => {
+    const key = this.highlight();
+    return this.level2Clusters()?.find((c) => c.key === key) ?? null;
+  });
+
+  /** Cluster je Gewaltform (fuer den Link im Popup) */
+  private readonly categoryClusters = computed(() => this.clustersFor('gewaltform', this.allIds()) ?? []);
+
+  private request?: Subscription;
+  private dimRequests: Subscription[] = [];
   private viewReady = false;
 
   constructor() {
+    this.readUrl();
     this.loadStories();
+    this.loadOptions();
+
+    // Werte fuer die gewaehlten Dimensionen nachladen
+    effect(() => {
+      const dims = [this.group1(), this.group2()];
+      const ready = this.source() === 'live' && this.options() !== null;
+      untracked(() => {
+        if (ready) dims.forEach((d) => d !== 'keine' && this.loadDimension(d));
+      });
+    });
+    // neue Ansicht zeichnen, sobald sie berechnet ist
+    effect(() => {
+      const scene = this.scene();
+      untracked(() => {
+        if (scene) this.applyScene(scene);
+      });
+    });
   }
 
   private dots: Dot[] = [];
+  private leaving: LeavingDot[] = [];
   private dust: Dust[] = [];
-  /** Animierter Zustand pro Wolke: sichtbar (0..1) und im Fokus (0..1) */
-  private clouds = CLOUD_CATEGORIES.map(() => ({ visible: 1, focus: 0, cx: 0, cy: 0, r: 0 }));
+  private states: ClusterState[] = [];
+  private lastScene: Scene | null = null;
   private orbit = { yaw: 0, pitch: BASE_TILT, vYaw: AUTO_ROTATION, vPitch: 0 };
   private drag = { active: false, id: -1, startX: 0, startY: 0, lastX: 0, lastY: 0, moved: false };
   private hover = -1;
+  /** Punkt unter dem Zeiger (nur auf Ebene 2, dort oeffnet ein Klick die Geschichte) */
+  private hoverDot = -1;
   private width = 0;
   private height = 0;
   private frame = 0;
@@ -140,14 +352,18 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   private readonly unsubscribers: (() => void)[] = [];
 
   ngAfterViewInit(): void {
-    if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') {
-      return;
-    }
+    if (typeof window === 'undefined') return;
+    // Browser-Zurueck/Vor: Zustand aus der URL uebernehmen (auch ohne Zeichenflaeche)
+    const popstate = () => this.zone.run(() => this.readUrl());
+    window.addEventListener('popstate', popstate);
+    this.unsubscribers.push(() => window.removeEventListener('popstate', popstate));
+    if (typeof ResizeObserver === 'undefined') return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.reducedMotion = motion.matches;
     this.flyIn = this.reducedMotion ? 1 : 0;
     this.viewReady = true;
-    this.dots = this.createDots();
+    const scene = this.scene();
+    if (scene) this.applyScene(scene);
 
     this.zone.runOutsideAngular(() => {
       const stage = this.stageRef.nativeElement;
@@ -199,8 +415,9 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
           this.drag.lastY = e.clientY;
           return;
         }
-        this.hover = this.findHit(x, y);
-        canvas.style.cursor = this.hover >= 0 ? 'pointer' : 'grab';
+        this.hoverDot = this.shownLevel() === 2 ? this.findDot(x, y) : -1;
+        this.hover = this.findCluster(x, y);
+        canvas.style.cursor = this.hoverDot >= 0 || this.hover >= 0 ? 'pointer' : 'grab';
         if (this.reducedMotion) this.draw(performance.now(), 0);
       };
       const release = (e: PointerEvent) => {
@@ -210,14 +427,22 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
         canvas.style.cursor = 'grab';
         if (wasClick) {
           const { x, y } = position(e);
-          const hit = this.findHit(x, y);
+          // Ebene 2: ein einzelner Punkt oeffnet die Geschichte
+          const dot = this.shownLevel() === 2 ? this.findDot(x, y) : -1;
+          if (dot >= 0) {
+            const story = this.storyOf(this.dots[dot]);
+            if (story) this.zone.run(() => this.open(story));
+            return;
+          }
+          const hit = this.findCluster(x, y);
           if (hit >= 0) {
-            this.zone.run(() => this.open(this.dots[hit].story));
+            const key = this.states[hit].cluster.key;
+            this.zone.run(() => this.clusterClicked(key));
           }
         }
       };
       const leave = () => {
-        if (!this.drag.active) this.hover = -1;
+        if (!this.drag.active) this.hover = this.hoverDot = -1;
       };
       const reducedMotionChanged = () => {
         this.reducedMotion = motion.matches;
@@ -242,6 +467,8 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.request?.unsubscribe();
+    this.dimRequests.forEach((r) => r.unsubscribe());
     cancelAnimationFrame(this.frame);
     this.resizeObserver?.disconnect();
     this.intersectionObserver?.disconnect();
@@ -251,51 +478,294 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
   // ---------- Daten ----------
 
   /**
-   * Laedt nur id, Kategorien und Datum aller Geschichten (eine kleine Anfrage).
+   * Laedt nur id, Gewaltformen und Datum aller Geschichten (eine kleine Anfrage).
    * Der Text kommt erst beim Klick auf einen Punkt (open). Bei einem Fehler: Beispiele.
    */
   private loadStories(): void {
-    this.api.cloud().subscribe({
+    this.request = this.api.cloud().subscribe({
       next: (points) => this.setStories(storiesFromApi(points), 'live'),
-      error: () => this.setStories(generateStories(), 'examples'),
+      error: () => {
+        // Beispiele sind nicht gruppierbar: zurueck zur Gruppierung nach Gewaltform
+        this.group1.set('gewaltform');
+        this.group2.set('keine');
+        this.highlight.set(null);
+        this.setStories(generateStories(), 'examples');
+      },
     });
+  }
+
+  /** Namen und IDs der Gruppen (nie fest im Code); ohne Antwort gibt es nur die Gewaltformen */
+  private loadOptions(): void {
+    this.api.options().subscribe({
+      next: (o) => this.options.set(o),
+      error: () => {},
+    });
+  }
+
+  /**
+   * Werte einer Dimension pro Geschichte. Die API liefert sie nicht direkt; deshalb eine gefilterte
+   * Anfrage je Auspraegung (z. B. alle Geschichten mit Alter 14-17) und Zusammenfuehren ueber die IDs.
+   */
+  private loadDimension(dim: DimKey): void {
+    const options = this.options();
+    if (LOCAL_DIMS.has(dim) || !options || this.dimData()[dim] || this.dimLoading.has(dim)) return;
+    const requests: Observable<{ key: string; points: CloudPoint[] }>[] = [];
+    const ask = (key: string, filters: CloudFilters) =>
+      requests.push(this.api.cloud(filters).pipe(map((points) => ({ key, points }))));
+    if (dim === 'zeitraum') {
+      ask(ONGOING_VALUE.key, { ongoing: true });
+      valuesFromOptions(options.time_since).forEach((v) => ask(v.key, { time_since_id: [v.id] }));
+    } else {
+      const param = DIM_PARAM[dim]!;
+      const lists: Partial<Record<DimKey, { id: number; name: string }[]>> = {
+        alter: options.age_groups,
+        geschlecht: options.genders,
+        plattform: options.platforms,
+        beziehung: options.perpetrator_relations,
+      };
+      valuesFromOptions(lists[dim] ?? []).forEach((v) => ask(v.key, { [param]: [v.id] }));
+    }
+    this.dimLoading.add(dim);
+    this.dimRequests.push(
+      forkJoin(requests).subscribe({
+        next: (results) => {
+          this.dimLoading.delete(dim);
+          const values = new Map<number, string[]>();
+          for (const { key, points } of results) {
+            for (const p of points) {
+              if (!values.has(p.id)) values.set(p.id, []);
+              values.get(p.id)!.push(key);
+            }
+          }
+          this.dimData.update((d) => ({ ...d, [dim]: values }));
+        },
+        error: () => {
+          this.dimLoading.delete(dim);
+          this.dimFailed.set(true);
+          // zurueck zur Gruppierung, die ohne weitere Anfragen geht
+          if (this.group1() === dim) this.setGroup1('gewaltform');
+          if (this.group2() === dim) this.setGroup2('keine');
+        },
+      }),
+    );
+  }
+
+  /** Cluster einer Dimension fuer diese Geschichten; null, solange die Werte laden */
+  private clustersFor(dim: DimKey, ids: number[], parents?: ReadonlySet<string>): Cluster[] | null {
+    const cats = this.categoriesById();
+    if (dim === 'gewaltform') {
+      return buildClusters(ids, (id) => (cats.get(id) ?? []).map(categoryKey), dimensionValues(dim, null));
+    }
+    if (dim === 'unterkategorie') {
+      // steckt schon in den Punkten; "Sonstige" hat keine Unterkategorien und steht selbst in der Liste
+      const values = subcategoryValues(this.options(), parents);
+      const keyOf = new Map(values.map((v) => [v.label, v.key]));
+      const subs = this.subcategoriesById();
+      return buildClusters(
+        ids,
+        (id) => [...(subs.get(id) ?? []), ...(cats.get(id) ?? [])].map((n) => keyOf.get(n)).filter((k): k is string => !!k),
+        values,
+      );
+    }
+    const values = this.dimData()[dim];
+    if (!values) return null;
+    return buildClusters(ids, (id) => values.get(id) ?? [], dimensionValues(dim, this.options()));
   }
 
   private setStories(stories: Story[], source: Source): void {
     this.stories.set(stories);
     this.source.set(source);
-    this.counts = CLOUD_CATEGORIES.map((c) => stories.filter((s) => s.category === c.name).length);
-    // Punkte neu erzeugen, falls die Wolke schon gezeichnet wird
-    if (this.viewReady) {
-      this.dots = this.createDots();
-      this.start();
+  }
+
+  /** "Filter zuruecksetzen": zurueck zur Startansicht (Gewaltform, keine Auswahl) */
+  protected reset(): void {
+    if (!this.changed()) return;
+    this.group1.set('gewaltform');
+    this.selection.set(null);
+    this.group2.set('keine');
+    this.highlight.set(null);
+    this.writeUrl(false);
+    this.announce('Startansicht: alle Geschichten nach Gewaltform.');
+  }
+
+  // ---------- Ebenen und Gruppierung ----------
+
+  protected dimLabel(dim: Group2Key): string {
+    return DIMENSIONS.find((d) => d.key === dim)?.label ?? 'keine';
+  }
+
+  /**
+   * Text im Label: nur der Name; ausserhalb der Gewaltform-Gruppierung mit Anteil, z. B. "14-17 · 12 %".
+   * Der Anteil bezieht sich auf alle Geschichten der Ebene (Ebene 2: das geoeffnete Cluster).
+   * Bei Mehrfachwerten (Plattform) kann die Summe ueber 100 % liegen.
+   */
+  protected clusterText(c: Cluster): string {
+    const scene = this.lastScene;
+    if (!scene || scene.dim === 'keine' || scene.dim === 'gewaltform') return c.label;
+    return `${c.label} · ${percent(c.ids.length, this.levelTotal())}`;
+  }
+
+  /** Anteil des geoeffneten Clusters fuer den Breadcrumb (nur ausserhalb der Gewaltform-Gruppierung) */
+  protected crumbText(c: Cluster): string {
+    if (this.group1() === 'gewaltform') return c.label;
+    return `${c.label} · ${percent(c.ids.length, this.allIds().length)}`;
+  }
+
+  /** Anzahl Geschichten, auf die sich die Prozente der gezeigten Ebene beziehen */
+  private levelTotal(): number {
+    return this.activeCluster()?.ids.length ?? this.allIds().length;
+  }
+
+  /** Farbpunkt im Label, wenn das Cluster genau eine Gewaltform ist */
+  protected labelColor(c: Cluster): string | null {
+    const scene = this.lastScene;
+    if (!scene) return null;
+    // Ebene 2 ohne Untergruppen: das Cluster ist das von Ebene 1
+    const dim = scene.layout === 'fill' ? this.group1() : scene.colorDim;
+    const keys = dim ? this.clusterColors(dim, c) : null;
+    if (!keys || keys.size !== 1) return null;
+    const cat = CLOUD_CATEGORIES.find((x) => keys.has(categoryKey(x.name)));
+    return cat ? this.color(cat.name) : null;
+  }
+
+  /**
+   * Gewaltformen (Kuerzel), deren Farben in einem Cluster vorkommen duerfen:
+   * Gewaltform-Cluster nur die eigene, Unterkategorie-Cluster nur die ihrer Oberkategorie.
+   */
+  private clusterColors(dim: DimKey, c: Cluster): Set<string> | null {
+    if (dim === 'gewaltform') return new Set(c.members);
+    if (dim === 'unterkategorie') {
+      const parents = this.subParent();
+      return new Set(c.members.map((m) => parents.get(m)).filter((p): p is string => !!p).map(categoryKey));
+    }
+    return null;
+  }
+
+  /** Namen der Gewaltformen zu ihren Kuerzeln */
+  private categoryNames(keys: string[]): string[] {
+    return CLOUD_CATEGORIES.filter((c) => keys.includes(categoryKey(c.name))).map((c) => c.name);
+  }
+
+  /** Auswahl "Gruppieren nach" (Ebene 1 oder 2) */
+  protected setGroup(key: Group2Key): void {
+    if (this.activeCluster()) this.setGroup2(key);
+    else if (key !== 'keine') this.setGroup1(key);
+  }
+
+  protected currentGroup(): Group2Key {
+    return this.activeCluster() ? this.group2() : this.group1();
+  }
+
+  private setGroup1(dim: DimKey): void {
+    if (this.group1() === dim && !this.selection()) return;
+    this.group1.set(dim);
+    this.selection.set(null);
+    this.group2.set('keine');
+    this.highlight.set(null);
+    this.writeUrl(false);
+    this.announce(`Gruppiert nach ${this.dimLabel(dim)}.`);
+  }
+
+  private setGroup2(dim: Group2Key): void {
+    if (this.group2() === dim || dim === this.group1()) return;
+    this.group2.set(dim);
+    this.highlight.set(null);
+    this.writeUrl(false);
+    this.announce(dim === 'keine' ? 'Ohne Untergruppen.' : `Innerhalb gruppiert nach ${this.dimLabel(dim)}.`);
+  }
+
+  /** Klick auf ein Cluster (Label oder Punktflaeche) */
+  protected clusterClicked(key: string): void {
+    const c = this.shownClusters().find((x) => x.key === key);
+    if (!c) return;
+    if (this.shownLevel() === 1) this.openCluster(c);
+    else this.toggleHighlight(c);
+  }
+
+  /** Ebene 2 fuer ein Cluster oeffnen (neuer Eintrag im Verlauf, damit Zurueck funktioniert) */
+  private openCluster(c: Cluster): void {
+    this.selection.set(c.key);
+    this.group2.set('keine');
+    this.highlight.set(null);
+    this.writeUrl(true);
+    this.announce(`${this.dimLabel(this.group1())}: ${this.crumbText(c)}.`);
+    setTimeout(() => this.crumbBackRef?.nativeElement.focus());
+  }
+
+  private toggleHighlight(c: Cluster): void {
+    const on = this.highlight() !== c.key;
+    this.highlight.set(on ? c.key : null);
+    this.announce(on ? `${this.clusterText(c)} hervorgehoben.` : 'Hervorhebung aufgehoben.');
+  }
+
+  /** Zurueck zu Ebene 1 mit der dort gewaehlten Gruppierung */
+  protected backToOverview(): void {
+    const key = this.selection();
+    if (typeof history !== 'undefined' && history.state?.cloudLevel2) {
+      // per Klick hereingekommen: Verlauf zurueck (popstate setzt den Zustand)
+      history.back();
+    } else {
+      this.selection.set(null);
+      this.group2.set('keine');
+      this.highlight.set(null);
+      this.writeUrl(false);
+    }
+    this.announce('Alle Geschichten.');
+    // Fokus auf das Label des eben verlassenen Clusters
+    setTimeout(() => this.focusLabel(key), 60);
+  }
+
+  private focusLabel(key: string | null): void {
+    const el = this.host.nativeElement.querySelector(`.label[data-key="${key}"]`) as HTMLElement | null;
+    el?.focus();
+  }
+
+  private announce(text: string): void {
+    this.announcement.set(text);
+  }
+
+  // ---------- URL ----------
+
+  /** Zustand aus der URL lesen (beim Start und bei Zurueck/Vor) */
+  private readUrl(): void {
+    if (typeof window === 'undefined') return;
+    const p = new URLSearchParams(window.location.search);
+    const g1 = DIMENSIONS.find((d) => d.key === p.get('gruppe'))?.key ?? 'gewaltform';
+    const g2raw = p.get('gruppe2');
+    const g2: Group2Key = DIMENSIONS.find((d) => d.key === g2raw && d.key !== g1)?.key ?? 'keine';
+    this.group1.set(g1);
+    this.selection.set(p.get('auswahl'));
+    this.group2.set(g2);
+    this.highlight.set(null);
+  }
+
+  /** Zustand in die URL schreiben; push = neuer Eintrag im Verlauf (nur beim Oeffnen von Ebene 2) */
+  private writeUrl(push: boolean): void {
+    if (typeof window === 'undefined') return;
+    const p = new URLSearchParams();
+    if (this.group1() !== 'gewaltform') p.set('gruppe', this.group1());
+    if (this.selection()) p.set('auswahl', this.selection()!);
+    if (this.selection() && this.group2() !== 'keine') p.set('gruppe2', this.group2());
+
+    const query = p.toString();
+    const url = window.location.pathname + (query ? `?${query}` : '') + window.location.hash;
+    if (url === window.location.pathname + window.location.search + window.location.hash) return;
+    if (push) {
+      history.pushState({ cloudLevel2: true }, '', url);
+    } else {
+      // Markierung behalten, damit "Zurueck" auf Ebene 2 weiter den Verlauf nutzt
+      history.replaceState(history.state, '', url);
     }
   }
 
-  // ---------- Bedienung ----------
-
-  protected selectCategory(name: string): void {
-    this.filter.set(this.filter() === name ? null : name);
-    this.listLimit.set(20);
-    const s = this.selected();
-    if (s && this.filter() && s.category !== this.filter()) {
-      this.selected.set(null);
-    }
-    this.start();
-  }
-
-  protected showAll(): void {
-    this.filter.set(null);
-    this.listLimit.set(20);
-    this.start();
-  }
+  // ---------- Popup ----------
 
   protected open(s: Story): void {
     this.selected.set(s);
     this.revealed.set(false);
     this.detail.set(null);
     this.detailFailed.set(false);
-    // ganze Geschichte erst jetzt laden (die Wolke kennt nur id und Kategorien)
+    // ganze Geschichte erst jetzt laden (die Wolke kennt nur id und Gewaltformen)
     if (!s.example) {
       this.api.story(s.id).subscribe({
         next: (d) => {
@@ -314,17 +784,44 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.start();
   }
 
+  /** Link im Popup: Ebene 2 dieser Gewaltform, falls sie gross genug ist */
+  protected canShowCategory(category: string): boolean {
+    const key = categoryKey(category);
+    if (this.group1() === 'gewaltform' && this.selection() === key) return false;
+    return this.categoryClusters().some((c) => c.key === key);
+  }
+
+  protected showCategory(category: string): void {
+    const c = this.categoryClusters().find((x) => x.key === categoryKey(category));
+    if (!c) return;
+    this.selected.set(null);
+    this.group1.set('gewaltform');
+    this.openCluster(c);
+  }
+
   protected onEscape(): void {
     if (this.selected()) {
       this.close();
-    } else if (this.filter()) {
-      this.showAll();
+    } else if (this.highlight()) {
+      const c = this.highlighted();
+      if (c) this.toggleHighlight(c);
+      else this.highlight.set(null);
+    } else if (this.activeCluster()) {
+      this.backToOverview();
     }
   }
 
-  /** CSS-Farbe einer Kategorie */
+  /** CSS-Farbe einer Gewaltform */
   protected color(category: string): string {
     return categoryColor(category, this.light());
+  }
+
+  /** Legende: aktive Gewaltform hervorheben (Ebene 2 einer Gewaltform-Gruppierung) */
+  protected legendState(category: string): 'active' | 'dimmed' | null {
+    const active = this.activeCluster();
+    const keys = active ? this.clusterColors(this.group1(), active) : null;
+    if (!keys) return null;
+    return keys.has(categoryKey(category)) ? 'active' : 'dimmed';
   }
 
   /** Datum deutsch anzeigen (fuer das Template) */
@@ -342,65 +839,146 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
   // ---------- Wolken ----------
 
-  private createDots(): Dot[] {
+  /**
+   * Baut Punkte, Staub und Cluster fuer eine neue Ansicht.
+   * Punkte derselben Geschichte und Gewaltform starten an ihrer alten Stelle und wandern zur neuen;
+   * neue Punkte blenden ein, wegfallende blenden aus.
+   */
+  private applyScene(scene: Scene): void {
+    this.lastScene = scene;
+    this.shownClusters.set(scene.clusters);
+    this.shownLevel.set(scene.level);
+    if (!this.viewReady) return;
+
+    const first = this.dots.length === 0 && this.dust.length === 0 && this.flyIn < 1;
     const gauss = () => {
       const u = 1 - Math.random();
       return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
     };
-    const clusters = CLOUD_CATEGORIES.map(() =>
-      Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => ({
-        x: gauss() * 0.25,
-        y: gauss() * 0.25,
-        z: gauss() * 0.25,
-        spread: 0.28 + Math.random() * 0.15,
-      })),
-    );
-    const flyInX = () => (this.reducedMotion ? 0 : (Math.random() - 0.5) * 1400);
-    const flyInY = () => (this.reducedMotion ? 0 : (Math.random() - 0.5) * 700);
+    const flyInX = () => (first && !this.reducedMotion ? (Math.random() - 0.5) * 1400 : 0);
+    const flyInY = () => (first && !this.reducedMotion ? (Math.random() - 0.5) * 700 : 0);
 
+    // alte Positionen je Geschichte und Gewaltform merken
+    const old = new Map<string, { x: number; y: number }[]>();
+    for (const d of this.dots) {
+      if (d.sx < -900 || d.alpha < 0.3) continue;
+      const k = `${d.id}|${d.category}`;
+      if (!old.has(k)) old.set(k, []);
+      old.get(k)!.push({ x: d.sx, y: d.sy });
+    }
+
+    // Positionen der Cluster
+    const grid = scene.layout === 'grid' ? gridPositions(scene.clusters.length) : null;
+    const cats = this.categoriesById();
+    const colorsOf = (c: Cluster, id: number) => {
+      const allowed = scene.colorDim ? this.clusterColors(scene.colorDim, c) : null;
+      return (cats.get(id) ?? []).filter((cat) => {
+        const k = categoryKey(cat);
+        return (!scene.base || scene.base.has(k)) && (!allowed || allowed.has(k));
+      });
+    };
+    const pointsOf = scene.clusters.map((c) =>
+      c.ids.flatMap((id) => colorsOf(c, id).map((category) => ({ id, category }))),
+    );
+    const baseR = (n: number) => 34 + Math.sqrt(n) * 11;
+    const maxBase = Math.max(...pointsOf.map((p) => baseR(p.length)), 1);
+    const fit = grid ? Math.min(1, (grid.cellW * 0.42) / maxBase, (grid.cellH * 0.48) / maxBase) : 1;
+
+    const previous = new Map(this.states.map((s) => [s.cluster.key, s]));
+    this.states = scene.clusters.map((c, i) => {
+      let pos: Point3 = { x: 0, y: 0, z: 0 };
+      if (scene.layout === 'category') {
+        pos = categoryPosition(c.members[0]) ?? { x: 0, y: 0, z: 0 };
+      } else if (grid) {
+        pos = grid.points[i];
+      }
+      const prev = previous.get(c.key);
+      return {
+        cluster: c,
+        pos,
+        baseR: baseR(pointsOf[i].length) * fit,
+        fill: scene.layout === 'fill',
+        cx: prev?.cx ?? 0,
+        cy: prev?.cy ?? 0,
+        r: prev?.r ?? 0,
+        // die Startansicht ist sofort da; spaeter blenden neue Cluster ein
+        appear: first || this.reducedMotion ? 1 : prev ? prev.appear : 0,
+        dim: 0,
+      };
+    });
+
+    // wegfallende Punkte ausblenden
+    const leaving: LeavingDot[] = [];
+    const used = new Map<string, number>();
+
+    const dots: Dot[] = [];
     this.dust = [];
-    CLOUD_CATEGORIES.forEach((_, cloud) => {
-      const count = DUST_BASE + this.counts[cloud] * DUST_PER_STORY;
-      for (let i = 0; i < count; i++) {
-        const b = clusters[cloud][Math.floor(Math.random() * clusters[cloud].length)];
-        // Staub streut etwas weiter als die Geschichten, der Rand franst aus
-        const spread = b.spread * (Math.random() < 0.15 ? 2.2 : 1.15);
+    this.states.forEach((state, ci) => {
+      const points = pointsOf[ci];
+      // Bereiche je Gewaltform, damit gleiche Farben beieinander liegen
+      const shares = CLOUD_CATEGORIES.map((cat) => ({
+        category: cat.name,
+        n: points.filter((p) => p.category === cat.name).length,
+      })).filter((s) => s.n > 0);
+      const single = shares.length <= 1;
+      // einfarbig: wie bisher 2 bis 4 lose Haufen
+      const lumps = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => ({
+        x: gauss() * 0.25, y: gauss() * 0.25, z: gauss() * 0.25, spread: 0.28 + Math.random() * 0.15,
+      }));
+      const blobs = single ? null : colorBlobs(shares);
+      const place = (category: string, wide: number): Point3 => {
+        const b: ColorBlob | undefined = blobs?.get(category);
+        if (b) {
+          return { x: b.x + gauss() * b.spread * wide, y: b.y + gauss() * b.spread * wide, z: b.z + gauss() * b.spread * wide };
+        }
+        const l = lumps[Math.floor(Math.random() * lumps.length)];
+        const s = l.spread * wide;
+        return { x: l.x + gauss() * s, y: l.y + gauss() * s, z: l.z + gauss() * s };
+      };
+
+      // Staub
+      const dustCount = DUST_BASE + points.length * DUST_PER_STORY;
+      const total = points.length;
+      for (let i = 0; i < dustCount; i++) {
+        let category = 'Sonstige';
+        if (total) category = points[Math.floor(Math.random() * total)].category;
+        const u = place(category, Math.random() < 0.15 ? 2.2 : 1.15);
         this.dust.push({
-          cloud,
-          ux: b.x + gauss() * spread,
-          uy: b.y + gauss() * spread,
-          uz: b.z + gauss() * spread,
-          ox: flyInX(),
-          oy: flyInY(),
-          vx: 0,
-          vy: 0,
+          state, category, ux: u.x, uy: u.y, uz: u.z, ox: flyInX(), oy: flyInY(), vx: 0, vy: 0,
+          alpha: first || this.reducedMotion ? 1 : 0, seed: Math.random() * Math.PI * 2,
+        });
+      }
+
+      // Punkte
+      for (const p of points) {
+        const k = `${p.id}|${p.category}`;
+        const pool = old.get(k);
+        const n = used.get(k) ?? 0;
+        // gleiche Geschichte: von der alten Stelle loswandern (auch wenn sie jetzt oefter vorkommt)
+        const from = pool?.length ? pool[Math.min(n, pool.length - 1)] : null;
+        used.set(k, n + 1);
+        const u = place(p.category, Math.random() < 0.08 ? 1.8 : 1);
+        dots.push({
+          id: p.id, category: p.category, state, ux: u.x, uy: u.y, uz: u.z,
+          ox: flyInX(), oy: flyInY(), vx: 0, vy: 0,
+          from: this.reducedMotion ? null : from,
+          sx: -999, sy: -999, size: 0,
+          alpha: first || from || this.reducedMotion ? 1 : 0,
           seed: Math.random() * Math.PI * 2,
+          glows: Math.random() < GLOW_SHARE * 2,
         });
       }
     });
 
-    return this.stories().map((s) => {
-      const cloud = CLOUD_CATEGORIES.findIndex((c) => c.name === s.category);
-      const b = clusters[cloud][Math.floor(Math.random() * clusters[cloud].length)];
-      const spread = Math.random() < 0.08 ? b.spread * 2 : b.spread;
-      return {
-        story: s,
-        cloud,
-        ux: b.x + gauss() * spread,
-        uy: b.y + gauss() * spread,
-        uz: b.z + gauss() * spread,
-        ox: this.reducedMotion ? 0 : (Math.random() - 0.5) * 1400,
-        oy: this.reducedMotion ? 0 : (Math.random() - 0.5) * 700,
-        vx: 0,
-        vy: 0,
-        sx: -999,
-        sy: -999,
-        size: 0,
-        visible: 1,
-        seed: Math.random() * Math.PI * 2,
-        glows: Math.random() < GLOW_SHARE * 2,
-      };
-    });
+    // alte Punkte, die keinen Nachfolger haben, blenden aus
+    for (const [k, pool] of old) {
+      const n = used.get(k) ?? 0;
+      const cat = k.slice(k.indexOf('|') + 1);
+      pool.slice(n).forEach((pos) => leaving.push({ x: pos.x, y: pos.y, size: 2.5, category: cat, alpha: 1 }));
+    }
+    this.leaving = this.reducedMotion ? [] : leaving;
+    this.dots = dots;
+    this.start();
   }
 
   private resize(): void {
@@ -415,15 +993,38 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.start();
   }
 
-  private findHit(x: number, y: number): number {
+  /** Punkt unter dem Zeiger (nur gut sichtbare) */
+  private findDot(x: number, y: number): number {
     let best = -1;
     let bestDistance = Infinity;
     this.dots.forEach((p, i) => {
-      if (p.visible < 0.5) return;
+      if (p.alpha < 0.5 || p.state.dim > 0.5) return;
       const distance = Math.hypot(p.sx - x, p.sy - y);
-      if (distance < p.size + 8 && distance < bestDistance) {
+      if (distance < p.size + 6 && distance < bestDistance) {
         best = i;
         bestDistance = distance;
+      }
+    });
+    return best;
+  }
+
+  /** Geschichte zu einem Punkt (Eintrag mit der Farbe dieses Punkts) */
+  private storyOf(d: Dot): Story | undefined {
+    const all = this.stories();
+    return all.find((s) => s.id === d.id && s.category === d.category) ?? all.find((s) => s.id === d.id);
+  }
+
+  /** Cluster unter dem Zeiger (nur anklickbare) */
+  private findCluster(x: number, y: number): number {
+    let best = -1;
+    let bestScore = Infinity;
+    this.states.forEach((s, i) => {
+      if (s.appear < 0.5) return;
+      const d = Math.hypot(s.cx - x, s.cy - y);
+      const score = d / Math.max(s.r, 1);
+      if (d < s.r * 1.05 + 12 && score < bestScore) {
+        best = i;
+        bestScore = score;
       }
     });
     return best;
@@ -474,24 +1075,20 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     const mx = this.width / 2;
     const my = this.height / 2;
 
-    // Uebergang beim Filtern
-    const filter = this.filter();
     let animating = false;
     const speed = this.reducedMotion ? 1 : 1 - Math.pow(0.9, dt);
-    const positions = CLOUD_CATEGORIES.map((c, i) => {
-      const w = this.clouds[i];
-      const targetVisible = !filter || filter === c.name ? 1 : 0;
-      const targetFocus = filter === c.name ? 1 : 0;
-      w.visible += (targetVisible - w.visible) * speed;
-      w.focus += (targetFocus - w.focus) * speed;
-      if (Math.abs(targetVisible - w.visible) > 0.01 || Math.abs(targetFocus - w.focus) > 0.01) animating = true;
+    const fade = this.reducedMotion ? 1 : 1 - Math.pow(0.88, dt);
+    const highlight = this.highlight();
+    const positions = this.states.map((w) => {
+      const targetDim = highlight && w.cluster.key !== highlight ? 1 : 0;
+      w.appear += (1 - w.appear) * speed;
+      w.dim += (targetDim - w.dim) * speed;
+      if (1 - w.appear > 0.01 || Math.abs(targetDim - w.dim) > 0.01) animating = true;
 
-      const baseR = (34 + Math.sqrt(this.counts[i]) * 11) * scale;
-      const r = baseR * (1 + w.focus * (Math.min(this.height * 0.36, 230) / baseR - 1));
-      // im Fokus in die Mitte wandern
-      const ox = c.x * scaleX * 0.95 * (1 - w.focus);
-      const oy = c.y * scale * (1 - w.focus);
-      const oz = c.z * scale * (1 - w.focus);
+      const r = w.fill ? Math.min(this.height * 0.36, 230) : w.baseR * scale;
+      const ox = w.pos.x * scaleX * 0.95;
+      const oy = w.pos.y * scale;
+      const oz = w.pos.z * scale;
       const x1 = ox * cosY + oz * sinY;
       const z1 = -ox * sinY + oz * cosY;
       const y2 = oy * cosP - z1 * sinP;
@@ -502,17 +1099,33 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       w.r = r * perspective;
       return { x: x1, y: y2, z: z2, r };
     });
+    const stateIndex = new Map(this.states.map((s, i) => [s, i]));
 
     const light = this.light();
-    const colors = CLOUD_CATEGORIES.map((c) => categoryRgb(c.name, light));
-    const selected = this.selected();
+    const rgb = new Map(CLOUD_CATEGORIES.map((c) => [c.name, categoryRgb(c.name, light)]));
+    const colorOf = (cat: string) => rgb.get(cat) ?? categoryRgb('Sonstige', light);
     const drift = this.reducedMotion ? 0 : 1.4;
+    const dimFactor = (w: ClusterState) => w.appear * (1 - w.dim * 0.78);
+
+    // ausblendende Punkte der vorigen Ansicht
+    this.leaving = this.leaving.filter((p) => {
+      p.alpha -= p.alpha * fade + 0.01;
+      if (p.alpha <= 0.02) return false;
+      animating = true;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${colorOf(p.category)},${p.alpha * 0.8})`;
+      ctx.fill();
+      return true;
+    });
 
     // erst der Staub, damit die Geschichten-Punkte obenauf liegen
     for (const s of this.dust) {
-      const w = this.clouds[s.cloud];
-      if (w.visible < 0.02) continue;
-      const l = positions[s.cloud];
+      const w = s.state;
+      const l = positions[stateIndex.get(w)!];
+      s.alpha += (1 - s.alpha) * fade * 0.6;
+      const vis = dimFactor(w) * s.alpha;
+      if (vis < 0.02) continue;
       const x1 = s.ux * cosY + s.uz * sinY;
       const z1 = -s.ux * sinY + s.uz * cosY;
       const y2 = s.uy * cosP - z1 * sinP;
@@ -528,24 +1141,32 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
       const sy = my + (l.y + y2 * l.r) * perspective + s.oy + Math.cos(t * 0.45 + s.seed * 1.7) * drift;
       const front = Math.max(0, Math.min(1, (z2 + 1) / 2));
       const size = (0.9 + front * 0.9) * perspective;
-      ctx.fillStyle = `rgba(${colors[s.cloud]},${(0.18 + front * 0.42) * w.visible})`;
+      ctx.fillStyle = `rgba(${colorOf(s.category)},${(0.18 + front * 0.42) * vis})`;
       ctx.fillRect(sx, sy, size, size);
     }
 
+    const hovered = this.hover >= 0 ? this.states[this.hover] : null;
+    const openId = this.selected()?.id ?? null;
     this.dots.forEach((p, i) => {
-      const w = this.clouds[p.cloud];
-      const l = positions[p.cloud];
-      p.visible = w.visible;
-      if (w.visible < 0.02) {
-        p.sx = p.sy = -999;
-        return;
-      }
+      const w = p.state;
+      const l = positions[stateIndex.get(w)!];
+      p.alpha += (1 - p.alpha) * fade;
+      if (1 - p.alpha > 0.01) animating = true;
+      const vis = dimFactor(w) * p.alpha;
       const x1 = p.ux * cosY + p.uz * sinY;
       const z1 = -p.ux * sinY + p.uz * cosY;
       const y2 = p.uy * cosP - z1 * sinP;
       const z2 = p.uy * sinP + z1 * cosP;
       const perspective = PERSPECTIVE / (PERSPECTIVE - (l.z + z2 * l.r));
+      const tx = mx + (l.x + x1 * l.r) * perspective;
+      const ty = my + (l.y + y2 * l.r) * perspective;
 
+      // nach einem Wechsel: an der alten Stelle beginnen, die Feder zieht zur neuen
+      if (p.from) {
+        p.ox = p.from.x - tx;
+        p.oy = p.from.y - ty;
+        p.from = null;
+      }
       if (!this.reducedMotion) {
         p.vx += -p.ox * spring * dt;
         p.vy += -p.oy * spring * dt;
@@ -553,42 +1174,53 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
         p.vy *= Math.pow(0.88, dt);
         p.ox += p.vx * dt;
         p.oy += p.vy * dt;
+        if (Math.abs(p.ox) + Math.abs(p.oy) > 0.5) animating = true;
+      } else {
+        p.ox = p.oy = 0;
       }
-      p.sx = mx + (l.x + x1 * l.r) * perspective + p.ox + Math.sin(t * 0.7 + p.seed) * drift;
-      p.sy = my + (l.y + y2 * l.r) * perspective + p.oy + Math.cos(t * 0.55 + p.seed * 1.7) * drift;
+      p.sx = tx + p.ox + Math.sin(t * 0.7 + p.seed) * drift;
+      p.sy = ty + p.oy + Math.cos(t * 0.55 + p.seed * 1.7) * drift;
+      if (vis < 0.02) return;
 
       const front = Math.max(0, Math.min(1, (z2 + 1) / 2));
-      // alle Punkte der geoeffneten Geschichte hervorheben (sie kann in mehreren Wolken liegen)
-      const highlighted = i === this.hover || (!!selected && p.story.id === selected.id);
-      p.size = (1.8 + front * 1.8) * perspective * (highlighted ? 1.7 : 1);
-      const color = colors[p.cloud];
+      // Punkt unter dem Zeiger und die geoeffnete Geschichte (in jedem ihrer Cluster) hervorheben
+      const marked = i === this.hoverDot || p.id === openId;
+      const lifted = w === hovered && this.hoverDot < 0;
+      p.size = (1.8 + front * 1.8) * perspective * (marked ? 1.7 : lifted ? 1.15 : 1);
+      const color = colorOf(p.category);
 
       ctx.beginPath();
       ctx.arc(p.sx, p.sy, p.size, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${color},${(0.35 + front * 0.65) * w.visible})`;
+      ctx.fillStyle = `rgba(${color},${(0.35 + front * 0.65) * vis})`;
       ctx.fill();
 
-      // einzelnes Schimmern; der Punkt unter der Maus und die geoeffnete Geschichte leuchten immer
-      const shine = highlighted ? 1 : p.glows ? shimmer(t, p.seed) * (0.4 + front * 0.6) : 0;
-      drawGlow(ctx, p.sx, p.sy, 8 + p.size * 4, color, shine * w.visible, !this.light());
+      // einzelnes Schimmern; hervorgehobene Punkte leuchten immer
+      const shine = marked ? 1 : p.glows ? shimmer(t, p.seed) * (0.4 + front * 0.6) : 0;
+      drawGlow(ctx, p.sx, p.sy, 8 + p.size * 4, color, shine * vis, !light);
 
-      if (highlighted) {
+      if (marked) {
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, p.size + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(${color},0.9)`;
+        ctx.strokeStyle = `rgba(${color},${0.9 * vis})`;
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
     });
 
-    // Kategorienamen ueber den Wolken
-    this.labelRefs?.forEach((ref, i) => {
-      const w = this.clouds[i];
+    // Labels ueber den Clustern (Zuordnung ueber data-key, die DOM-Liste kann kurz hinterherhinken)
+    const byKey = new Map(this.states.map((s) => [s.cluster.key, s]));
+    this.labelRefs?.forEach((ref) => {
       const el = ref.nativeElement;
-      el.style.transform = `translate(${w.cx}px, ${w.cy - w.r * 0.75}px) translate(-50%, -100%)`;
-      el.style.opacity = String(w.visible);
-      el.style.visibility = w.visible < 0.05 ? 'hidden' : 'visible';
-      el.tabIndex = w.visible < 0.5 ? -1 : 0;
+      const w = byKey.get(el.dataset['key'] ?? '');
+      if (!w) {
+        el.style.visibility = 'hidden';
+        return;
+      }
+      const top = w.fill ? w.cy - w.r - 18 : w.cy - w.r * 0.75;
+      el.style.transform = `translate(${w.cx}px, ${top}px) translate(-50%, -100%)`;
+      const opacity = w.appear * (1 - w.dim * 0.6);
+      el.style.opacity = String(opacity);
+      el.style.visibility = opacity < 0.05 ? 'hidden' : 'visible';
     });
 
     return animating;

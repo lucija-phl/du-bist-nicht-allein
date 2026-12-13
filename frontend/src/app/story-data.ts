@@ -1,5 +1,7 @@
 /**
- * Kategorien der Wolke (gleiche Namen wie in der Datenbank), Farbcode und Beispieldaten.
+ * Oberkategorien (Gewaltformen) der Wolke, gleiche Namen wie in der Datenbank, mit Farbcode und Beispieldaten.
+ * Unterkategorien (z. B. "Beleidigung" unter "Cybermobbing") haben keine eigene Farbe:
+ * ein Punkt ist immer in der Farbe seiner Oberkategorie.
  * Die echten Geschichten kommen aus dem Backend (story-cloud.ts). Die Beispiele werden nur
  * gezeigt, wenn das Backend nicht erreichbar ist, und sind dann als Beispiel gekennzeichnet.
  */
@@ -8,9 +10,11 @@ import { CloudPoint } from './api';
 
 export interface Story {
   id: number;
-  /** Kategorie, in deren Wolke der Punkt liegt (oeffentlicher Name) */
+  /** Oberkategorie, in deren Farbe der Punkt liegt (oeffentlicher Name) */
   category: string;
-  /** kurze Zusatzinfo fuer die Liste, z. B. das Datum */
+  /** Unterkategorien der Geschichte, z. B. ["Beleidigung"] (bei Beispielen leer) */
+  subcategories: string[];
+  /** kurze Zusatzinfo, z. B. das Datum */
   context: string;
   /** nur bei Beispielen gefuellt; echte Texte werden erst beim Oeffnen geladen */
   text: string;
@@ -21,75 +25,84 @@ export interface Story {
 }
 
 export interface CloudCategory {
-  /** genau wie in der Datenbank (Tabelle category) */
+  /** genau wie in der Datenbank (Tabelle category, Oberkategorie) */
   name: string;
-  /** Farbe als Hex; null = "Sonstige", je nach Modus schwarz oder weiss */
-  hex: string | null;
+  /**
+   * Farbe je Modus; null = "Sonstige", je nach Modus schwarz oder weiss.
+   * Gewaehlt aus einer auf Farbsehschwaechen geprueften Palette (dataviz-Validator), je eigene Stufe fuer
+   * hellen und dunklen Hintergrund. Schwaechstes Paar ist Blau/Violett: deshalb liegen diese
+   * Cluster weit auseinander und im gemischten Cluster gegenueber.
+   */
+  light: string | null;
+  dark: string | null;
   /** Position im Cluster relativ zur Mitte (px, Desktop-Massstab) */
   x: number;
   y: number;
   z: number;
   /** Beispieltext fuer den Fall, dass das Backend nicht erreichbar ist */
   example: string;
-  /** Inhaltswarnung fuer Geschichten dieser Kategorie */
+  /** Inhaltswarnung fuer Geschichten dieser Oberkategorie */
   warning?: string;
 }
 
-/** Die 7 Kategorien und "Sonstige" in der Reihenfolge der Datenbank */
+/** Die 6 Oberkategorien und "Sonstige" in der Reihenfolge der Datenbank */
 export const CLOUD_CATEGORIES: CloudCategory[] = [
   {
-    name: 'Cybermobbing', hex: '#3BD18A', x: -290, y: 160, z: -60,
+    name: 'Cybermobbing', light: '#257de0', dark: '#338ced', x: -290, y: 160, z: -60,
     example: 'In einer Klassengruppe wurden über Wochen Witze über mich gemacht. Irgendwann habe ich mich nicht mehr getraut, aufs Handy zu schauen. Eine Vertrauenslehrerin hat mir zugehört.',
   },
   {
-    name: 'Hassrede & Bedrohung', hex: '#31F5ED', x: -400, y: -30, z: 40,
+    name: 'Hatespeech', light: '#ec4647', dark: '#eb6263', x: -400, y: -30, z: 40,
     example: 'Nach einem öffentlichen Beitrag kamen viele abwertende Kommentare. Ich habe lange gezögert, darüber zu sprechen. Erst im Gespräch mit anderen habe ich gemerkt, dass ich nicht allein war.',
   },
   {
-    name: 'Cyberstalking & Überwachung', hex: '#ADFE38', x: -10, y: -90, z: -40,
+    name: 'Cyberstalking', light: '#f2a600', dark: '#d28e05', x: -10, y: -90, z: -40,
     example: 'Selbst nachdem ich mein Profil privat gestellt hatte, tauchten immer wieder neue Konten auf. Eine Freundin hat mir geholfen, die Nachrichten zu dokumentieren.',
   },
   {
-    name: 'Bildbasierte sexualisierte Gewalt', hex: '#D11727', x: 380, y: 0, z: 20,
-    warning: 'Sexualisierte Gewalt',
-    example: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben. Eine Beratungsstelle hat mir geholfen, die nächsten Schritte in Ruhe zu sortieren.',
-  },
-  {
-    name: 'Sextortion', hex: '#B01493', x: -200, y: -170, z: 80,
-    warning: 'Erpressung mit intimen Bildern',
-    example: 'Jemand drohte, private Bilder von mir zu verbreiten, wenn ich nicht zahle. Ich habe nicht gezahlt und mir Hilfe geholt.',
-  },
-  {
-    name: 'Cybergrooming', hex: '#FF8A3D', x: 300, y: 170, z: -20,
-    warning: 'Sexualisierte Gewalt gegen Kinder und Jugendliche',
-    example: 'Ein Erwachsener hat sich in einem Spiel als gleichaltrig ausgegeben und wollte, dass ich ihm Bilder schicke. Meine Eltern haben mir geholfen, den Kontakt abzubrechen.',
-  },
-  {
-    name: 'Doxxing & Identitätsmissbrauch', hex: '#267011', x: 110, y: 130, z: 60,
-    warning: 'Doxxing',
+    name: 'Datenmissbrauch', light: '#6a4ce2', dark: '#9887ef', x: 380, y: 0, z: 20,
     example: 'Persönliche Informationen über mich wurden in einem Forum veröffentlicht. Ich wollte erst einmal wissen, was ich sichern und wo ich es melden kann.',
   },
   {
-    name: 'Sonstige', hex: null, x: 200, y: -170, z: -80,
+    name: 'Bildmissbrauch', light: '#008a17', dark: '#0aac23', x: 150, y: 150, z: 60,
+    warning: 'Bildbasierte Gewalt',
+    example: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben. Eine Beratungsstelle hat mir geholfen, die nächsten Schritte in Ruhe zu sortieren.',
+  },
+  {
+    name: 'Sexualisierte Gewalt', light: '#00b894', dark: '#00a888', x: -200, y: -170, z: 80,
+    warning: 'Sexualisierte Gewalt',
+    example: 'Jemand drohte, private Bilder von mir zu verbreiten, wenn ich nicht zahle. Ich habe nicht gezahlt und mir Hilfe geholt.',
+  },
+  {
+    name: 'Sonstige', light: null, dark: null, x: 200, y: -170, z: -80,
     example: 'Unter meinem Namen wurde ein Profil angelegt, das Freund*innen angeschrieben hat. Es hat gedauert, bis die Plattform reagiert hat.',
   },
 ];
 
-/** Farbe einer Kategorie als "r,g,b" (fuer das Canvas) */
+/** Genauere Inhaltswarnungen fuer einzelne Unterkategorien (gehen vor der Warnung der Oberkategorie) */
+const SUBCATEGORY_WARNINGS: Record<string, string> = {
+  Sextortion: 'Erpressung mit intimen Bildern',
+  Cybergrooming: 'Sexualisierte Gewalt gegen Kinder und Jugendliche',
+  Doxxing: 'Doxxing',
+};
+
+/** Farbe einer Oberkategorie als "r,g,b" (fuer das Canvas) */
 export function categoryRgb(name: string, light: boolean): string {
-  const hex = CLOUD_CATEGORIES.find((c) => c.name === name)?.hex ?? (light ? '#000000' : '#FFFFFF');
+  const c = CLOUD_CATEGORIES.find((cat) => cat.name === name);
+  const hex = (light ? c?.light : c?.dark) ?? (light ? '#000000' : '#FFFFFF');
   const n = parseInt(hex.slice(1), 16);
   return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
 }
 
-/** Farbe einer Kategorie als CSS-Wert */
+/** Farbe einer Oberkategorie als CSS-Wert */
 export function categoryColor(name: string, light: boolean): string {
   return `rgb(${categoryRgb(name, light)})`;
 }
 
-/** Inhaltswarnung einer Kategorie (oder undefined) */
-export function categoryWarning(name: string): string | undefined {
-  return CLOUD_CATEGORIES.find((c) => c.name === name)?.warning;
+/** Inhaltswarnung: erst die der Unterkategorie, sonst die der Oberkategorie (oder undefined) */
+export function categoryWarning(name: string, subcategories: string[] = []): string | undefined {
+  const sub = subcategories.find((s) => SUBCATEGORY_WARNINGS[s]);
+  return sub ? SUBCATEGORY_WARNINGS[sub] : CLOUD_CATEGORIES.find((c) => c.name === name)?.warning;
 }
 
 /** Datum aus dem Backend (YYYY-MM-DD) deutsch anzeigen */
@@ -99,7 +112,7 @@ export function formatDate(iso: string): string {
 }
 
 /**
- * Macht aus den Punkten des Backends Punkte fuer die Wolke: einen pro Kategorie.
+ * Macht aus den Punkten des Backends Punkte fuer die Wolke: einen pro Oberkategorie.
  * So stimmen Wolke, Kategorie-Filter und Statistik ueberein.
  */
 export function storiesFromApi(points: CloudPoint[]): Story[] {
@@ -110,9 +123,10 @@ export function storiesFromApi(points: CloudPoint[]): Story[] {
     return (categories.length ? categories : ['Sonstige']).map((category) => ({
       id: p.id,
       category,
+      subcategories: p.subcategories ?? [],
       context: `geteilt am ${formatDate(p.created_on)}`,
       text: '',
-      warning: categoryWarning(category),
+      warning: categoryWarning(category, p.subcategories ?? []),
       example: false,
     }));
   });
@@ -128,6 +142,7 @@ export function generateStories(): Story[] {
     Array.from({ length: EXAMPLES_PER_CATEGORY }, (_, i) => ({
       id: id++,
       category: c.name,
+      subcategories: [],
       context: PLATFORMS[(i + ci) % PLATFORMS.length],
       text: c.example,
       warning: c.warning,

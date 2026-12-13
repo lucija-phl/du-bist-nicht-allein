@@ -4,6 +4,8 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { App } from './app';
 import { CloudPoint, Options } from './api';
 import { quickExit } from './page';
+import { By } from '@angular/platform-browser';
+import { StoryCloud } from './story-cloud/story-cloud';
 
 // ---------- Testdaten (so wie das Backend antwortet) ----------
 
@@ -14,6 +16,8 @@ const SUBCATEGORIES: Record<string, string[]> = {
   Cybermobbing: ['Beleidigung', 'Ausgrenzung'],
   Cyberstalking: ['Ortung', 'Belästigung'],
   Bildmissbrauch: ['Bildbasierte Gewalt', 'Deepfakes'],
+  Hatespeech: ['Diskriminierung'],
+  Datenmissbrauch: ['Doxxing'],
 };
 
 const OPTIONS: Options = {
@@ -46,16 +50,26 @@ const CLOUD: CloudPoint[] = [
   ...Array.from({ length: 25 }, (_, i) => ({
     id: i + 1,
     created_on: '2026-12-01',
-    categories: ['Bildbasierte sexualisierte Gewalt'],
-    subcategories: [],
+    categories: ['Bildmissbrauch'],
+    subcategories: ['Bildbasierte Gewalt'],
   })),
   {
     id: 100,
     created_on: '2026-11-02',
-    categories: ['Doxxing & Identitätsmissbrauch', 'Hassrede & Bedrohung'],
-    subcategories: [],
+    categories: ['Hatespeech', 'Datenmissbrauch'],
+    subcategories: ['Diskriminierung', 'Doxxing'],
   },
+  // 5 weitere zu Datenmissbrauch (Doxxing); Hatespeech hat nur Geschichte 100
+  ...Array.from({ length: 5 }, (_, i) => ({
+    id: 200 + i,
+    created_on: '2026-11-20',
+    categories: ['Datenmissbrauch'],
+    subcategories: ['Doxxing'],
+  })),
 ];
+/** Punkte mit diesen IDs (fuer gefilterte Antworten) */
+const points = (ids: number[]) => CLOUD.filter((p) => ids.includes(p.id));
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 const HELP_OFFERS = [{ id: 1, name: 'HateAid', url: 'https://hateaid.org', description: 'Beratung' }];
 
@@ -85,6 +99,8 @@ describe('App', () => {
   beforeEach(async () => {
     // die meisten Tests starten direkt auf der Seite, als waere die Inhaltswarnung schon bestaetigt
     sessionStorage.setItem('visit', JSON.stringify({ ageGroup: '18-plus' }));
+    // Zustand der Wolke steht in der URL: jeder Test beginnt ohne
+    history.replaceState(null, '', '/');
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -167,52 +183,208 @@ describe('App', () => {
     expect(el.querySelector('h1')?.textContent).toContain('Digitale Gewalt');
   });
 
-  it('should filter the story cloud by category and return to all', async () => {
-    const { fixture, el } = await render();
-    expect(el.querySelectorAll('.stage .label').length).toBe(8);
-    const label = Array.from(el.querySelectorAll<HTMLButtonElement>('.stage .label')).find((b) =>
-      b.textContent?.includes('Doxxing'),
-    )!;
-    label.click();
-    await fixture.whenStable();
-    expect(el.querySelector('.current')?.textContent).toContain('Doxxing & Identitätsmissbrauch');
+  // ---------- Wolke ----------
 
-    el.querySelector<HTMLButtonElement>('.back')!.click();
-    await fixture.whenStable();
-    expect(el.querySelector('.current')).toBeNull();
+  const labels = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLElement>('.stage .label')).map((l) => l.textContent?.trim().replace(/\s+/g, ' '));
+  const label = (el: HTMLElement, text: string) =>
+    Array.from(el.querySelectorAll<HTMLButtonElement>('.stage button.label')).find((b) => b.textContent?.includes(text))!;
+  const radio = (el: HTMLElement, scope: string, text: string) =>
+    Array.from(el.querySelectorAll<HTMLLabelElement>(`${scope} .segment`))
+      .find((l) => l.textContent?.trim() === text)!
+      .querySelector('input')!;
+  const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  /** Browser-Zurueck kommt in jsdom verzoegert als popstate an */
+  const popstate = () => new Promise((r) => setTimeout(r, 30));
+
+  it('should group by violence type without numbers and show every type, even small ones', async () => {
+    const { el } = await render();
+    // Startansicht: nur Namen der Oberkategorien, keine Zahlen; Hatespeech (1 Geschichte) einzeln
+    expect(labels(el)).toEqual(['Hatespeech', 'Datenmissbrauch', 'Bildmissbrauch']);
+    // Geschichte 100 liegt in Datenmissbrauch und Hatespeech
+    // zweiter Satz im Hinweis ueber "Gruppieren nach"
+    expect(el.querySelector('.toolbar .notice')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Jeder Punkt ist eine Geschichte. Wähle eine Gruppe, um sie genauer anzusehen. Geschichten können mehreren Gruppen zugeordnet sein.',
+    );
   });
 
-  it('should open a story from the list view, load the full text and reveal content warnings', async () => {
+  it('should drill down into a cluster and go back with Escape and browser history', async () => {
     const { fixture, el } = await render();
-    el.querySelector<HTMLButtonElement>('.view-toggle button:last-child')!.click();
+    label(el, 'Datenmissbrauch').click();
     await fixture.whenStable();
-    // ohne Filter jede Geschichte nur einmal (26), obwohl Geschichte 100 in zwei Wolken liegt
-    expect(el.querySelectorAll('.list-wrap .list li').length).toBe(20);
-    const chip = Array.from(el.querySelectorAll<HTMLButtonElement>('.chip')).find((b) =>
-      b.textContent?.includes('Bildbasierte sexualisierte Gewalt'),
-    )!;
-    chip.click();
-    await fixture.whenStable();
-    expect(el.querySelectorAll('.list-wrap .list li').length).toBe(20);
+    expect(el.querySelector('.crumbs .current')?.textContent).toBe('Gewaltform: Datenmissbrauch');
+    expect(location.search).toBe('?auswahl=datenmissbrauch');
+    // Legende hebt die aktive Gewaltform hervor
+    expect(el.querySelector('.legend li.active')?.textContent).toContain('Datenmissbrauch');
+    expect(el.querySelectorAll('.legend li.dimmed').length).toBe(6);
+    // Ebene 2: "keine" plus alle Dimensionen ausser Gewaltform
+    const choices = Array.from(el.querySelectorAll('.grouping .segment')).map((l) => l.textContent?.trim());
+    expect(choices).toEqual(['keine', 'Unterkategorie', 'Alter', 'Geschlecht', 'Plattform', 'Beziehung zu Täter*innen', 'Zeitraum']);
 
-    el.querySelector<HTMLButtonElement>('.list-wrap .list button')!.click();
+    escape();
+    await popstate();
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs')).toBeNull();
+    expect(location.search).toBe('');
+
+    // Browser-Vor fuehrt wieder hinein
+    history.forward();
+    await popstate();
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs .current')?.textContent).toContain('Datenmissbrauch');
+  });
+
+  it('should group by another dimension, drill down, group again and highlight a sub cluster', async () => {
+    const { fixture, el } = await render();
+    radio(el, '.grouping', 'Alter').click();
+    fixture.detectChanges();
+    // die Werte pro Geschichte kommen ueber eine gefilterte Anfrage je Altersgruppe
+    const age = expectOne(http, 'GET', '/stories/cloud');
+    expect(age.request.params.getAll('age_group_id')).toEqual(['3']);
+    age.flush(points(range(1, 10)));
+    await fixture.whenStable();
+    expect(labels(el)).toEqual(['18-29 · 32 %', 'keine Angabe · 68 %']);
+    expect(location.search).toBe('?gruppe=alter');
+
+    label(el, '18-29').click();
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs .current')?.textContent).toContain('Alter: 18-29 · 32 %');
+    // Gewaltform ist auf Ebene 2 waehlbar, Alter nicht
+    radio(el, '.grouping', 'Gewaltform').click();
+    await fixture.whenStable();
+    // nach Gewaltform gruppiert: wieder ohne Prozente
+    expect(labels(el)).toEqual(['Bildmissbrauch']);
+    expect(location.search).toBe('?gruppe=alter&auswahl=18-29&gruppe2=gewaltform');
+
+    // Klick hebt hervor (keine Liste); Esc hebt es wieder auf
+    label(el, 'Bildmissbrauch').click();
+    await fixture.whenStable();
+    expect(label(el, 'Bildmissbrauch').getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('app-story-cloud .list')).toBeNull();
+    escape();
+    await fixture.whenStable();
+    expect(label(el, 'Bildmissbrauch').getAttribute('aria-pressed')).toBe('false');
+    expect(el.querySelector('.crumbs')).not.toBeNull();
+
+    // zurueck zur Uebersicht: Gruppierung nach Alter bleibt
+    el.querySelector<HTMLButtonElement>('.crumbs .back')!.click();
+    await popstate();
+    await fixture.whenStable();
+    expect(labels(el)).toEqual(['18-29 · 32 %', 'keine Angabe · 68 %']);
+    expect(location.search).toBe('?gruppe=alter');
+  });
+
+  it('should group by subcategory without extra requests and only show the own subcategories inside a violence type', async () => {
+    const { fixture, el } = await render();
+    radio(el, '.grouping', 'Unterkategorie').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // steckt schon in den Wolken-Punkten: keine weitere Anfrage
+    expect(http.match((r) => r.url.endsWith('/stories/cloud')).length).toBe(0);
+    // Reihenfolge wie in /options (nach Oberkategorie), Anteile an allen 31 Geschichten
+    expect(labels(el)).toEqual(['Diskriminierung · 3 %', 'Doxxing · 19 %', 'Bildbasierte Gewalt · 81 %']);
+    expect(location.search).toBe('?gruppe=unterkategorie');
+
+    // Ebene 2 einer Unterkategorie: Gewaltform ist schon klar und nicht waehlbar
+    label(el, 'Doxxing').click();
+    await fixture.whenStable();
+    expect(el.querySelector('.legend li.active')?.textContent).toContain('Datenmissbrauch');
+    const choices = Array.from(el.querySelectorAll('.grouping .segment')).map((l) => l.textContent?.trim());
+    expect(choices).not.toContain('Gewaltform');
+    expect(choices).not.toContain('Unterkategorie');
+
+    // innerhalb der Gewaltform Datenmissbrauch: nur deren Unterkategorien (Diskriminierung von Geschichte 100 nicht)
+    el.querySelector<HTMLButtonElement>('.grouping-bar .filters-reset')!.click();
+    await fixture.whenStable();
+    label(el, 'Datenmissbrauch').click();
+    await fixture.whenStable();
+    radio(el, '.grouping', 'Unterkategorie').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(labels(el)).toEqual(['Doxxing · 100 %']);
+  });
+
+  it('should show a story in every matching platform cluster and say so', async () => {
+    const { fixture, el } = await render();
+    radio(el, '.grouping', 'Plattform').click();
+    fixture.detectChanges();
+    const reqs = http.match((r) => r.url.endsWith('/stories/cloud'));
+    expect(reqs.map((r) => r.request.params.get('platform_id'))).toEqual(['1', '2', '3', '4']);
+    // TikTok und Instagram teilen sich dieselben 6 Geschichten
+    reqs.forEach((r, i) => r.flush(i < 2 ? points(range(1, 6)) : i === 2 ? points([7, 8]) : []));
+    await fixture.whenStable();
+    // jede Plattform einzeln, Anteile an allen 31 Geschichten (Summe ueber 100 % wegen Mehrfachwerten)
+    expect(labels(el)).toEqual(['TikTok · 19 %', 'Instagram · 19 %', 'Snapchat · 6 %', 'keine Angabe · 74 %']);
+    // zweiter Satz im Hinweis ueber "Gruppieren nach"
+    expect(el.querySelector('.toolbar .notice')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Jeder Punkt ist eine Geschichte. Wähle eine Gruppe, um sie genauer anzusehen. Geschichten können mehreren Gruppen zugeordnet sein.',
+    );
+  });
+
+  it('should restore grouping and selection from the URL', async () => {
+    history.replaceState(null, '', '/?gruppe=alter&auswahl=18-29&gruppe2=gewaltform');
+    const { fixture, el } = await render();
+    // Werte der Altersgruppen nachladen
+    fixture.detectChanges();
+    expectOne(http, 'GET', '/stories/cloud').flush(points(range(1, 10)));
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs .current')?.textContent).toContain('Alter: 18-29 · 32 %');
+    expect(labels(el)).toEqual(['Bildmissbrauch']);
+  });
+
+  it('should have no single filters or story lists, but reset the view to the start', async () => {
+    const { fixture, el } = await render();
+    expect(el.querySelector('.filters')).toBeNull();
+    expect(el.querySelector('.view-toggle')).toBeNull();
+    expect(el.querySelector('app-story-cloud .list')).toBeNull();
+    // in der Startansicht gibt es nichts zurueckzusetzen
+    expect(el.querySelector('.grouping-bar .filters-reset')).toBeNull();
+
+    label(el, 'Datenmissbrauch').click();
+    await fixture.whenStable();
+    radio(el, '.grouping', 'Alter').click();
+    fixture.detectChanges();
+    expectOne(http, 'GET', '/stories/cloud').flush(points([100, 200, 201, 202, 203]));
+    await fixture.whenStable();
+    expect(location.search).toBe('?auswahl=datenmissbrauch&gruppe2=alter');
+
+    el.querySelector<HTMLButtonElement>('.grouping-bar .filters-reset')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs')).toBeNull();
+    expect(labels(el)[0]).toBe('Hatespeech');
+    expect(location.search).toBe('');
+    expect(el.querySelector('.grouping-bar .filters-reset')).toBeNull();
+  });
+
+  it('should open a story from a point, load the full text and reveal content warnings', async () => {
+    const { fixture, el } = await render();
+    // Punkte werden ins Canvas gezeichnet (in jsdom nicht klickbar): Klick auf einen Punkt nachstellen
+    const cloud = fixture.debugElement.query(By.directive(StoryCloud)).componentInstance as unknown as {
+      open(s: { id: number; category: string; subcategories: string[]; context: string; warning?: string; example: boolean }): void;
+    };
+    cloud.open({
+      id: 1, category: 'Bildmissbrauch', subcategories: ['Bildbasierte Gewalt'], context: 'geteilt am 01.12.2026',
+      warning: 'Bildbasierte Gewalt', example: false,
+    });
     expectOne(http, 'GET', '/stories/1').flush({
       id: 1, text: 'Ein persönliches Bild wurde ohne mein Einverständnis weitergegeben.', created_on: '2026-12-01',
       gender: null, age_group: null, perpetrator_relation: null, only_digital: true, ongoing: true,
-      time_since: null, frequency: 'täglich', categories: ['Bildbasierte sexualisierte Gewalt'],
+      time_since: null, frequency: 'täglich', categories: ['Bildmissbrauch'],
       subcategories: [], platforms: ['Instagram'], help: [],
     });
     await fixture.whenStable();
-    expect(el.querySelector('.popup')?.textContent).toContain('Bildbasierte sexualisierte Gewalt');
+    expect(el.querySelector('.popup')?.textContent).toContain('Bildmissbrauch');
     el.querySelector<HTMLButtonElement>('.popup .reveal')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.popup-text')?.textContent).toContain('ohne mein Einverständnis');
     expect(el.querySelector('.popup-facts')?.textContent).toContain('dauert noch an · täglich · Instagram');
     expect(el.querySelector('.popup-footer')?.textContent).toContain('Anonym geteilt am 01.12.2026');
 
-    el.querySelector<HTMLButtonElement>('.popup-close')!.click();
+    // Link im Popup oeffnet die Gewaltform als Ebene 2
+    el.querySelector<HTMLButtonElement>('.popup-link')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.popup')).toBeNull();
+    expect(el.querySelector('.crumbs .current')?.textContent).toContain('Gewaltform: Bildmissbrauch');
   });
 
   it('should show marked examples when the server is not reachable', async () => {
@@ -223,6 +395,8 @@ describe('App', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.toolbar .notice')?.textContent).toContain('erfundene Beispiele');
+    // Beispiele sind nicht gruppierbar
+    expect(el.querySelector('.grouping')).toBeNull();
   });
 
   it('should walk through the share dialog and submit the story', async () => {

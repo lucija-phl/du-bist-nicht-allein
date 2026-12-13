@@ -21,9 +21,9 @@ const DRIFT = 2;
 /** fester Zufallswert fuer Schweben und Schimmern (wie "seed" bei den Wolken-Punkten) */
 const SEED = 2.7;
 
-/** Die 7 Kategorienfarben ohne "Sonstige" als [r, g, b] */
+/** Die Farben der Oberkategorien ohne "Sonstige" als [r, g, b] */
 function categoryColors(light: boolean): number[][] {
-  return CLOUD_CATEGORIES.filter((c) => c.hex).map((c) =>
+  return CLOUD_CATEGORIES.filter((c) => c.light).map((c) =>
     categoryRgb(c.name, light).split(',').map(Number),
   );
 }
