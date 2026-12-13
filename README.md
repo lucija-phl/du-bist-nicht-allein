@@ -96,7 +96,7 @@ Alle Details (Felder, Beispiele, Ausprobieren) unter http://127.0.0.1:8000/docs.
 
 Filter für `GET /stories`, `GET /stories/cloud` und `GET /stats`: `category_id`, `platform_id`, `gender_id`, `age_group_id`, `perpetrator_relation_id`, `time_since_id`, `frequency_id`, `only_digital`, `ongoing`, `help_source_id` (Stelle wurde genutzt, also nicht „nicht in Anspruch genommen“).
 Mehrere Werte desselben Filters sind ODER-verknüpft (`platform_id=1&platform_id=3`), verschiedene Filter UND-verknüpft.
-Selbst eingetragene Kategorien erscheinen öffentlich als „Sonstige“.
+Selbst eingetragene Kategorien gehören zu der Hauptkategorie, die die Person wählt (`custom_category_parent_id`), oder sind eine neue Hauptkategorie (`null`, öffentlich bis zur Freigabe als „Sonstige“). Gibt es den Namen schon, auch anders geschrieben oder mit einem Tippfehler (z. B. „doxing“ → „Doxxing“), wird die vorhandene Kategorie genommen.
 
 **Kategorien haben zwei Ebenen:** Hauptkategorien (z. B. „Cybermobbing“) und Unterkategorien (z. B. „Beleidigung“), Tabelle `category` mit `parent_id`.
 Eine Geschichte kann auf Haupt- und Unterkategorien zeigen, auch auf beides (z. B. „Cybermobbing“ und „Beleidigung“).
@@ -108,7 +108,8 @@ Keywords hängen an den Unterkategorien, Hilfsangebote an den Hauptkategorien.
 
 Regeln beim Absenden (sonst 422):
 - höchstens 3 Plattformen
-- höchstens 3 Kategorien, eine eigene zählt mit
+- beliebig viele Kategorien
+- `custom_category_parent_id` muss eine freigegebene Hauptkategorie sein (oder `null` = neue Hauptkategorie)
 - `category_ids` nur freigegebene Kategorien (Haupt- und Unterkategorien, auch beides zusammen)
 - bei `ongoing: true` kein `time_since_id`
 - in `help` jede Stelle nur einmal, als `[{"help_source_id": 6, "help_rating_id": 2}]`
@@ -124,7 +125,7 @@ Regeln beim Absenden (sonst 422):
 | 3. Kategorien wählen | Vorschläge stehen in `suggested_categories` der letzten `/stories/check`-Antwort. Vorgeschlagen werden Unterkategorien, jeweils mit `parent` (Hauptkategorie). Platzhalter wie `[PERSON]` stören die Vorschläge nicht. Alle Kategorien kommen aus `GET /options`. |
 | 3b. Eigene Kategorie → „Weiter“ | `POST /stories/check` mit nur `{"custom_category": "..."}`. Steht darin z. B. ein Name, kommt der Hinweis `custom_category_pii`. |
 | 4. Hilfsangebote | `GET /help-offers?category_id=1&category_id=4`. Bei nur eigener Kategorie ohne Parameter aufrufen, dann kommen alle. |
-| 5. „Absenden“ | `POST /stories` mit Text, Antworten, `category_ids` und `custom_category`. Die Geschichte ist sofort veröffentlicht. |
+| 5. „Absenden“ | `POST /stories` mit Text, Antworten, `category_ids`, `custom_category` und `custom_category_parent_id`. Die Geschichte ist sofort veröffentlicht. |
 | 6. Danke-Seite | Den `delete_code` aus der Antwort **deutlich anzeigen** (z. B. mit „Kopieren“-Knopf). Er kommt nur dieses eine Mal, die Datenbank kennt nur seinen Hash. |
 | Später: Geschichte löschen | `POST /stories/delete` mit `{"delete_code": "K7QX-M2PA-9RTE-HW4C"}`. Groß-/Kleinschreibung und Bindestriche sind egal. |
 

@@ -5,7 +5,6 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-MAX_CATEGORIES = 3  # "Welche Arten ... beschreiben dein Erlebnis am besten?" max. 3 (eigene zaehlt mit)
 MAX_PLATFORMS = 3   # "Auf welchen Plattformen ...?" max. 3
 
 
@@ -35,7 +34,7 @@ class OptionsResponse(BaseModel):
     help_sources: list[Option]     # Hilfe-Tabelle: Zeilen (Familie, Polizei, ...)
     help_ratings: list[Option]     # Hilfe-Tabelle: Spalten (hat geholfen, ...)
     platforms: list[Option]        # max. 3
-    categories: list[CategoryGroup]  # Hauptkategorien mit Unterkategorien (nur freigegebene), max. 3
+    categories: list[CategoryGroup]  # Hauptkategorien mit Unterkategorien (nur freigegebene), beliebig viele waehlbar
 
 
 class HelpOffer(BaseModel):
@@ -130,7 +129,11 @@ class StoryCreate(BaseModel):
     frequency_id: int | None = None
     # gewaehlte Haupt- und/oder Unterkategorien (Vorschlaege und/oder eigene Auswahl)
     category_ids: list[int] = []
-    custom_category: str | None = None  # selbst eingetragene Kategorie (optional, zaehlt zu den max. 3)
+    # selbst eingetragene Kategorie (optional). Gibt es sie schon (auch mit Tippfehler, z. B.
+    # "doxing" -> "Doxxing"), wird die vorhandene genommen, sonst neu angelegt.
+    custom_category: str | None = None
+    # wohin eine NEUE eigene Kategorie gehoert: id einer Hauptkategorie; None = neue Hauptkategorie
+    custom_category_parent_id: int | None = None
     help: list[HelpAnswer] = []         # Hilfe-Tabelle, jede Stelle hoechstens einmal
     platform_ids: list[int] = []        # max. 3
 
@@ -181,9 +184,6 @@ class StoryCreate(BaseModel):
     @model_validator(mode="after")
     def zusammen_pruefen(self):
         """Regeln, die mehrere Felder betreffen."""
-        if len(self.category_ids) + (1 if self.custom_category else 0) > MAX_CATEGORIES:
-            raise ValueError(f"Bitte waehle hoechstens {MAX_CATEGORIES} Kategorien "
-                             "(eine eigene Kategorie zaehlt mit).")
         if self.ongoing and self.time_since_id is not None:
             raise ValueError("Wenn deine Erfahrung noch andauert, gibt es keine Angabe, "
                              "wie lange sie zurueckliegt.")
@@ -195,7 +195,8 @@ class StoryCreated(BaseModel):
     id: int
     text: str            # so wie gespeichert (Mail/Telefon ggf. ersetzt)
     masked: bool         # true = das Sicherheitsnetz hat etwas ersetzt
-    categories: list[str]     # Hauptkategorien (eigene, nicht freigegebene -> "Sonstige")
+    # Hauptkategorien; eigene, nicht freigegebene: ihre Hauptkategorie, als neue Hauptkategorie "Sonstige"
+    categories: list[str]
     subcategories: list[str]  # Unterkategorien (eigene erscheinen hier nicht)
     help_offers: list[HelpOffer]  # passende Hilfsangebote zu den Kategorien
     # Nur EINMAL in dieser Antwort sichtbar (die DB speichert nur den Hash).

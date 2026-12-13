@@ -15,7 +15,8 @@ from app.models import (
 from app.routers.options import help_offers_for
 from app.services import anonymize, delete_code
 from app.services.categorize import suggest_categories
-from app.services.story_filters import PUBLIC_MAIN_ID, SONSTIGE_ID, StoryFilters
+from app.services.category_match import find_existing
+from app.services.story_filters import PUBLIC_MAIN_ID, StoryFilters
 
 router = APIRouter(prefix="/stories", tags=["stories"])
 
@@ -131,17 +132,28 @@ def anonymize_story(req: AnonymizeRequest, conn: connection = Depends(get_conn, 
 # ---------------------------------------------------------------------------
 # Speichern
 # ---------------------------------------------------------------------------
-def _get_or_create_category(cur: cursor, name: str) -> int:
-    """Eigene Kategorie: vorhandene nutzen (Gross-/Kleinschreibung egal), sonst neu anlegen.
+def _get_or_create_category(cur: cursor, name: str, parent_id: int | None) -> int:
+    """Eigene Kategorie: vorhandene nutzen, sonst neu anlegen.
 
-    Neue Kategorien sind nicht freigegeben (approved = false) und haengen unter "Sonstige"
-    -> oeffentlich als "Sonstige".
+    "Vorhanden" auch bei anderer Schreibweise oder einem Tippfehler ("doxing" -> "Doxxing"),
+    siehe category_match. Neue Kategorien sind nicht freigegeben (approved = false) und haengen
+    unter der gewaehlten Hauptkategorie (parent_id) oder sind eine neue Hauptkategorie (None).
     """
+    cur.execute("SELECT id, name, approved FROM category")
+    existing = find_existing(cur.fetchall(), name)
+    if existing is not None:
+        return existing
+    if parent_id is not None:
+        cur.execute("SELECT 1 FROM category WHERE id = %s AND approved AND parent_id IS NULL",
+                    (parent_id,))
+        if cur.fetchone() is None:
+            raise HTTPException(status_code=422,
+                                detail="Die gewaehlte Hauptkategorie gibt es nicht.")
     # ON CONFLICT greift auch beim Index auf lower(name) -> keine Dublette
     cur.execute(
         "INSERT INTO category (name, parent_id, user_created, approved) "
-        f"VALUES (%s, {SONSTIGE_ID}, true, false) ON CONFLICT DO NOTHING",
-        (name,),
+        "VALUES (%s, %s, true, false) ON CONFLICT DO NOTHING",
+        (name, parent_id),
     )
     cur.execute("SELECT id FROM category WHERE lower(name) = lower(%s)", (name,))
     return cur.fetchone()[0]
@@ -186,7 +198,7 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn, scope=
             _check_selectable(cur, story.category_ids)
             category_ids = list(story.category_ids)
             if custom:
-                custom_id = _get_or_create_category(cur, custom)
+                custom_id = _get_or_create_category(cur, custom, story.custom_category_parent_id)
                 if custom_id not in category_ids:
                     category_ids.append(custom_id)
 

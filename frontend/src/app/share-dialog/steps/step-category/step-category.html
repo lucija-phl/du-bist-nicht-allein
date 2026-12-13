@@ -12,7 +12,6 @@
             [style.--pill-color]="color(s.parent ?? s.name)"
             [attr.aria-pressed]="form.selectedCategories().has(s.id)"
             [attr.title]="s.parent"
-            [disabled]="!form.selectedCategories().has(s.id) && form.categoryCount() >= maxCategories"
             (click)="form.toggleCategory(s.id)">
             <span class="dot" [style.background]="color(s.parent ?? s.name)"></span>{{ s.name }}
           </button>
@@ -25,7 +24,7 @@
   <div class="category-picker">
     <div class="group wide">
       <p class="label">{{ form.suggestions().length ? 'Oder wähle selbst' : 'Wähle passende Kategorien' }}</p>
-      <p class="small muted">Bis zu {{ maxCategories }}, eine eigene Kategorie zählt mit.</p>
+      <p class="small muted">Wähle so viele, wie passen.</p>
       @for (g of form.options()?.categories ?? []; track g.id) {
         <div class="category-group" role="group" [attr.aria-label]="g.name">
           <!-- Hauptkategorie im gewohnten Pill-Design, Unterkategorien kleiner darunter; beides waehlbar -->
@@ -37,7 +36,6 @@
               [style.--pill-color]="color(g.name)"
               [attr.aria-pressed]="form.selectedCategories().has(g.id)"
               [attr.title]="g.description"
-              [disabled]="!form.selectedCategories().has(g.id) && form.categoryCount() >= maxCategories"
               (click)="form.toggleCategory(g.id)">
               <span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}
             </button>
@@ -52,7 +50,6 @@
                   [style.--pill-color]="color(g.name)"
                   [attr.aria-pressed]="form.selectedCategories().has(c.id)"
                   [attr.title]="c.description"
-                  [disabled]="!form.selectedCategories().has(c.id) && form.categoryCount() >= maxCategories"
                   (click)="form.toggleCategory(c.id)">
                   {{ c.name }}
                 </button>
@@ -62,33 +59,66 @@
         </div>
       }
       <label class="custom-category">
-        <span class="small">Eigene Kategorie (optional, erscheint öffentlich unter „Sonstige“)</span>
+        <span class="small">Eigene Kategorie (optional)</span>
         <input
           type="text"
           maxlength="50"
           [value]="form.customCategory()"
-          [disabled]="!form.customCategory() && form.categoryCount() >= maxCategories"
           (input)="form.setCustomCategory($any($event.target).value)" />
       </label>
+      @if (form.customMatch(); as m) {
+        <!-- gibt es schon (z. B. "doxing" -> "Doxxing"): vorhandene nehmen statt neu anlegen -->
+        <div class="custom-match" role="status">
+          <span class="small">Gibt es schon:</span>
+          <button
+            type="button"
+            class="pill"
+            [class.sub]="m.parent !== m.name"
+            [class.main]="m.parent === m.name"
+            [style.--pill-color]="color(m.parent)"
+            (click)="form.useCustomMatch()">
+            {{ m.name }} übernehmen
+          </button>
+        </div>
+      } @else if (form.newCustomCategory()) {
+        <label class="custom-category">
+          <span class="small">Gehört zu</span>
+          <select
+            [value]="form.customParent() ?? ''"
+            (change)="setParent($any($event.target).value)">
+            <option value="" disabled>Bitte wählen</option>
+            @for (g of form.options()?.categories ?? []; track g.id) {
+              <option [value]="g.id">{{ g.name }}</option>
+            }
+            <option value="new">Neue Hauptkategorie</option>
+          </select>
+        </label>
+        @if (form.customParent() === null) {
+          <p class="small muted">Wähle, zu welcher Kategorie sie gehört, oder ob sie eine neue Hauptkategorie ist.</p>
+        }
+      }
       @if (form.customWarning(); as w) {
         <p class="error" role="alert">{{ w }}</p>
       }
     </div>
-    <div class="preview">
-      @if (form.firstCategory(); as c) {
-        <span class="preview-circle" [style.background]="color(c.parent)"></span>
+    <!-- Glossar zur zuletzt angewaehlten Kategorie, in ihrer Farbe -->
+    <div class="preview" aria-live="polite">
+      @if (form.previewCategory(); as c) {
+        <span class="preview-circle" [style.background]="color(c.parent ?? 'Sonstige')"></span>
+        <div>
+          <p class="preview-name">{{ c.name }}</p>
+          @if (c.parent && c.parent !== c.name) {
+            <p class="preview-text muted">Gehört zu: {{ c.parent }}</p>
+          }
+          <p class="preview-text muted">{{ c.description }}</p>
+        </div>
       } @else {
         <img src="figma/preview-bubble.svg" width="68" height="68" alt="" />
+        <div>
+          <p class="preview-name">Noch keine Kategorie</p>
+          <p class="preview-text muted">Wähle eine Kategorie, dann steht hier, was sie bedeutet.</p>
+        </div>
       }
-      <div>
-        <p class="preview-name">{{ form.firstCategory()?.name ?? 'Noch keine Kategorie' }}</p>
-        @if (form.firstCategory(); as c) {
-          @if (c.parent !== c.name) {
-            <p class="preview-text muted">Bubble: {{ c.parent }}</p>
-          }
-        }
-        <p class="preview-text muted">{{ form.firstCategory()?.description ?? 'Deine Geschichte wird Teil dieser Bubble.' }}</p>
-      </div>
     </div>
   </div>
   <details class="glossary">

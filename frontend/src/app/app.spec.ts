@@ -563,8 +563,9 @@ describe('App', () => {
     suggestion().click();
     await fixture.whenStable();
     expect(suggestion().classList).toContain('selected');
-    expect(el.querySelector('.preview')?.textContent).toContain('Bubble: Cyberstalking');
-    expect(el.querySelector('.preview')?.textContent).toContain('Erklärung zu Ortung');
+    const preview = () => el.querySelector('.preview')!.textContent!;
+    expect(preview()).toContain('Gehört zu: Cyberstalking');
+    expect(preview()).toContain('Erklärung zu Ortung');
     // Haupt- und Unterkategorien sind waehlbar, auch zusammen; Unterkategorien abgesetzt darunter
     expect(pill('Belästigung').classList).toContain('sub');
     expect(pill('Sonstige').classList).not.toContain('sub');
@@ -572,6 +573,42 @@ describe('App', () => {
     await fixture.whenStable();
     expect(pill('Cyberstalking').getAttribute('aria-pressed')).toBe('true');
     expect(suggestion().getAttribute('aria-pressed')).toBe('true');
+    // Vorschau zeigt das Glossar der zuletzt angewaehlten Kategorie
+    expect(preview()).toContain('Erklärung zu Cyberstalking');
+    // keine Grenze: noch mehr waehlbar
+    for (const name of ['Cybermobbing', 'Beleidigung']) pill(name).click();
+    await fixture.whenStable();
+    expect(pill('Hatespeech').disabled).toBe(false);
+    expect(preview()).toContain('Erklärung zu Beleidigung');
+    for (const name of ['Cybermobbing', 'Beleidigung']) pill(name).click(); // wieder abwaehlen
+    await fixture.whenStable();
+    expect(preview()).toContain('Erklärung zu Cyberstalking');
+
+    // eigene Kategorie, die es schon gibt ("deepfake" -> "Deepfakes"): vorhandene uebernehmen
+    const custom = () => el.querySelector<HTMLInputElement>('.custom-category input')!;
+    const type = async (value: string) => {
+      custom().value = value;
+      custom().dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    };
+    await type('deepfake');
+    expect(el.querySelector('.custom-match')?.textContent).toContain('Deepfakes übernehmen');
+    expect(el.querySelector('.custom-category select')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.custom-match .pill')!.click();
+    await fixture.whenStable();
+    expect(pill('Deepfakes').getAttribute('aria-pressed')).toBe('true');
+    expect(custom().value).toBe('');
+
+    // neue eigene Kategorie: erst waehlen, wohin sie gehoert
+    await type('Smart Home');
+    expect(el.querySelector('.custom-match')).toBeNull();
+    expect(next().disabled).toBe(true);
+    const select = el.querySelector<HTMLSelectElement>('.custom-category select')!;
+    expect(Array.from(select.options).map((o) => o.textContent?.trim())).toContain('Neue Hauptkategorie');
+    select.value = String(categoryId('Cybermobbing'));
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(next().disabled).toBe(false);
 
     // ueber die Leiste zurueck zu "Weitere Fragen" (beginnt mit "Über dich"): Antwort ist noch da
     stepButtons()[1].click();
@@ -579,9 +616,16 @@ describe('App', () => {
     expect(el.querySelector('.step-title')?.textContent).toBe('Über dich');
     expect(pill('weiblich').getAttribute('aria-pressed')).toBe('true');
 
-    // direkt zum letzten Abschnitt springen
+    // direkt zum letzten Abschnitt springen: neue eigene Kategorie wird vorher geprueft
+    // (passiert bei jedem Wechsel zur Uebersicht)
+    const answerCustomCheck = async () => {
+      const check = expectOne(http, 'POST', '/stories/check');
+      expect(check.request.body).toEqual({ custom_category: 'Smart Home' });
+      check.flush({ findings: [], warnings: [], suggested_categories: [], ner_available: true });
+      await fixture.whenStable();
+    };
     stepButtons()[2].click();
-    await fixture.whenStable();
+    await answerCustomCheck();
     expect(el.querySelector('.step-title')?.textContent).toBe('Nochmal lesen und absenden');
     expect(el.querySelector('.offers')).toBeNull(); // Hilfsangebote erst nach dem Absenden
 
@@ -592,6 +636,8 @@ describe('App', () => {
     expect(summary()).toContain('TikTok, Instagram, Snapchat');
     expect(summary()).toContain('Dauert noch an');
     expect(summary()).toContain('Ortung');
+    expect(summary()).toContain('Deepfakes');
+    expect(summary()).toContain('Smart Home (eigene)');
 
     // "Ändern" fuehrt zur Frage, "Zur Übersicht" direkt zurueck
     el.querySelector<HTMLButtonElement>('[aria-label="Über dich ändern"]')!.click();
@@ -602,7 +648,7 @@ describe('App', () => {
     const toReview = () =>
       Array.from(el.querySelectorAll<HTMLButtonElement>('.dialog-actions button')).find((b) => b.textContent?.includes('Zur Übersicht'))!;
     toReview().click();
-    await fixture.whenStable();
+    await answerCustomCheck();
     expect(el.querySelector('.step-title')?.textContent).toBe('Nochmal lesen und absenden');
     expect(summary()).not.toContain('weiblich');
 
@@ -617,7 +663,7 @@ describe('App', () => {
     await fixture.whenStable();
     expect(toReview().disabled).toBe(false);
     toReview().click();
-    await fixture.whenStable();
+    await answerCustomCheck();
     expect(el.querySelector('.step-title')?.textContent).toBe('Nochmal lesen und absenden');
 
     // Absenden
@@ -630,8 +676,9 @@ describe('App', () => {
         gender_id: null,
         ongoing: true,
         time_since_id: null,
-        category_ids: [categoryId('Ortung'), categoryId('Cyberstalking')],
-        custom_category: null,
+        category_ids: [categoryId('Ortung'), categoryId('Cyberstalking'), categoryId('Deepfakes')],
+        custom_category: 'Smart Home',
+        custom_category_parent_id: categoryId('Cybermobbing'),
         help: [{ help_source_id: 6, help_rating_id: 2 }],
         platform_ids: [1, 2, 3],
       }),

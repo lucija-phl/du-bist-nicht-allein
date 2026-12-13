@@ -16,8 +16,11 @@ SONSTIGE_ID = "(SELECT id FROM category WHERE name = 'Sonstige' AND parent_id IS
 # (Unterkategorie, "Sonstige" oder eine eigene Kategorie). Von Filter, Liste und Statistik genutzt.
 # Oeffentliche id der gewaehlten Kategorie: nicht freigegebene (eigene) zaehlen als "Sonstige"
 PUBLIC_CATEGORY_ID = f"CASE WHEN c.approved THEN c.id ELSE {SONSTIGE_ID} END"
-# Oeffentliche id der Hauptkategorie: bei Unterkategorien die uebergeordnete
-PUBLIC_MAIN_ID = f"CASE WHEN c.approved THEN COALESCE(c.parent_id, c.id) ELSE {SONSTIGE_ID} END"
+# Oeffentliche id der Hauptkategorie: bei Unterkategorien die uebergeordnete. Eine eigene
+# (nicht freigegebene) Kategorie zaehlt zu der Hauptkategorie, die die Person gewaehlt hat;
+# als eigene neue Hauptkategorie bis zur Freigabe zu "Sonstige".
+PUBLIC_MAIN_ID = (f"CASE WHEN c.approved THEN COALESCE(c.parent_id, c.id) "
+                  f"ELSE COALESCE(c.parent_id, {SONSTIGE_ID}) END")
 
 # Bewertung in der Hilfe-Tabelle, die "Stelle nicht genutzt" bedeutet
 NOT_USED_RATING = "nicht in Anspruch genommen"

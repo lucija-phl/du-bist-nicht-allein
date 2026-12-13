@@ -109,7 +109,8 @@
   gap: 6px;
   width: 100%;
 
-  input {
+  input,
+  select {
     min-height: 44px;
     padding: 8px 12px;
     border: 1px solid var(--text-muted);
@@ -122,6 +123,13 @@
       border-color: var(--text);
     }
   }
+}
+
+.custom-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .glossary {

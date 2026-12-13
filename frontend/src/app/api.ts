@@ -110,7 +110,10 @@ export interface StoryCreate {
   time_since_id: number | null;
   frequency_id: number | null;
   category_ids: number[];
+  /** eigene Kategorie; gibt es sie schon (auch "doxing" fuer "Doxxing"), nimmt das Backend die vorhandene */
   custom_category: string | null;
+  /** wohin eine neue eigene Kategorie gehoert: id einer Hauptkategorie, null = neue Hauptkategorie */
+  custom_category_parent_id: number | null;
   help: HelpAnswer[];
   platform_ids: number[];
 }

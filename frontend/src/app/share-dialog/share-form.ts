@@ -6,7 +6,6 @@ import { Api, CategoryOption, CheckResult, Finding, Option, Options, StoryCreate
 /** Grenzen wie im Backend */
 export const MIN_CHARS = 20;
 export const MAX_CHARS = 5000;
-export const MAX_CATEGORIES = 3;
 export const MAX_PLATFORMS = 3;
 
 /** Ein Stueck Text fuer die Markierung der Funde (finding = markierte Stelle) */
@@ -98,6 +97,10 @@ export class ShareForm {
   // ---------- Schritt 8: Kategorien ----------
   readonly selectedCategories = signal<ReadonlySet<number>>(new Set());
   readonly customCategory = signal('');
+  /** wohin eine neue eigene Kategorie gehoert: id einer Hauptkategorie, 'new' = neue Hauptkategorie */
+  readonly customParent = signal<number | 'new' | null>(null);
+  /** zuletzt angewaehlte Kategorie: deren Glossar steht in der Vorschau */
+  readonly lastCategory = signal<number | null>(null);
   /** Hinweis, wenn in der eigenen Kategorie z. B. ein Name steht */
   readonly customWarning = signal<string | null>(null);
   /** fuer welchen Text der Hinweis schon gezeigt wurde (zweites "Weiter" geht dann weiter) */
@@ -160,9 +163,9 @@ export class ShareForm {
           `${name(o?.help_sources, Number(source))}: ${name(o?.help_ratings, rating)}`,
       )
       .join(' · ');
-    const custom = this.customCategory().trim();
+    const custom = this.newCustomCategory();
     const categories = [
-      ...[...this.selectedCategories()].map((id) => name(this.selectableCategories(), id)),
+      ...this.categoryIds().map((id) => name(this.selectableCategories(), id)),
       ...(custom ? [`${custom} (eigene)`] : []),
     ];
     return [
@@ -219,10 +222,24 @@ export class ShareForm {
     ];
   });
 
-  /** Anzahl gewaehlter Kategorien inkl. eigener (max. 3) */
-  readonly categoryCount = computed(
-    () => this.selectedCategories().size + (this.customCategory().trim() ? 1 : 0),
-  );
+  /** Vorhandene Kategorie, die zum eingetippten Namen passt ("doxing" -> "Doxxing"), sonst undefined */
+  readonly customMatch = computed(() => {
+    const custom = this.customCategory().trim();
+    if (!custom) return undefined;
+    const hits = this.selectableCategories().filter((c) => similarCategory(c.name, custom));
+    // genauer Treffer vor Tippfehler-Treffer
+    return hits.find((c) => normalizeCategory(c.name) === normalizeCategory(custom)) ?? hits[0];
+  });
+
+  /** eigene Kategorie, die neu angelegt wird (leer, wenn es sie schon gibt) */
+  readonly newCustomCategory = computed(() => (this.customMatch() ? '' : this.customCategory().trim()));
+
+  /** gewaehlte ids zum Absenden: Auswahl plus eine eingetippte, schon vorhandene Kategorie */
+  readonly categoryIds = computed(() => {
+    const match = this.customMatch();
+    const ids = [...this.selectedCategories()];
+    return match && !ids.includes(match.id) ? [...ids, match.id] : ids;
+  });
 
   /** Kategorie-Vorschlaege aus der letzten Pruefung (ohne "Sonstige") */
   readonly suggestions = computed(() =>
@@ -235,10 +252,21 @@ export class ShareForm {
     return words.map((w) => `„${w}“`).join(', ');
   });
 
-  /** zuerst gewaehlte Kategorie fuer die Vorschau (mit Hauptkategorie fuer die Farbe) */
-  readonly firstCategory = computed(() => {
-    const [first] = this.selectedCategories();
-    return this.selectableCategories().find((c) => c.id === first);
+  /**
+   * Kategorie fuer die Vorschau (Glossar mit Farbe): die zuletzt angewaehlte; ist sie wieder
+   * abgewaehlt, die zuletzt gewaehlte; sonst die eingetippte eigene. parent bestimmt die Farbe.
+   */
+  readonly previewCategory = computed<{ name: string; parent: string | null; description: string | null } | undefined>(() => {
+    const selected = [...this.selectedCategories()];
+    const last = this.lastCategory();
+    const id = last !== null && selected.includes(last) ? last : selected.at(-1);
+    const chosen = this.selectableCategories().find((c) => c.id === id) ?? this.customMatch();
+    if (chosen) return chosen;
+    const custom = this.newCustomCategory();
+    if (!custom) return undefined;
+    const parentId = this.customParent();
+    const parent = this.options()?.categories.find((g) => g.id === parentId)?.name ?? null;
+    return { name: custom, parent, description: 'Deine eigene Kategorie. Sie erscheint öffentlich, sobald wir sie freigegeben haben.' };
   });
 
   /** Alles zuruecksetzen (neue Geschichte) */
@@ -267,6 +295,8 @@ export class ShareForm {
     this.replacedCount.set(null);
     this.selectedCategories.set(new Set());
     this.customCategory.set('');
+    this.customParent.set(null);
+    this.lastCategory.set(null);
     this.customWarning.set(null);
     this.customWarnedFor = null;
     this.reviewSeen.set(false);
@@ -379,7 +409,8 @@ export class ShareForm {
       case 3:
         return this.textReady();
       case 8:
-        return this.categoryCount() <= MAX_CATEGORIES;
+        // neue eigene Kategorie: erst waehlen, wohin sie gehoert
+        return !this.newCustomCategory() || this.customParent() !== null;
       default:
         return true;
     }
@@ -473,8 +504,7 @@ export class ShareForm {
 
   toggleCategory(id: number): void {
     const set = this.selectedCategories();
-    // Grenze: max. 3 inkl. eigener Kategorie
-    if (!set.has(id) && this.categoryCount() >= MAX_CATEGORIES) return;
+    if (!set.has(id)) this.lastCategory.set(id);
     this.selectedCategories.set(toggle(set, id));
   }
 
@@ -483,9 +513,19 @@ export class ShareForm {
     this.customWarning.set(null);
   }
 
+  /** Eingetippte Kategorie gibt es schon: die vorhandene anwaehlen und das Feld leeren */
+  useCustomMatch(): void {
+    const match = this.customMatch();
+    if (!match) return;
+    if (!this.selectedCategories().has(match.id)) this.toggleCategory(match.id);
+    this.lastCategory.set(match.id);
+    this.setCustomCategory('');
+  }
+
   /** Eigene Kategorie pruefen (einmal Hinweis zeigen), dann Hilfsangebote laden */
   private leaveCategories(): void {
-    const custom = this.customCategory().trim();
+    // nur neue eigene Kategorien pruefen (vorhandene sind schon in Ordnung)
+    const custom = this.newCustomCategory();
     if (custom && custom !== this.customWarnedFor) {
       this.request(this.api.check({ custom_category: custom }), (r) => {
         const warning = r.warnings.find((w) => w.code === 'custom_category_pii');
@@ -526,8 +566,9 @@ export class ShareForm {
         ongoing: this.ongoing(),
         time_since_id: this.ongoing() === true ? null : this.timeSinceId(),
         frequency_id: this.frequencyId(),
-        category_ids: [...this.selectedCategories()],
-        custom_category: this.customCategory().trim() || null,
+        category_ids: this.categoryIds(),
+        custom_category: this.newCustomCategory() || null,
+        custom_category_parent_id: typeof this.customParent() === 'number' ? (this.customParent() as number) : null,
         help,
         platform_ids: [...this.platformIds()],
       }),
@@ -574,6 +615,40 @@ export class ShareForm {
 }
 
 /** Element hinzufuegen oder entfernen; mit max wird nichts hinzugefuegt, wenn die Grenze erreicht ist */
+/**
+ * Name einer Kategorie zum Vergleichen: klein, ß -> ss, nur Buchstaben und Ziffern, doppelte
+ * Buchstaben einfach ("Doxxing" und "doxing" -> "doxing"). Gleiche Regel wie im Backend
+ * (app/services/category_match.py), das beim Speichern noch einmal abgleicht.
+ */
+export function normalizeCategory(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .replace(/(.)\1+/gu, '$1');
+}
+
+/** Gleich nach normalizeCategory, oder ab 5 Zeichen hoechstens ein Tippfehler Abstand */
+export function similarCategory(a: string, b: string): boolean {
+  const [na, nb] = [normalizeCategory(a), normalizeCategory(b)];
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  return Math.min(na.length, nb.length) >= 5 && distance(na, nb) <= 1;
+}
+
+/** Levenshtein-Abstand (Anzahl Tipp-Aenderungen) */
+function distance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
 function toggle<T>(set: ReadonlySet<T>, value: T, max = Infinity): ReadonlySet<T> {
   const updated = new Set(set);
   if (updated.has(value)) updated.delete(value);
