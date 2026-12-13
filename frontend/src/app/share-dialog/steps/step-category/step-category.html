@@ -1,7 +1,7 @@
 <div class="step">
-  <!-- oben: links Titel und Vorschlag, rechts das Glossar zur zuletzt angewaehlten Kategorie -->
-  <div class="category-head">
-    <div class="head-main">
+  <!-- links die Auswahl, rechts die Glossar-Karte, die beim Scrollen mitlaeuft -->
+  <div class="category-layout">
+    <div class="category-main">
       <h3 class="step-title">Kategorie</h3>
       @if (form.suggestions().length) {
         <div class="group">
@@ -23,8 +23,103 @@
           <p class="small muted">Passt vermutlich, weil du {{ form.suggestionReason() }} erwähnst.</p>
         </div>
       }
+      <div class="divider"></div>
+      <div class="group">
+        <p class="label">{{ form.suggestions().length ? 'Oder wähle selbst' : 'Wähle passende Kategorien' }}</p>
+        <p class="small muted">So viele, wie passen. Haupt- und Unterkategorien gehen beide.</p>
+        <!-- alle Gewaltformen auf einen Blick: eine Kachel pro Hauptkategorie mit ihren Unterkategorien -->
+        <div class="category-grid">
+          @for (g of form.options()?.categories ?? []; track g.id) {
+            <div class="category-tile" role="group" [attr.aria-label]="g.name">
+              <button
+                type="button"
+                class="pill main"
+                [class.selected]="form.selectedCategories().has(g.id)"
+                [style.--pill-color]="color(g.name)"
+                [attr.aria-pressed]="form.selectedCategories().has(g.id)"
+                [attr.title]="g.description"
+                (click)="form.toggleCategory(g.id)">
+                <span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}
+              </button>
+              @if (g.subcategories.length) {
+                <div class="pills subcategories">
+                  @for (c of g.subcategories; track c.id) {
+                    <button
+                      type="button"
+                      class="pill sub"
+                      [class.selected]="form.selectedCategories().has(c.id)"
+                      [style.--pill-color]="color(g.name)"
+                      [attr.aria-pressed]="form.selectedCategories().has(c.id)"
+                      [attr.title]="c.description"
+                      (click)="form.toggleCategory(c.id)">
+                      {{ c.name }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+        <label class="custom-category">
+          <span class="small">Eigene Kategorie (optional)</span>
+          <input
+            type="text"
+            maxlength="50"
+            [value]="form.customCategory()"
+            (input)="form.setCustomCategory($any($event.target).value)" />
+        </label>
+        @if (form.customMatch(); as m) {
+          <!-- gibt es schon (z. B. "doxing" -> "Doxxing"): vorhandene nehmen statt neu anlegen -->
+          <div class="custom-match" role="status">
+            <span class="small">Gibt es schon:</span>
+            <button
+              type="button"
+              class="pill"
+              [class.sub]="m.parent !== m.name"
+              [class.main]="m.parent === m.name"
+              [style.--pill-color]="color(m.parent)"
+              (click)="form.useCustomMatch()">
+              {{ m.name }} übernehmen
+            </button>
+          </div>
+        } @else if (form.newCustomCategory()) {
+          <!-- wohin die neue Kategorie gehoert: Pills wie oben, eine davon waehlbar -->
+          <div class="custom-parent" role="radiogroup" aria-label="Gehört zu">
+            <p class="small">Gehört zu</p>
+            <div class="pills">
+              @for (g of form.options()?.categories ?? []; track g.id) {
+                <button
+                  type="button"
+                  class="pill main"
+                  role="radio"
+                  [class.selected]="form.customParent() === g.id"
+                  [style.--pill-color]="color(g.name)"
+                  [attr.aria-checked]="form.customParent() === g.id"
+                  (click)="form.customParent.set(g.id)">
+                  <span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}
+                </button>
+              }
+              <button
+                type="button"
+                class="pill new-main"
+                role="radio"
+                [class.selected]="form.customParent() === 'new'"
+                [attr.aria-checked]="form.customParent() === 'new'"
+                (click)="form.customParent.set('new')">
+                + Neue Hauptkategorie
+              </button>
+            </div>
+          </div>
+          @if (form.customParent() === null) {
+            <p class="small muted">Wähle, zu welcher Kategorie sie gehört, oder ob sie eine neue Hauptkategorie ist.</p>
+          }
+        }
+        @if (form.customWarning(); as w) {
+          <p class="error" role="alert">{{ w }}</p>
+        }
+      </div>
     </div>
-    <div class="preview" aria-live="polite">
+    <aside class="preview" aria-live="polite" aria-label="Glossar">
       @if (form.previewCategory(); as c) {
         <span class="preview-circle" [style.background]="color(c.parent ?? 'Sonstige')"></span>
         <p class="preview-name">{{ c.name }}</p>
@@ -33,106 +128,11 @@
         }
         <p class="preview-text muted">{{ c.description }}</p>
       } @else {
-        <img src="figma/preview-bubble.svg" width="40" height="40" alt="" />
+        <img src="figma/preview-bubble.svg" width="32" height="32" alt="" />
         <p class="preview-name">Glossar</p>
         <p class="preview-text muted">Wähle eine Kategorie, dann steht hier, was sie bedeutet.</p>
       }
-    </div>
-  </div>
-  <div class="divider"></div>
-  <div class="group">
-    <p class="label">{{ form.suggestions().length ? 'Oder wähle selbst' : 'Wähle passende Kategorien' }}</p>
-    <p class="small muted">So viele, wie passen. Haupt- und Unterkategorien gehen beide.</p>
-    <!-- alle Gewaltformen auf einen Blick: eine Kachel pro Hauptkategorie mit ihren Unterkategorien -->
-    <div class="category-grid">
-      @for (g of form.options()?.categories ?? []; track g.id) {
-        <div class="category-tile" role="group" [attr.aria-label]="g.name">
-          <button
-            type="button"
-            class="pill main"
-            [class.selected]="form.selectedCategories().has(g.id)"
-            [style.--pill-color]="color(g.name)"
-            [attr.aria-pressed]="form.selectedCategories().has(g.id)"
-            [attr.title]="g.description"
-            (click)="form.toggleCategory(g.id)">
-            <span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}
-          </button>
-          @if (g.subcategories.length) {
-            <div class="pills subcategories">
-              @for (c of g.subcategories; track c.id) {
-                <button
-                  type="button"
-                  class="pill sub"
-                  [class.selected]="form.selectedCategories().has(c.id)"
-                  [style.--pill-color]="color(g.name)"
-                  [attr.aria-pressed]="form.selectedCategories().has(c.id)"
-                  [attr.title]="c.description"
-                  (click)="form.toggleCategory(c.id)">
-                  {{ c.name }}
-                </button>
-              }
-            </div>
-          }
-        </div>
-      }
-    </div>
-    <label class="custom-category">
-      <span class="small">Eigene Kategorie (optional)</span>
-      <input
-        type="text"
-        maxlength="50"
-        [value]="form.customCategory()"
-        (input)="form.setCustomCategory($any($event.target).value)" />
-    </label>
-    @if (form.customMatch(); as m) {
-      <!-- gibt es schon (z. B. "doxing" -> "Doxxing"): vorhandene nehmen statt neu anlegen -->
-      <div class="custom-match" role="status">
-        <span class="small">Gibt es schon:</span>
-        <button
-          type="button"
-          class="pill"
-          [class.sub]="m.parent !== m.name"
-          [class.main]="m.parent === m.name"
-          [style.--pill-color]="color(m.parent)"
-          (click)="form.useCustomMatch()">
-          {{ m.name }} übernehmen
-        </button>
-      </div>
-    } @else if (form.newCustomCategory()) {
-      <!-- wohin die neue Kategorie gehoert: Pills wie oben, eine davon waehlbar -->
-      <div class="custom-parent" role="radiogroup" aria-label="Gehört zu">
-        <p class="small">Gehört zu</p>
-        <div class="pills">
-          @for (g of form.options()?.categories ?? []; track g.id) {
-            <button
-              type="button"
-              class="pill main"
-              role="radio"
-              [class.selected]="form.customParent() === g.id"
-              [style.--pill-color]="color(g.name)"
-              [attr.aria-checked]="form.customParent() === g.id"
-              (click)="form.customParent.set(g.id)">
-              <span class="dot" [style.background]="color(g.name)"></span>{{ g.name }}
-            </button>
-          }
-          <button
-            type="button"
-            class="pill new-main"
-            role="radio"
-            [class.selected]="form.customParent() === 'new'"
-            [attr.aria-checked]="form.customParent() === 'new'"
-            (click)="form.customParent.set('new')">
-            + Neue Hauptkategorie
-          </button>
-        </div>
-      </div>
-      @if (form.customParent() === null) {
-        <p class="small muted">Wähle, zu welcher Kategorie sie gehört, oder ob sie eine neue Hauptkategorie ist.</p>
-      }
-    }
-    @if (form.customWarning(); as w) {
-      <p class="error" role="alert">{{ w }}</p>
-    }
+    </aside>
   </div>
   <details class="glossary">
     <summary>Was bedeuten die Kategorien?</summary>

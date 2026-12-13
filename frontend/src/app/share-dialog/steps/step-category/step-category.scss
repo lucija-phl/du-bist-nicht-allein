@@ -1,16 +1,12 @@
 @use '../../../base' as *;
 @use '../../share-form';
 
-// Alle Gewaltformen auf einen Blick: Kacheln, 3 nebeneinander (Handy: 2, sehr schmal: 1)
+// Alle Gewaltformen auf einen Blick: Kacheln, 2 nebeneinander (sehr schmal: 1)
 .category-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
-
-  @media (max-width: $mobile) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 
   @media (max-width: 420px) {
     grid-template-columns: minmax(0, 1fr);
@@ -69,20 +65,19 @@
   }
 }
 
-// Kopf: links Titel und Vorschlag, rechts das Glossar (Handy: untereinander)
-.category-head {
+// links die Auswahl, rechts die Glossar-Karte (Handy: Karte unten angeheftet)
+.category-layout {
   display: flex;
   align-items: flex-start;
-  gap: 24px;
+  gap: 20px;
   width: 100%;
 
   @media (max-width: $mobile) {
     flex-direction: column;
-    gap: 16px;
   }
 }
 
-.head-main {
+.category-main {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -90,27 +85,52 @@
   min-width: 0;
 }
 
-// Glossar-Karte zur zuletzt angewaehlten Kategorie, in ihrer Farbe
+// Glossar-Karte zur zuletzt angewaehlten Kategorie, in ihrer Farbe.
+// Laeuft beim Scrollen mit (sticky im scrollenden Dialog-Inhalt), damit sie immer sichtbar ist.
 .preview {
+  position: sticky;
+  top: 16px;
   display: flex;
   flex: none;
   flex-direction: column;
   gap: 4px;
-  width: 260px;
-  min-height: 150px;
+  width: 200px;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 10px;
+  background: var(--surface-overlay);
 
+  // Handy: unten angeheftet, kurz (Text hoechstens 3 Zeilen)
   @media (max-width: $mobile) {
+    top: auto;
+    bottom: 0;
     width: 100%;
-    min-height: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 10px;
+    border-radius: 10px 10px 0 0;
+
+    .preview-text {
+      flex-basis: 100%;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .preview-circle,
+    img {
+      width: 24px;
+      height: 24px;
+      margin: 0;
+    }
   }
 }
 
 .preview-circle {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   margin-bottom: 8px;
   border-radius: 50%;
 }
