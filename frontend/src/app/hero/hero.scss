@@ -14,14 +14,14 @@
   // Wolke nach unten weich ausblenden statt hart abzuschneiden (feste px-Werte, damit
   // der Uebergang unabhaengig von der Laenge des Einleitungstextes immer gleich aussieht)
   app-particle-bubbles {
-    --fade-start: 700px;
-    --fade-end: 1150px;
+    --fade-start: 900px;
+    --fade-end: 1450px;
     -webkit-mask-image: linear-gradient(to bottom, #000 var(--fade-start), transparent var(--fade-end));
     mask-image: linear-gradient(to bottom, #000 var(--fade-start), transparent var(--fade-end));
 
     @media (max-width: $mobile) {
-      --fade-start: 640px;
-      --fade-end: 1050px;
+      --fade-start: 820px;
+      --fade-end: 1300px;
     }
   }
 }
@@ -116,7 +116,7 @@ h1 {
   width: 0;
   min-width: 100%; // endet auf derselben Hoehe wie die Ueberschrift
   padding-top: 40px;
-  font-size: 20px;
+  font-size: 18px; // wie der Text unter der grossen Ueberschrift (.lead)
   line-height: 1.6;
   // leichter Schatten in Hintergrundfarbe, damit der Text vor den Punkten lesbar bleibt
   text-shadow: 0 0 12px var(--surface-background), 0 0 4px var(--surface-background);
@@ -126,7 +126,17 @@ h1 {
   }
 
   @media (max-width: $mobile) {
-    font-size: 17px;
     padding-top: 24px;
+  }
+}
+
+// "Digitale Gewalt" am Anfang: groesser und fetter als der restliche Text
+.intro-start {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+
+  @media (max-width: $mobile) {
+    font-size: 24px;
   }
 }

@@ -55,21 +55,38 @@ const COLORS: Record<'dark' | 'light', Record<Color, string>> = {
   light: { purple: '139,116,240', mint: '31,150,115', coral: '229,83,46' },
 };
 
-const DESKTOP: Sphere[] = [
+/** Vergroesserung der ganzen Wolke (Groesse, Abstaende, Tiefe) gegenueber den Figma-Werten */
+const CLOUD_SCALE = 1.3;
+/** Verschiebung zur Mitte, als Anteil der Breite (Desktop / mobil) */
+const SHIFT_DESKTOP = 0.1;
+const SHIFT_MOBILE = 0.04;
+
+/** Figma-Werte vergroessern; die Wolke waechst dadurch auch nach unten */
+function scaleLayout(spheres: Sphere[]): Sphere[] {
+  return spheres.map((s) => ({
+    ...s,
+    size: s.size * CLOUD_SCALE,
+    right: s.right * CLOUD_SCALE,
+    top: s.top * CLOUD_SCALE,
+    z: s.z * CLOUD_SCALE,
+  }));
+}
+
+const DESKTOP: Sphere[] = scaleLayout([
   { color: 'purple', size: 249, right: -71, top: 450, z: 40 },
   { color: 'mint', size: 112, right: 283, top: 128, z: -120 },
   { color: 'coral', size: 210, right: -121, top: 716, z: 90 },
   { color: 'mint', size: 224, right: 163, top: 592, z: -40 },
   { color: 'purple', size: 103, right: 97, top: 777, z: 140 },
   { color: 'mint', size: 144, right: 156, top: 407, z: -90 },
-];
+]);
 
-const MOBILE: Sphere[] = [
+const MOBILE: Sphere[] = scaleLayout([
   { color: 'purple', size: 173, right: -44, top: 610, z: 30 },
   { color: 'mint', size: 86, right: -39, top: 557, z: -70 },
   { color: 'coral', size: 104, right: 76, top: 760, z: 60 },
   { color: 'mint', size: 82, right: -38, top: 776, z: -40 },
-];
+]);
 
 const MOUSE_RADIUS = 120;
 const PERSPECTIVE = 700;
@@ -323,7 +340,13 @@ export class ParticleBubbles implements AfterViewInit, OnDestroy {
     const cosP = Math.cos(o.pitch);
 
     // Drehpunkt: Mitte aller Kugeln
-    const positions = this.spheres.map((s) => ({ x: this.width - s.right - s.size / 2, y: s.top + s.size / 2, z: s.z }));
+    // etwas zur Mitte geschoben
+    const shift = this.width * (this.spheres === MOBILE ? SHIFT_MOBILE : SHIFT_DESKTOP);
+    const positions = this.spheres.map((s) => ({
+      x: this.width - s.right - shift - s.size / 2,
+      y: s.top + s.size / 2,
+      z: s.z,
+    }));
     const mx = positions.reduce((a, l) => a + l.x, 0) / positions.length;
     const my = positions.reduce((a, l) => a + l.y, 0) / positions.length;
 
