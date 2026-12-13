@@ -173,3 +173,36 @@ def test_allgemeine_woerter_kein_name(modell, anfang):
 def test_namen_werden_weiter_gefunden(modell, anfang, name):
     text = f"{anfang} hat mir auf Instagram geschrieben, dass er weiß, wo ich wohne."
     assert [f.text for f in find_pii(text, {"instagram"})] == [name]
+
+
+# ---------------------------------------------------------------------------
+# Fehlalarme: Fachbegriffe rund um digitale Gewalt sind kein Name und kein Ort
+# (spaCy kennt sie nicht und haelt sie sonst fuer Eigennamen)
+# ---------------------------------------------------------------------------
+def pairs(text: str, ignore: set[str] | None = None) -> list[tuple[str, str]]:
+    return [(f.type, f.text) for f in find_pii(text, ignore)]
+
+
+def test_fachbegriff_kleingeschrieben_kein_name(modell):
+    assert pairs("Lisa macht cybermobbing .") == [("PERSON", "Lisa")]
+
+
+def test_fachbegriff_am_satzanfang_kein_name(modell):
+    found = pairs("Doxxing durch Jana aus Leipzig.")
+    assert ("PERSON", "Jana") in found
+    assert ("ORT", "Leipzig") in found
+    assert all(text != "Doxxing" for _, text in found)
+
+
+def test_fachbegriff_mit_bindestrich_kein_ort(modell):
+    assert pairs("Mein Ex hat Sexting-Bilder verbreitet.") == []
+
+
+def test_fachbegriff_mit_tippfehler(modell):
+    assert all(text != "Cybermobing" for _, text in pairs("Lisa macht Cybermobing in der Schule."))
+
+
+def test_begriff_aus_der_datenbank(modell):
+    # Woerter aus der Datenbank (Kategorien, Keywords) kommen ueber ignore dazu
+    text = "Danach kam ein riesiger Flamewar gegen mich."
+    assert all(text_ != "Flamewar" for _, text_ in pairs(text, {"flamewar"}))

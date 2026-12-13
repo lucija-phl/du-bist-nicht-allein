@@ -11,6 +11,8 @@ import logging
 import re
 from dataclasses import dataclass
 
+from app.services.category_match import normalize, similar
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -55,6 +57,23 @@ FUNCTION_WORDS = {
     "sein", "seine", "seinen", "seinem", "seiner", "ihre", "ihren", "ihrem", "ihrer",
     "unser", "unsere", "unseren", "unserem", "unserer", "euer", "eure", "euren", "eurem", "eurer",
 }
+
+# Fachbegriffe rund um digitale Gewalt, die spaCy nicht kennt und dann fuer Namen oder Orte haelt
+# ("cybermobbing" als Person, "Sexting-Bilder" als Ort). Dazu kommen beim Pruefen alle Kategorienamen,
+# Keywords und Plattformen aus der Datenbank (Parameter ignore von find_pii).
+TERMS = {
+    "cybermobbing", "cyberstalking", "cybergrooming", "cybermobber", "mobbing", "stalking", "stalker",
+    "grooming", "doxxing", "doxing", "hatespeech", "hate speech", "shitstorm", "sexting", "sextortion",
+    "nudes", "dickpic", "dickpics", "deepfake", "deepfakes", "catfishing", "phishing", "hacking", "hacker",
+    "ghosting", "trolling", "troll", "trolle", "screenshot", "screenshots", "spam", "fake-profil",
+    "fakeprofil", "fake-account", "revenge porn", "upskirting", "bodyshaming", "slutshaming", "outing",
+    "swatting", "spyware", "stalkerware", "hashtag", "story", "stories", "reel", "reels", "post", "posts",
+    "chat", "chats", "dm", "dms", "selfie", "selfies", "account", "accounts", "profil", "follower",
+}
+
+# Ab dieser Laenge zaehlen auch Tippfehler ("Cybermobing") und Zusammensetzungen ("Cybermobbingfall")
+MIN_TERM_LENGTH_FUZZY = 7
+MIN_TERM_LENGTH_PREFIX = 6
 
 # Typen, die das Sicherheitsnetz beim Speichern automatisch ersetzt
 HARD_PII_TYPES = {"EMAIL", "TELEFON"}
@@ -120,10 +139,38 @@ def _find_regex(text: str) -> list[Finding]:
     return findings
 
 
+def _known_terms(ignore: set[str]) -> set[str]:
+    """Feste Fachbegriffe plus Woerter aus der Datenbank, normalisiert (klein, ohne Bindestrich usw.)."""
+    return {n for n in (normalize(w) for w in TERMS | ignore) if n}
+
+
+def _is_term(word: str, known: set[str]) -> bool:
+    """Wort ist ein Fachbegriff: genau, mit Tippfehler, als Teil vor einem Bindestrich oder als Anfang.
+
+    Beispiele: "cybermobbing", "Doxing", "Cybermobing", "Sexting-Bilder", "Cybermobbingfall".
+    """
+    n = normalize(word)
+    if not n:
+        return False
+    if n in known:
+        return True
+    # Zusammensetzung mit Bindestrich: der erste Teil entscheidet ("Sexting-Bilder", "Doxxing-Opfer")
+    first = re.split(r"[-\u2010-\u2014/]", word, maxsplit=1)[0]
+    if first != word and normalize(first) in known:
+        return True
+    for k in known:
+        if len(k) >= MIN_TERM_LENGTH_PREFIX and n.startswith(k):
+            return True  # "Cybermobbingfall"
+        if len(k) >= MIN_TERM_LENGTH_FUZZY and abs(len(k) - len(n)) <= 1 and similar(k, n):
+            return True  # Tippfehler
+    return False
+
+
 def _find_entities(text: str, ignore: set[str]) -> list[Finding]:
     """Personen, Orte, Organisationen per spaCy (Named Entity Recognition)."""
     if _nlp is None:
         return []
+    known = _known_terms(ignore)
     placeholders = [(m.start(), m.end()) for m in PLACEHOLDER_RE.finditer(text)]
 
     def free(token) -> bool:
@@ -133,29 +180,30 @@ def _find_entities(text: str, ignore: set[str]) -> list[Finding]:
     findings = []
     for ent in _nlp(text).ents:
         if ent.label_ == "MISC":
-            findings += _names_in_misc(ent, ignore, free)
+            findings += _names_in_misc(ent, known, free)
             continue
         typ = SPACY_LABELS.get(ent.label_)
         if not typ:
             continue
         # Treffer an Platzhaltern aufteilen: "[PERSON] Becker" -> "Becker"
-        for run in _runs(ent, free):
+        for run in _runs(ent, free, known):
             if not any(t.pos_ in NAME_LIKE_POS for t in run):
                 continue  # nur ein Verb wie "Schreibt"
             start, end = run[0].idx, run[-1].idx + len(run[-1].text)
-            # Plattformnamen wie "Instagram" verraten niemanden -> kein Hinweis
-            if text[start:end].lower() not in ignore:
+            # Plattformen ("Instagram") und Fachbegriffe ("Hate Speech") verraten niemanden -> kein Hinweis
+            if text[start:end].lower() not in ignore and not _is_term(text[start:end], known):
                 findings.append(Finding(typ, text[start:end], start, end, f"[{typ}]"))
     return findings
 
 
-def _not_a_name(token) -> bool:
-    """Satzzeichen, Fuellwort ("Jemand", "mein") oder allgemeines Personenwort ("Papa")."""
+def _not_a_name(token, known: set[str]) -> bool:
+    """Satzzeichen, Fuellwort ("Jemand", "mein"), Personenwort ("Papa") oder Fachbegriff ("cybermobbing")."""
     word = token.text.lower()
-    return token.is_punct or word in FUNCTION_WORDS or word in GENERIC_PERSON_WORDS
+    return (token.is_punct or word in FUNCTION_WORDS or word in GENERIC_PERSON_WORDS
+            or _is_term(token.text, known))
 
 
-def _runs(ent, free) -> list[list]:
+def _runs(ent, free, known: set[str]) -> list[list]:
     """Zusammenhaengende Tokens eines Treffers, die free() erfuellen.
 
     Am Rand werden Woerter abgeschnitten, die kein Name sind: "Mein Bruder" -> nichts,
@@ -166,9 +214,9 @@ def _runs(ent, free) -> list[list]:
         if token is not None and free(token):
             run.append(token)
             continue
-        while run and _not_a_name(run[0]):
+        while run and _not_a_name(run[0], known):
             run.pop(0)
-        while run and _not_a_name(run[-1]):
+        while run and _not_a_name(run[-1], known):
             run.pop()
         if run:
             runs.append(run)
@@ -176,7 +224,7 @@ def _runs(ent, free) -> list[list]:
     return runs
 
 
-def _names_in_misc(ent, ignore: set[str], free=lambda token: True) -> list[Finding]:
+def _names_in_misc(ent, known: set[str], free=lambda token: True) -> list[Finding]:
     """Namen in MISC-Treffern finden.
 
     spaCy erkennt "Mein Ex Thomas Becker" oft als Ganzes als MISC statt "Thomas Becker" als PER.
@@ -185,8 +233,7 @@ def _names_in_misc(ent, ignore: set[str], free=lambda token: True) -> list[Findi
     """
     findings, run = [], []
     for token in list(ent) + [None]:  # None am Ende schliesst die letzte Gruppe ab
-        if (token is not None and token.pos_ == "PROPN" and free(token) and not _not_a_name(token)
-                and token.text.lower() not in ignore):
+        if token is not None and token.pos_ == "PROPN" and free(token) and not _not_a_name(token, known):
             run.append(token)
             continue
         if run:

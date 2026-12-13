@@ -45,10 +45,15 @@ WARNINGS_BY_TYPE = {
 }
 
 
-def _platform_names(conn: connection) -> set[str]:
-    """Plattformnamen (kleingeschrieben): sollen keinen Anonymisierungs-Hinweis ausloesen."""
+def _known_terms(conn: connection) -> set[str]:
+    """Plattformen, Kategorienamen und Keywords (kleingeschrieben): sollen keinen
+    Anonymisierungs-Hinweis ausloesen ("Instagram", "Cybermobbing", "Doxxing")."""
     with conn.cursor() as cur:
-        cur.execute("SELECT lower(name) FROM platform")
+        cur.execute(
+            "SELECT lower(name) FROM platform "
+            "UNION SELECT lower(name) FROM category "
+            "UNION SELECT lower(word) FROM keyword"
+        )
         return {row[0] for row in cur.fetchall()}
 
 
@@ -68,7 +73,7 @@ def check_story(req: CheckRequest, conn: connection = Depends(get_conn, scope="f
     Liefert Fundstellen (zum Markieren), Hinweise und Kategorie-Vorschlaege.
     Ohne text (nur custom_category) wird nur der Name der eigenen Kategorie geprueft.
     """
-    ignore = _platform_names(conn)
+    ignore = _known_terms(conn)
 
     # 1) Fundstellen im Text und ggf. in der eigenen Kategorie suchen
     findings: list[FindingOut] = []
@@ -120,7 +125,7 @@ def anonymize_story(req: AnonymizeRequest, conn: connection = Depends(get_conn, 
     ausser denen in keep (Fehlalarme, die die Person abgewaehlt hat). Speichert nichts.
     """
     keep = {k.strip().lower() for k in req.keep}  # Vergleich ohne Gross-/Kleinschreibung
-    findings = anonymize.find_pii(req.text, _platform_names(conn))
+    findings = anonymize.find_pii(req.text, _known_terms(conn))
     to_replace = [f for f in findings if f.text.strip().lower() not in keep]
     return AnonymizeResponse(
         text=anonymize.mask_findings(req.text, to_replace),
