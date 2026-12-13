@@ -155,7 +155,11 @@ FROM (VALUES
      'Accounts an, wenn sie blockiert wurden. Die Grenzen der Betroffenen werden dabei bewusst '
      'ignoriert.'),
     ('Doxxing', 'Datenmissbrauch',
-     'Wenn private Daten wie Adresse, Telefonnummer oder Arbeitsort ohne dein Einverständnis veröffentlicht werden.'),
+     'Beim Doxxing werden persönliche Informationen einer Person gesammelt und ohne ihre '
+     'Zustimmung im Netz veröffentlicht, z.B. Wohnadresse, Telefonnummer, Arbeitsplatz oder Namen '
+     'von Angehörigen. Der Begriff kommt von "Docs" (Dokumente). Ziel ist meist, Betroffene '
+     'einzuschüchtern, bloßzustellen oder andere dazu zu bringen, sie auch offline zu bedrängen. '
+     'Das gefährdende Verbreiten persönlicher Daten kann in Deutschland strafbar sein.'),
     ('Fake-Profil', 'Datenmissbrauch',
      'Ein Fake-Profil ist ein gefälschter Account in sozialen Netzwerken oder auf anderen '
      'Plattformen. Es wird entweder unter einer erfundenen Identität oder im Namen einer realen '
@@ -180,7 +184,11 @@ FROM (VALUES
      'sexualisierter Gewalt gesprochen, weil der Begriff den Betroffenen keine Mitschuld '
      'unterstellt.'),
     ('Deepfakes', 'Bildmissbrauch',
-     'Mit KI gefälschte Bilder oder Videos, die dich in Situationen zeigen, die nie passiert sind.'),
+     'Deep Fakes sind mit Künstlicher Intelligenz erzeugte oder veränderte Bilder, Videos oder '
+     'Tonaufnahmen, die täuschend echt wirken. Sie zeigen Menschen in Situationen, in denen sie '
+     'nie waren, oder lassen sie Dinge sagen, die sie nie gesagt haben. Besonders häufig werden '
+     'damit gefälschte Nacktbilder oder pornografische Videos realer Personen erstellt, meist von '
+     'Frauen.'),
     ('Face-Swap', 'Bildmissbrauch',
      'Beim Face-Swap wird das Gesicht einer Person per App oder KI in ein anderes Bild oder Video '
      'eingesetzt. Was als Spaß-Filter bekannt ist, wird auch missbraucht, um Menschen in '
