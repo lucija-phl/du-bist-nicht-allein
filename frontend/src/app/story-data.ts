@@ -28,7 +28,7 @@ export interface CloudCategory {
   /** genau wie in der Datenbank (Tabelle category, Oberkategorie) */
   name: string;
   /**
-   * Farbe je Modus; null = "Sonstige", je nach Modus schwarz oder weiss.
+   * Farbe je Modus; null = "Sonstige", je nach Modus schwarz oder creme (#FFF8E7).
    * Gewaehlt aus einer auf Farbsehschwaechen geprueften Palette (dataviz-Validator), je eigene Stufe fuer
    * hellen und dunklen Hintergrund. Schwaechstes Paar ist Blau/Violett: deshalb liegen diese
    * Cluster weit auseinander und im gemischten Cluster gegenueber.
@@ -89,7 +89,7 @@ const SUBCATEGORY_WARNINGS: Record<string, string> = {
 /** Farbe einer Oberkategorie als "r,g,b" (fuer das Canvas) */
 export function categoryRgb(name: string, light: boolean): string {
   const c = CLOUD_CATEGORIES.find((cat) => cat.name === name);
-  const hex = (light ? c?.light : c?.dark) ?? (light ? '#000000' : '#FFFFFF');
+  const hex = (light ? c?.light : c?.dark) ?? (light ? '#000000' : '#FFF8E7');
   const n = parseInt(hex.slice(1), 16);
   return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
 }

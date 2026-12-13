@@ -10,11 +10,12 @@
   }
 }
 
-// schwebender Punkt: rechte Haelfte, senkrecht mittig; mobil ist dafuer kein Platz
+// schwebender Punkt: rechte Haelfte; ragt oben und unten in den leeren Abstand zu den
+// Nachbarabschnitten, damit er weiter fliegen kann. Mobil ist dafuer kein Platz.
 .share-dot {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: -120px;
+  bottom: -120px;
   left: 50%;
   right: 0;
 

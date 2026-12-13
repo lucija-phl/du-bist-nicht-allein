@@ -21,8 +21,8 @@ const DRIFT = 2;
 /** Grundtempo der Bahn (rad/s): eine grosse Runde dauert etwa 2*PI/0.48 = 13 s */
 const SPEED = 0.48;
 /** wie weit der Punkt wandert (px), hoechstens; auf kleinen Flaechen entsprechend weniger */
-const RANGE_X = 150;
-const RANGE_Y = 100;
+const RANGE_X = 300;
+const RANGE_Y = 220;
 /** Staerke des staendigen Scheins (0..1) und des Aufleuchtens obendrauf */
 const BASE_GLOW = 0.55;
 const FLARE_GLOW = 0.75;
