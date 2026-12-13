@@ -45,14 +45,31 @@
   }
 }
 
-// kleines Impressum am Ende
+// Impressum unter dem Code of Conduct: klappt per Link auf, blendet weich ein
 .impressum {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 480px;
+  animation: imprint-in 300ms ease;
 
-  h3 {
-    font-size: 18px;
+  &[hidden] {
+    display: none;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+@keyframes imprint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .impressum {
+    animation: none;
   }
 }

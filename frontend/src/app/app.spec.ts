@@ -1131,7 +1131,18 @@ describe('App', () => {
   it('should open the code of conduct from "Über uns" (no footer anymore)', async () => {
     const { fixture, el } = await render();
     expect(el.querySelector('footer')).toBeNull();
-    expect(el.querySelector('#impressum')?.textContent).toContain('Impressum');
+    // Impressum: Link unter dem Code of Conduct, klappt nur den Text auf
+    const imprint = Array.from(el.querySelectorAll<HTMLButtonElement>('#code-of-conduct button')).find((b) => b.textContent?.trim() === 'Impressum')!;
+    expect(imprint.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector<HTMLElement>('#impressum')!.hidden).toBe(true);
+    imprint.click();
+    await fixture.whenStable();
+    expect(imprint.getAttribute('aria-expanded')).toBe('true');
+    expect(el.querySelector<HTMLElement>('#impressum')!.hidden).toBe(false);
+    expect(el.querySelector('#impressum')?.textContent).toContain('Studienprojekt an der HTW Berlin');
+    imprint.click();
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLElement>('#impressum')!.hidden).toBe(true);
     Array.from(el.querySelectorAll<HTMLButtonElement>('#about button'))
       .find((b) => b.textContent?.includes('Code of Conduct'))!
       .click();

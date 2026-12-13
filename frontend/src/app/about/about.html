@@ -18,6 +18,25 @@
           Platz. Niemand muss die eigene Erfahrung rechtfertigen.
         </p>
         <button type="button" class="underlined" (click)="showCodeOfConduct.emit()">Ganzen Code of Conduct lesen</button>
+        <!-- Impressum als Link darunter: Klick klappt nur den Text auf -->
+        <button
+          type="button"
+          class="underlined"
+          aria-controls="impressum"
+          [attr.aria-expanded]="imprintOpen()"
+          (click)="imprintOpen.set(!imprintOpen())">
+          Impressum
+        </button>
+        <!-- Angaben in eckigen Klammern sind Platzhalter, bitte vom Team ausfuellen -->
+        <div class="impressum" id="impressum" [hidden]="!imprintOpen()">
+          <p class="small muted">„Du bist nicht allein!“ ist ein Studienprojekt an der HTW Berlin.</p>
+          <p class="small muted">
+            Verantwortlich: [Name der verantwortlichen Person]<br />
+            [Postanschrift]<br />
+            Kontakt: [E-Mail-Adresse]
+          </p>
+          <p class="small muted">Dieses Angebot ersetzt keine Beratung. In akuten Notfällen: 110 (Polizei) oder 112.</p>
+        </div>
       </div>
     </div>
     <div class="column">
@@ -40,17 +59,5 @@
         </p>
       </div>
     </div>
-  </div>
-
-  <!-- Impressum: Angaben in eckigen Klammern sind Platzhalter, bitte vom Team ausfuellen -->
-  <div class="impressum" id="impressum">
-    <h3>Impressum</h3>
-    <p class="small muted">„Du bist nicht allein!“ ist ein Studienprojekt an der HTW Berlin.</p>
-    <p class="small muted">
-      Verantwortlich: [Name der verantwortlichen Person]<br />
-      [Postanschrift]<br />
-      Kontakt: [E-Mail-Adresse]
-    </p>
-    <p class="small muted">Dieses Angebot ersetzt keine Beratung. In akuten Notfällen: 110 (Polizei) oder 112.</p>
   </div>
 </section>
