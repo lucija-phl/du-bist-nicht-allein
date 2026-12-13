@@ -30,26 +30,26 @@ const FLARE_GLOW = 0.75;
 const SEED = 2.7;
 
 /**
- * Staub um den Punkt wie in der Geschichten-Wolke: eine kleine Wolke aus ein paar Klumpen
- * (Gauss-Verteilung, dadurch dicht in der Mitte und ausfransend), feine Quadrate, vorne
- * kraeftiger. Kein Kreisen: jedes Korn zittert nur leicht und treibt sehr langsam.
- * Der Staub folgt dem Punkt locker und haengt bei Kurven nach.
+ * Staub wie in der Geschichten-Wolke: ein paar lockere Klumpen (Gauss-Verteilung), feine
+ * Quadrate, vorne kraeftiger. Er liegt ueber der ganzen Flaeche, durch die der Punkt fliegt,
+ * und bleibt weitgehend an seinem Platz: jedes Korn zittert leicht und treibt sehr langsam,
+ * der Punkt zieht ihn nur ein klein wenig mit.
  */
 /** Anzahl der Staubkoerner */
-const DUST_COUNT = 48;
-/** Groesse der Staubwolke (px): entspricht dem Radius einer Wolke */
-const DUST_RADIUS = 75;
+const DUST_COUNT = 80;
 /** Anzahl der Klumpen, wie "lumps" in der Wolke */
 const DUST_LUMPS = 3;
-/** Staerke der Feder, mit der der Staub dem Punkt folgt (kleiner = haengt mehr nach) */
+/** wie stark der Staub der Bewegung des Punkts folgt (0 = gar nicht, 1 = ganz) */
+const DUST_PULL = 0.12;
+/** Staerke der Feder, mit der jedes Korn zu seinem Platz zurueckkehrt */
 const DUST_FOLLOW = 0.018;
 /** leichtes Zittern wie in der Wolke (px) und sehr langsames Treiben (px) */
 const DUST_JITTER = 1.4;
 const DUST_FLOAT = 5;
 
-/** Ein Staubkorn: fester Platz in der kleinen Wolke, eigenes langsames Treiben */
+/** Ein Staubkorn: fester Platz auf der Flugflaeche, eigenes langsames Treiben */
 interface Dust {
-  /** Platz relativ zum Punkt (px) und Tiefe (-1 hinten .. 1 vorne) */
+  /** Platz relativ zur Flugflaeche (1 = Rand der Flugbahn) und Tiefe (-1 hinten .. 1 vorne) */
   hx: number;
   hy: number;
   depth: number;
@@ -84,8 +84,9 @@ function createDust(): Dust[] {
     // ein Drittel ganz locker verstreut, der Rest um die Klumpen
     const s = l.spread * (Math.random() < 0.35 ? 2.2 : 1.15);
     return {
-      hx: (l.x + gauss() * s) * DUST_RADIUS,
-      hy: (l.y + gauss() * s) * DUST_RADIUS,
+      // Platz relativ zur Flugflaeche (1 = so weit, wie der Punkt hoechstens fliegt)
+      hx: l.x + gauss() * s,
+      hy: l.y + gauss() * s,
       depth: Math.max(-1, Math.min(1, (l.z + gauss() * s) * 2)),
       speed: 0.08 + Math.random() * 0.14,
       seed: Math.random() * Math.PI * 2,
@@ -228,8 +229,7 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const py = 0.7 * Math.sin(a * 0.8 + 2) + 0.3 * Math.sin(a * 1.9 + 0.4);
     const pz = Math.cos(a * 0.9 + 0.6);
 
-    // Rand frei lassen, damit auch der Staub nicht abgeschnitten wird
-    // (der weite Staub darf am Rand abgeschnitten werden)
+    // Rand frei lassen (Staub ganz aussen darf abgeschnitten werden)
     const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 56));
     const rangeY = Math.max(0, Math.min(RANGE_Y, this.height / 2 - 80));
     const x = this.width / 2 + px * rangeX + Math.sin(t * 0.7 + SEED) * drift;
@@ -241,7 +241,7 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const alpha = 0.35 + front * 0.65;
 
     // Staub bewegen; hinter dem Punkt zuerst zeichnen, davor zum Schluss
-    const dust = this.moveDust(x, y, time, dt);
+    const dust = this.moveDust(x, y, rangeX, rangeY, time, dt);
     this.drawDust(ctx, dust, color, front, false);
 
     // staendiger kleiner Schein (hinten nur leicht schwaecher); beim Aufleuchten groesser und heller
@@ -258,15 +258,27 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Staub bewegen: Zielplatz = Punkt + Platz in der kleinen Wolke + sehr langsames Treiben.
-   * Eine weiche Feder zieht jedes Korn dorthin, deshalb haengt es bei Kurven nach.
+   * Staub bewegen: Zielplatz = eigener Platz auf der Flugflaeche + sehr langsames Treiben +
+   * ein kleiner Teil der Bewegung des Punkts. Eine weiche Feder zieht jedes Korn dorthin.
    */
-  private moveDust(x: number, y: number, time: number, dt: number): { d: Dust; depth: number }[] {
+  private moveDust(
+    x: number,
+    y: number,
+    rangeX: number,
+    rangeY: number,
+    time: number,
+    dt: number,
+  ): { d: Dust; depth: number }[] {
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+    // etwas ueber die Flugbahn hinaus, damit auch der Rand der Bahn Staub hat
+    const spreadX = rangeX + 40;
+    const spreadY = rangeY + 40;
     return this.dust.map((d) => {
       const fx = Math.sin(time * d.speed + d.seed) * DUST_FLOAT;
       const fy = Math.cos(time * d.speed * 0.8 + d.seed * 1.7) * DUST_FLOAT;
-      const tx = x + d.hx + fx;
-      const ty = y + d.hy + fy;
+      const tx = cx + d.hx * spreadX + (x - cx) * DUST_PULL + fx;
+      const ty = cy + d.hy * spreadY + (y - cy) * DUST_PULL + fy;
 
       if (!d.placed || this.reducedMotion) {
         // erstes Bild bzw. "reduzierte Bewegung": direkt an den Platz
