@@ -363,6 +363,74 @@ describe('App', () => {
     expect(location.search).toBe('?gruppe=zeitraum');
   });
 
+  it('should step through stories with the arrow keys, show their groups and open one with Enter', async () => {
+    const { fixture, el } = await render();
+    const canvas = el.querySelector<HTMLCanvasElement>('app-story-cloud canvas')!;
+    const key = async (k: string) => {
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      await fixture.whenStable();
+    };
+    const said = () => el.querySelector('app-story-cloud .sr-only[aria-live]')?.textContent?.trim();
+    const tip = () => el.querySelector('app-story-cloud .tip')?.textContent?.trim();
+    expect(canvas.getAttribute('tabindex')).toBe('0');
+
+    // Reihenfolge der Gruppen: zuerst Hatespeech (Geschichte 100, liegt auch in Datenmissbrauch)
+    await key('ArrowRight');
+    expect(said()).toBe('Geschichte 1 von 31, liegt in: Hatespeech, Datenmissbrauch. Enter öffnet sie.');
+    expect(tip()).toBe('Liegt in: Hatespeech · Datenmissbrauch');
+    await key('End');
+    expect(said()).toBe('Geschichte 31 von 31, liegt in: Bildmissbrauch. Enter öffnet sie.');
+    await key('ArrowRight');
+    expect(said()).toContain('Geschichte 1 von 31');
+
+    // Enter oeffnet die Geschichte
+    await key('Enter');
+    expectOne(http, 'GET', '/stories/100').flush({
+      id: 100, text: 'Text', created_on: '2026-11-02', gender: null, age_group: null, perpetrator_relation: null,
+      only_digital: true, ongoing: false, time_since: null, frequency: null, categories: ['Hatespeech', 'Datenmissbrauch'],
+      subcategories: [], platforms: [], help: [],
+    });
+    await fixture.whenStable();
+    expect(el.querySelector('.popup')).not.toBeNull();
+
+    // Esc schliesst das Popup, ein zweites Esc hebt die Hervorhebung auf
+    escape();
+    await popstate();
+    await fixture.whenStable();
+    expect(el.querySelector('.popup')).toBeNull();
+    expect(tip()).toBe('Liegt in: Hatespeech · Datenmissbrauch');
+    escape();
+    await fixture.whenStable();
+    expect(tip()).toBe('');
+  });
+
+  it('should show connections between groups from 5 shared stories on', async () => {
+    const { fixture, el } = await render();
+    const toggle = () => el.querySelector<HTMLInputElement>('.switch input')!;
+    // nach Gewaltform: Hatespeech und Datenmissbrauch teilen nur 1 Geschichte
+    toggle().click();
+    await fixture.whenStable();
+    expect(location.search).toBe('?verbindungen=1');
+    expect(el.querySelector('.grouping-bar .notice')?.textContent?.trim()).toBe(
+      'Keine Gruppen mit mindestens 5 gemeinsamen Geschichten',
+    );
+
+    // nach Plattform: TikTok und Instagram teilen 6 Geschichten
+    radio(el, '.grouping', 'Plattform').click();
+    fixture.detectChanges();
+    const reqs = http.match((r) => r.url.endsWith('/stories/cloud'));
+    reqs.forEach((r, i) => r.flush(i < 2 ? points(range(1, 6)) : i === 2 ? points([7, 8]) : []));
+    await fixture.whenStable();
+    expect(location.search).toBe('?gruppe=plattform&verbindungen=1');
+    const list = Array.from(el.querySelectorAll('ul[aria-label="Verbindungen zwischen Gruppen"] li')).map((l) => l.textContent?.trim());
+    expect(list).toEqual(['TikTok und Instagram: 6 gemeinsame Geschichten']);
+
+    toggle().click();
+    await fixture.whenStable();
+    expect(location.search).toBe('?gruppe=plattform');
+    expect(el.querySelector('ul[aria-label="Verbindungen zwischen Gruppen"]')).toBeNull();
+  });
+
   it('should group by subcategory without extra requests and only show the own subcategories inside a violence type', async () => {
     const { fixture, el } = await render();
     radio(el, '.grouping', 'Unterkategorie').click();

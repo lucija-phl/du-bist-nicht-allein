@@ -60,6 +60,30 @@
           <span class="notice" role="status">Diese Gruppierung konnte gerade nicht geladen werden.</span>
         }
       </fieldset>
+      <!-- Linien zwischen Gruppen mit gemeinsamen Geschichten -->
+      <label class="switch">
+        <input
+          type="checkbox"
+          role="switch"
+          [checked]="connections()"
+          (change)="setConnections($any($event.target).checked)" />
+        <span class="switch-track" aria-hidden="true"></span>
+        Verbindungen zeigen
+      </label>
+      @if (connections()) {
+        <span class="notice">
+          @if (links().length) {
+            Linien ab {{ minShared }} gemeinsamen Geschichten
+          } @else {
+            Keine Gruppen mit mindestens {{ minShared }} gemeinsamen Geschichten
+          }
+        </span>
+        <ul class="sr-only" aria-label="Verbindungen zwischen Gruppen">
+          @for (t of linkTexts(); track t) {
+            <li>{{ t }}</li>
+          }
+        </ul>
+      }
     }
     @if (changed()) {
       <!-- zurueck zur Startansicht (Gewaltform, keine Auswahl) -->
@@ -75,7 +99,17 @@
   class="stage"
   #stage
   [class.empty]="source() === 'live' && !stories().length">
-  <canvas #canvas aria-hidden="true"></canvas>
+  <!-- per Tastatur bedienbar: Pfeiltasten wechseln die Geschichte, Enter oeffnet sie -->
+  <canvas
+    #canvas
+    tabindex="0"
+    role="application"
+    aria-label="Geschichten-Wolke. Mit den Pfeiltasten von Geschichte zu Geschichte, Enter öffnet die Geschichte."
+    (keydown)="onCloudKey($event)"
+    (blur)="onCloudBlur()"></canvas>
+
+  <!-- zeigt, in welchen Gruppen eine Geschichte liegt (Screenreader hoeren es ueber die Ansage) -->
+  <div #tipBox class="tip" aria-hidden="true" [class.shown]="tip()">{{ tip() }}</div>
 
   @for (c of shownClusters(); track c.key) {
     <button
