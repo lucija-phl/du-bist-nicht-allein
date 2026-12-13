@@ -151,7 +151,7 @@ describe('App', () => {
 
   it('should walk through the share dialog and submit the story', async () => {
     const { fixture, el } = await render();
-    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
+    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button:not(.outline)')!;
     const step = async () => {
       next().click();
       await fixture.whenStable();
@@ -256,8 +256,45 @@ describe('App', () => {
     stepButtons()[2].click();
     expectOne(http, 'GET', '/help-offers').flush(HELP_OFFERS);
     await fixture.whenStable();
-    expect(el.querySelector('.step-title')?.textContent).toBe('Hilfsangebote und Absenden');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Nochmal lesen und absenden');
     expect(el.querySelector('.offers')?.textContent).toContain('HateAid');
+
+    // Uebersicht zeigt Text und Antworten
+    const summary = () => el.querySelector('.step')!.textContent!;
+    expect(summary()).toContain(replaced);
+    expect(summary()).toContain('weiblich');
+    expect(summary()).toContain('TikTok, Instagram, Snapchat');
+    expect(summary()).toContain('Dauert noch an');
+    expect(summary()).toContain('Cyberstalking & Überwachung');
+
+    // "Ändern" fuehrt zur Frage, "Zur Übersicht" direkt zurueck
+    el.querySelector<HTMLButtonElement>('[aria-label="Über dich ändern"]')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.step-title')?.textContent).toBe('Über dich');
+    pill('weiblich').click(); // Auswahl aufheben
+    await fixture.whenStable();
+    const toReview = () =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.dialog-actions button')).find((b) => b.textContent?.includes('Zur Übersicht'))!;
+    toReview().click();
+    expectOne(http, 'GET', '/help-offers').flush(HELP_OFFERS);
+    await fixture.whenStable();
+    expect(el.querySelector('.step-title')?.textContent).toBe('Nochmal lesen und absenden');
+    expect(summary()).not.toContain('weiblich');
+
+    // Geschichte aendern: Bearbeiten ist sofort offen, zur Uebersicht erst nach erneuter Pruefung
+    el.querySelector<HTMLButtonElement>('[aria-label="Geschichte ändern"]')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLTextAreaElement>('.text-field')?.value).toBe(replaced);
+    expect(toReview().disabled).toBe(true);
+    expect(next().textContent).toContain('Erneut prüfen');
+    await step();
+    expectOne(http, 'POST', '/stories/check').flush({ findings: [], warnings: [], suggested_categories: [], ner_available: true });
+    await fixture.whenStable();
+    expect(toReview().disabled).toBe(false);
+    toReview().click();
+    expectOne(http, 'GET', '/help-offers').flush(HELP_OFFERS);
+    await fixture.whenStable();
+    expect(el.querySelector('.step-title')?.textContent).toBe('Nochmal lesen und absenden');
 
     // Absenden
     expect(next().textContent).toContain('Absenden');
@@ -266,7 +303,7 @@ describe('App', () => {
     expect(create.request.body).toEqual(
       expect.objectContaining({
         text: replaced,
-        gender_id: 3,
+        gender_id: null,
         ongoing: true,
         time_since_id: null,
         category_ids: [categoryId('Cyberstalking & Überwachung')],
@@ -282,7 +319,7 @@ describe('App', () => {
 
   it('should show a server error in the dialog and keep the text', async () => {
     const { fixture, el } = await render();
-    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
+    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button:not(.outline)')!;
     await openDialog(fixture, el);
     el.querySelector<HTMLInputElement>('.consent input')!.click();
     await fixture.whenStable();
@@ -302,7 +339,7 @@ describe('App', () => {
 
   it('should let the person edit the text on the check page and check it again', async () => {
     const { fixture, el } = await render();
-    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
+    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button:not(.outline)')!;
     const questions = () => el.querySelectorAll<HTMLButtonElement>('.stepper button')[1];
     await openDialog(fixture, el);
     el.querySelector<HTMLInputElement>('.consent input')!.click();
@@ -377,7 +414,7 @@ describe('App', () => {
 
   it('should show the code of conduct on top of the share dialog and tick consent', async () => {
     const { fixture, el } = await render();
-    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
+    const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button:not(.outline)')!;
 
     await openDialog(fixture, el);
     el.querySelector<HTMLButtonElement>('.consent .underlined')!.click();

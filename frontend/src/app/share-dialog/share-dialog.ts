@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, switchMap, tap } from 'rxjs';
 import { categoryColor } from '../story-data';
 import { EXIT_URL } from '../page';
-import { Api, CheckResult, Finding, HelpOffer, Options, StoryCreated } from '../api';
+import { Api, CheckResult, Finding, HelpOffer, Option, Options, StoryCreated } from '../api';
 
 /** Grenzen wie im Backend */
 const MIN_CHARS = 20;
@@ -23,6 +23,16 @@ interface Segment {
  * Die Leiste oben fasst die Schritte zu drei Abschnitten zusammen; jeder erreichbare Abschnitt
  * kann direkt angesprungen werden.
  */
+/** Anzeige, wenn eine Frage nicht beantwortet wurde */
+const NONE = 'keine Angabe';
+
+/** Block der Uebersicht vor dem Absenden; step = Schritt zum Aendern */
+interface SummaryBlock {
+  title: string;
+  step: number;
+  rows: { label: string; value: string }[];
+}
+
 /** Abschnitt der Leiste: umfasst die Schritte first bis last */
 interface Section {
   name: string;
@@ -103,6 +113,8 @@ export class ShareDialog {
 
   // ---------- Schritt 9 + Ende ----------
   protected readonly helpOffers = signal<HelpOffer[]>([]);
+  /** Uebersicht schon einmal erreicht: dann fuehrt "Zur Übersicht" von jedem Schritt direkt zurueck */
+  protected readonly reviewSeen = signal(false);
   protected readonly result = signal<StoryCreated | null>(null);
   protected readonly copied = signal(false);
 
@@ -142,6 +154,61 @@ export class ShareDialog {
     }
     if (pos < text.length) parts.push({ text: text.slice(pos) });
     return parts;
+  });
+
+  /** Alle Angaben zum Nachlesen vor dem Absenden */
+  protected readonly summary = computed<SummaryBlock[]>(() => {
+    const o = this.options();
+    const name = (list: Option[] | undefined, id: number | null) =>
+      (id !== null && list?.find((x) => x.id === id)?.name) || NONE;
+    const names = (list: Option[] | undefined, ids: Iterable<number>) =>
+      [...ids].map((id) => name(list, id)).join(', ') || NONE;
+    const help = Object.entries(this.help())
+      .map(([source, rating]) => `${name(o?.help_sources, Number(source))}: ${name(o?.help_ratings, rating)}`)
+      .join(' · ');
+    const custom = this.customCategory().trim();
+    const categories = [
+      ...[...this.selectedCategories()].map((id) => name(o?.categories, id)),
+      ...(custom ? [`${custom} (eigene)`] : []),
+    ];
+    return [
+      {
+        title: 'Über dich',
+        step: 4,
+        rows: [
+          { label: 'Geschlecht', value: name(o?.genders, this.genderId()) },
+          { label: 'Alter', value: name(o?.age_groups, this.ageGroupId()) },
+        ],
+      },
+      {
+        title: 'Was passiert ist',
+        step: 5,
+        rows: [
+          {
+            label: 'Nur digital?',
+            value: this.onlyDigital() === null ? NONE : this.onlyDigital() ? 'Ja' : 'Nein, auch analog',
+          },
+          { label: 'Plattformen', value: names(o?.platforms, this.platformIds()) },
+          { label: 'Täter*innen', value: name(o?.perpetrator_relations, this.relationId()) },
+        ],
+      },
+      {
+        title: 'Wann und wie oft',
+        step: 6,
+        rows: [
+          {
+            label: 'Zeitraum',
+            value: this.ongoing() === null ? NONE : this.ongoing() ? 'Dauert noch an' : 'Liegt in der Vergangenheit',
+          },
+          ...(this.ongoing() === false
+            ? [{ label: 'Wie lange her', value: name(o?.time_since, this.timeSinceId()) }]
+            : []),
+          { label: 'Häufigkeit', value: name(o?.frequencies, this.frequencyId()) },
+        ],
+      },
+      { title: 'Hilfe, die du genutzt hast', step: 7, rows: [{ label: 'Hilfe', value: help || NONE }] },
+      { title: 'Kategorie', step: 8, rows: [{ label: 'Kategorie', value: categories.join(', ') || NONE }] },
+    ];
   });
 
   /** Anzahl gewaehlter Kategorien inkl. eigener (max. 3) */
@@ -200,6 +267,7 @@ export class ShareDialog {
     this.customWarning.set(null);
     this.customWarnedFor = null;
     this.helpOffers.set([]);
+    this.reviewSeen.set(false);
     this.result.set(null);
     this.copied.set(false);
   }
@@ -254,6 +322,18 @@ export class ShareDialog {
     } else {
       this.step.set(n);
     }
+  }
+
+  /** Aus der Uebersicht zu einem Schritt springen; beim Text gleich das Bearbeiten oeffnen */
+  protected editFromSummary(n: number): void {
+    this.error.set(null);
+    this.step.set(n);
+    if (n === 3) this.editText();
+  }
+
+  /** "Zur Übersicht": direkt zurueck zum Absenden */
+  protected toReview(): void {
+    this.goTo(9);
   }
 
   protected next(): void {
@@ -431,6 +511,7 @@ export class ShareDialog {
     // ohne passende Kategorie liefert das Backend alle Angebote
     this.request(this.api.helpOffers([...this.selectedCategories()]), (offers) => {
       this.helpOffers.set(offers);
+      this.reviewSeen.set(true);
       this.step.set(9);
     });
   }

@@ -394,18 +394,45 @@
           }
           @case (9) {
             <div class="step">
-              <h3 class="step-title">Hilfsangebote und Absenden</h3>
-              <p class="lead muted">Diese Stellen unterstützen bei dem, was du erlebt hast. Du kannst sie jederzeit kontaktieren.</p>
-              <ul class="list offers">
-                @for (o of helpOffers(); track o.id) {
-                  <li>
-                    <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.name }} ↗</a>
-                    @if (o.description) {
-                      <span class="small muted">{{ o.description }}</span>
+              <h3 class="step-title">Nochmal lesen und absenden</h3>
+              <p class="lead muted">Lies in Ruhe nochmal durch. Mit „Ändern“ kommst du zur passenden Stelle und über „Zur Übersicht“ wieder hierher.</p>
+              <section class="summary-block" aria-labelledby="summary-story">
+                <div class="summary-head">
+                  <h4 id="summary-story">Deine Geschichte</h4>
+                  <button type="button" class="underlined" aria-label="Geschichte ändern" (click)="editFromSummary(3)">Ändern</button>
+                </div>
+                <p class="checked-text">{{ story() }}</p>
+              </section>
+              @for (b of summary(); track b.step) {
+                <section class="summary-block" [attr.aria-labelledby]="'summary-' + b.step">
+                  <div class="summary-head">
+                    <h4 [id]="'summary-' + b.step">{{ b.title }}</h4>
+                    <button type="button" class="underlined" [attr.aria-label]="b.title + ' ändern'" (click)="editFromSummary(b.step)">Ändern</button>
+                  </div>
+                  <dl class="summary-rows">
+                    @for (r of b.rows; track r.label) {
+                      <div>
+                        <dt class="muted">{{ r.label }}</dt>
+                        <dd [class.muted]="r.value === 'keine Angabe'">{{ r.value }}</dd>
+                      </div>
                     }
-                  </li>
-                }
-              </ul>
+                  </dl>
+                </section>
+              }
+              <div class="group">
+                <p class="label">Hilfsangebote</p>
+                <p class="small muted">Diese Stellen unterstützen bei dem, was du erlebt hast. Du kannst sie jederzeit kontaktieren.</p>
+                <ul class="list offers">
+                  @for (o of helpOffers(); track o.id) {
+                    <li>
+                      <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.name }} ↗</a>
+                      @if (o.description) {
+                        <span class="small muted">{{ o.description }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
               <p class="small muted">
                 Mit „Absenden“ wird deine Geschichte sofort anonym veröffentlicht. Danach bekommst du einen Lösch-Code.
               </p>
@@ -436,6 +463,9 @@
         } @else {
           @if (step() > 1) {
             <button type="button" class="text-link" [disabled]="busy()" (click)="back()">Zurück</button>
+          }
+          @if (reviewSeen() && step() < 9) {
+            <button type="button" class="button outline" [disabled]="busy() || !reachable(9)" [attr.title]="reachable(9) ? null : 'Erst den Text erneut prüfen'" (click)="toReview()">Zur Übersicht</button>
           }
           <button type="button" class="button" [disabled]="!canContinue()" (click)="next()">
             {{ busy() ? 'Bitte warten …' : nextLabel() }}
