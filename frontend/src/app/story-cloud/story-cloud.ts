@@ -684,10 +684,12 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
 
   /** Ebene 2 fuer ein Cluster oeffnen (neuer Eintrag im Verlauf, damit Zurueck funktioniert) */
   private openCluster(c: Cluster): void {
+    // schon auf Ebene 2 (z. B. Wechsel ueber die Legende): Eintrag ersetzen, damit Zurueck zur Uebersicht fuehrt
+    const push = !this.selection();
     this.selection.set(c.key);
     this.group2.set('keine');
     this.highlight.set(null);
-    this.writeUrl(true);
+    this.writeUrl(push);
     this.announce(`${this.dimLabel(this.group1())}: ${this.crumbText(c)}.`);
     setTimeout(() => this.crumbBackRef?.nativeElement.focus());
   }
@@ -797,6 +799,22 @@ export class StoryCloud implements AfterViewInit, OnDestroy {
     this.selected.set(null);
     this.group1.set('gewaltform');
     this.openCluster(c);
+  }
+
+  /** true = diese Gewaltform ist gerade geoeffnet (Ebene 2) */
+  protected legendOpen(category: string): boolean {
+    return this.group1() === 'gewaltform' && this.selection() === categoryKey(category);
+  }
+
+  /** Legenden-Eintrag klickbar, wenn es Geschichten dazu gibt oder er gerade offen ist */
+  protected legendClickable(category: string): boolean {
+    return this.legendOpen(category) || this.canShowCategory(category);
+  }
+
+  /** Klick in der Legende: Gewaltform oeffnen, bei der offenen zurueck zur Uebersicht */
+  protected legendClicked(category: string): void {
+    if (this.legendOpen(category)) this.backToOverview();
+    else this.showCategory(category);
   }
 
   protected onEscape(): void {

@@ -149,10 +149,18 @@
   </div>
 }
 
-<ul class="legend" aria-label="Farbcode">
+<ul class="legend" aria-label="Farbcode, wähle eine Gewaltform">
   @for (c of categories; track c.name) {
     <li [class.active]="legendState(c.name) === 'active'" [class.dimmed]="legendState(c.name) === 'dimmed'">
-      <span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}
+      <!-- Klick oeffnet die Gewaltform wie ein Klick auf ihr Cluster, ein zweiter Klick fuehrt zurueck -->
+      <button
+        type="button"
+        class="legend-item"
+        [disabled]="!legendClickable(c.name)"
+        [attr.aria-pressed]="legendOpen(c.name)"
+        (click)="legendClicked(c.name)">
+        <span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}
+      </button>
     </li>
   }
 </ul>

@@ -274,6 +274,28 @@ describe('App', () => {
     expect(location.search).toBe('?gruppe=alter');
   });
 
+  it('should open a violence type from the legend and go back with a second click', async () => {
+    const { fixture, el } = await render();
+    const item = (name: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.legend .legend-item')).find((b) => b.textContent?.includes(name))!;
+    // ohne Geschichten nicht klickbar
+    expect(item('Cybermobbing').disabled).toBe(true);
+    item('Datenmissbrauch').click();
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs .current')?.textContent).toBe('Gewaltform: Datenmissbrauch');
+    expect(item('Datenmissbrauch').getAttribute('aria-pressed')).toBe('true');
+    // auch aus einer anderen Gewaltform heraus direkt wechseln
+    item('Bildmissbrauch').click();
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs .current')?.textContent).toBe('Gewaltform: Bildmissbrauch');
+    // zweiter Klick: zurueck zu allen Geschichten
+    item('Bildmissbrauch').click();
+    await popstate();
+    await fixture.whenStable();
+    expect(el.querySelector('.crumbs')).toBeNull();
+    expect(item('Bildmissbrauch').getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('should group by subcategory without extra requests and only show the own subcategories inside a violence type', async () => {
     const { fixture, el } = await render();
     radio(el, '.grouping', 'Unterkategorie').click();

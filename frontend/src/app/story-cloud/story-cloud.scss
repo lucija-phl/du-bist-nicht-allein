@@ -391,6 +391,36 @@ canvas {
 .legend li {
   transition: opacity 200ms ease;
 
+  // Eintrag als Knopf, sieht aus wie Text; Unterstrich zeigt, dass er klickbar ist
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+
   &.active {
     color: var(--text);
     font-weight: 500;
