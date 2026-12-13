@@ -5,29 +5,25 @@
       <div class="dialog-title-row">
         <div class="dialog-title">
           <h2 id="dialog-title">Geschichte teilen</h2>
-          @if (!result()) {
-            <p class="muted">Schritt {{ step() }} von {{ steps }}<span class="current-step-name"> · {{ stepNames[step() - 1] }}</span></p>
-          }
         </div>
         <button type="button" class="close" aria-label="Dialog schließen" (click)="close()">×</button>
       </div>
       @if (result()) {
         <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
       } @else {
-        <nav class="stepper" aria-label="Schritte">
+        <nav class="stepper" aria-label="Abschnitte">
           <ol>
-            @for (name of stepNames; track $index) {
-              @let n = $index + 1;
-              <li [class.current]="step() === n" [class.done]="n < step()">
+            @for (s of sections; track s.name) {
+              @let current = step() >= s.first && step() <= s.last;
+              <li [class.current]="current">
+                <span class="bar" aria-hidden="true"><span [style.width.%]="sectionProgress(s) * 100"></span></span>
                 <button
                   type="button"
-                  [disabled]="busy() || !reachable(n)"
-                  [attr.aria-current]="step() === n ? 'step' : null"
-                  [attr.aria-label]="'Schritt ' + n + ': ' + name"
-                  [attr.title]="reachable(n) ? name : name + ' (noch nicht möglich)'"
-                  (click)="goTo(n)">
-                  <span class="step-number" aria-hidden="true">{{ n }}</span>
-                  <span class="step-name" aria-hidden="true">{{ name }}</span>
+                  [disabled]="busy() || !reachable(s.first)"
+                  [attr.aria-current]="current ? 'step' : null"
+                  [attr.title]="reachable(s.first) ? null : 'Noch nicht möglich'"
+                  (click)="goTo(s.first)">
+                  {{ s.name }}
                 </button>
               </li>
             }

@@ -167,12 +167,13 @@ describe('App', () => {
     el.querySelector<HTMLInputElement>('.consent input')!.click();
     await fixture.whenStable();
     await step();
-    expect(el.textContent).toContain('Schritt 2 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Erzählen');
     expect(next().disabled).toBe(true);
     // Schrittleiste: alle Schritte sichtbar, spaetere noch gesperrt
     const stepButtons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.stepper button'));
-    expect(stepButtons().length).toBe(9);
-    expect(stepButtons()[3].disabled).toBe(true);
+    expect(stepButtons().map((b) => b.textContent?.trim())).toEqual(['Erzählen', 'Weitere Fragen', 'Hilfsangebote & Absenden']);
+    expect(stepButtons()[1].disabled).toBe(true);
+    expect(el.querySelector('.dialog-title')?.textContent).not.toContain('Schritt');
 
     // Text eingeben, dann pruefen
     const text = 'Seit Wochen schreibt mir Thomas auf Instagram und weiß, wo ich wohne.';
@@ -189,10 +190,10 @@ describe('App', () => {
       ner_available: true,
     });
     await fixture.whenStable();
-    expect(el.textContent).toContain('Schritt 3 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Prüfen und Anonymisieren');
     expect(el.querySelector('.checked-text mark')?.textContent).toBe('Thomas');
     // mit offenen Funden geht es noch nicht zu den Fragen
-    expect(stepButtons()[3].disabled).toBe(true);
+    expect(stepButtons()[1].disabled).toBe(true);
 
     // markierte Stellen ersetzen lassen
     expect(next().textContent).toContain('Markierte Stellen ersetzen');
@@ -209,21 +210,21 @@ describe('App', () => {
     await fixture.whenStable();
     expect(el.querySelector('.checked-text')?.textContent).toContain('[PERSON]');
     expect(next().textContent).toContain('Weiter');
-    expect(stepButtons()[3].disabled).toBe(false);
+    expect(stepButtons()[1].disabled).toBe(false);
     await step();
-    expect(el.textContent).toContain('Schritt 4 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Über dich');
 
     // Ueber dich
     pill('weiblich').click();
     await step();
-    expect(el.textContent).toContain('Schritt 5 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Was passiert ist');
 
     // Was passiert ist: max. 3 Plattformen
     for (const p of ['TikTok', 'Instagram', 'Snapchat']) pill(p).click();
     await fixture.whenStable();
     expect(pill('WhatsApp').disabled).toBe(true);
     await step();
-    expect(el.textContent).toContain('Schritt 6 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Wann und wie oft');
 
     // Wann und wie oft: "wie lange her" nur bei Vergangenheit
     pill('Liegt in der Vergangenheit').click();
@@ -233,29 +234,29 @@ describe('App', () => {
     await fixture.whenStable();
     expect(pill('<1 Monat')).toBeUndefined();
     await step();
-    expect(el.textContent).toContain('Schritt 7 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Hilfe, die du genutzt hast');
 
     // genutzte Hilfe
     el.querySelectorAll<HTMLButtonElement>('.help-row')[1].querySelectorAll<HTMLButtonElement>('.pill')[1].click();
     await step();
-    expect(el.textContent).toContain('Schritt 8 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Kategorie');
 
     // Kategorien: Vorschlag waehlen, Glossar ist da
     el.querySelector<HTMLButtonElement>('.pill.suggestion')!.click();
     await fixture.whenStable();
     expect(el.querySelector('.preview-text')?.textContent).toContain('Erklärung zu Cyberstalking & Überwachung');
 
-    // ueber die Schrittleiste zurueck zu "Über dich": Antwort ist noch da
-    stepButtons()[3].click();
+    // ueber die Leiste zurueck zu "Weitere Fragen" (beginnt mit "Über dich"): Antwort ist noch da
+    stepButtons()[1].click();
     await fixture.whenStable();
-    expect(el.textContent).toContain('Schritt 4 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Über dich');
     expect(pill('weiblich').getAttribute('aria-pressed')).toBe('true');
 
-    // direkt zum letzten Schritt springen
-    stepButtons()[8].click();
+    // direkt zum letzten Abschnitt springen
+    stepButtons()[2].click();
     expectOne(http, 'GET', '/help-offers').flush(HELP_OFFERS);
     await fixture.whenStable();
-    expect(el.textContent).toContain('Schritt 9 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Hilfsangebote und Absenden');
     expect(el.querySelector('.offers')?.textContent).toContain('HateAid');
 
     // Absenden
@@ -295,14 +296,14 @@ describe('App', () => {
     expectOne(http, 'POST', '/stories/check').error(new ProgressEvent('error'));
     await fixture.whenStable();
     expect(el.querySelector('.dialog-error')?.textContent).toContain('Keine Verbindung zum Server');
-    expect(el.textContent).toContain('Schritt 2 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Erzählen');
     expect(el.querySelector<HTMLTextAreaElement>('.text-field')!.value).toBe('Eine Geschichte, die lang genug ist.');
   });
 
   it('should let the person edit the text on the check page and check it again', async () => {
     const { fixture, el } = await render();
     const next = () => el.querySelector<HTMLButtonElement>('.dialog-actions .button')!;
-    const fourth = () => el.querySelectorAll<HTMLButtonElement>('.stepper button')[3];
+    const questions = () => el.querySelectorAll<HTMLButtonElement>('.stepper button')[1];
     await openDialog(fixture, el);
     el.querySelector<HTMLInputElement>('.consent input')!.click();
     await fixture.whenStable();
@@ -325,14 +326,14 @@ describe('App', () => {
       .find((b) => b.textContent?.includes('Text selbst ändern'))!
       .click();
     await fixture.whenStable();
-    expect(el.textContent).toContain('Schritt 3 von 9');
+    expect(el.querySelector('.step-title')?.textContent).toBe('Prüfen und Anonymisieren');
     const edit = el.querySelector<HTMLTextAreaElement>('.text-field')!;
     expect(edit.value).toBe(text);
     edit.value = 'Seit Wochen schreibt mir jemand auf Instagram.';
     edit.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(next().textContent).toContain('Erneut prüfen');
-    expect(fourth().disabled).toBe(true);
+    expect(questions().disabled).toBe(true);
 
     next().click();
     const check = expectOne(http, 'POST', '/stories/check');
@@ -341,7 +342,7 @@ describe('App', () => {
     await fixture.whenStable();
     expect(el.querySelector('.checked-text')?.textContent).toContain('jemand');
     expect(next().textContent).toContain('Weiter');
-    expect(fourth().disabled).toBe(false);
+    expect(questions().disabled).toBe(false);
   });
 
   it('should delete a story with the delete code after asking once', async () => {

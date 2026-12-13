@@ -20,18 +20,20 @@ interface Segment {
 /**
  * "Geschichte teilen" in neun Schritten, angebunden ans Backend:
  * 1 Einverstaendnis, 2 Erzaehlen, 3 Pruefen/Anonymisieren, 4-7 Fragen, 8 Kategorien, 9 Hilfsangebote & Absenden.
- * Die Schrittleiste zeigt alle Schritte; jeder erreichbare Schritt kann direkt angesprungen werden.
+ * Die Leiste oben fasst die Schritte zu drei Abschnitten zusammen; jeder erreichbare Abschnitt
+ * kann direkt angesprungen werden.
  */
-const STEP_NAMES = [
-  'Start',
-  'Erzählen',
-  'Prüfen',
-  'Über dich',
-  'Was passiert ist',
-  'Wann und wie oft',
-  'Hilfe genutzt',
-  'Kategorie',
-  'Absenden',
+/** Abschnitt der Leiste: umfasst die Schritte first bis last */
+interface Section {
+  name: string;
+  first: number;
+  last: number;
+}
+
+const SECTIONS: Section[] = [
+  { name: 'Erzählen', first: 1, last: 3 },
+  { name: 'Weitere Fragen', first: 4, last: 8 },
+  { name: 'Hilfsangebote & Absenden', first: 9, last: 9 },
 ];
 
 @Component({
@@ -51,8 +53,7 @@ export class ShareDialog {
   private readonly api = inject(Api);
 
   protected readonly exitUrl = EXIT_URL;
-  protected readonly stepNames = STEP_NAMES;
-  protected readonly steps = STEP_NAMES.length;
+  protected readonly sections = SECTIONS;
   protected readonly minChars = MIN_CHARS;
   protected readonly maxChars = 5000;
   protected readonly maxCategories = MAX_CATEGORIES;
@@ -232,7 +233,15 @@ export class ShareDialog {
     return this.textClean();
   }
 
-  /** Direkt zu einem Schritt wechseln (Schrittleiste) */
+  /** Wie weit ein Abschnitt erledigt ist, von 0 bis 1 (fuer den Strich in der Leiste) */
+  protected sectionProgress(s: Section): number {
+    const step = this.step();
+    if (step > s.last) return 1;
+    if (step < s.first) return 0;
+    return (step - s.first + 1) / (s.last - s.first + 1);
+  }
+
+  /** Direkt zu einem Schritt wechseln (Leiste: Anfang eines Abschnitts) */
   protected goTo(n: number): void {
     if (this.busy() || n === this.step() || !this.reachable(n)) return;
     this.error.set(null);
