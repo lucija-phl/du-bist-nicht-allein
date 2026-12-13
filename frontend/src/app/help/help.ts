@@ -2,14 +2,13 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { forkJoin, map, of, switchMap } from 'rxjs';
 import { categoryColor } from '../story-data';
 import { Api, HelpOffer } from '../api';
+import { OfferCard as OfferCardComponent, domain } from './offer-card/offer-card';
 
 /** Ein Hilfsangebot mit den Hauptkategorien, bei denen es hilft */
 interface OfferCard extends HelpOffer {
   categories: string[];
   /** hilft bei allen Formen digitaler Gewalt (allgemeines Angebot) */
   forAll: boolean;
-  /** Adresse ohne https:// und www., z. B. "hateaid.org" */
-  domain: string;
 }
 
 /** 04 Hilfe: Notrufnummern und Beratungsangebote als Karten */
@@ -17,6 +16,7 @@ interface OfferCard extends HelpOffer {
   selector: 'app-help',
   templateUrl: './help.html',
   styleUrl: './help.scss',
+  imports: [OfferCardComponent],
 })
 export class Help {
   readonly light = input(false);
@@ -77,7 +77,6 @@ export class Help {
               ...o,
               categories: perCategory.filter((p) => p.offers.some((x) => x.id === o.id)).map((p) => p.category),
               forAll: perCategory.every((p) => p.offers.some((x) => x.id === o.id)),
-              domain: domain(o.url),
             })),
           );
         },
@@ -104,11 +103,4 @@ export class Help {
   }
 }
 
-/** "https://www.hateaid.org/betroffenenberatung/" -> "hateaid.org" */
-export function domain(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-}
+export { domain };

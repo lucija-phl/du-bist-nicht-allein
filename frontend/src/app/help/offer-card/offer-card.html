@@ -1,0 +1,31 @@
+<!-- Kopf zum Auf- und Zuklappen; aufgeklappt: Kategorien, Beschreibung, Link -->
+<button
+  type="button"
+  class="offer-toggle"
+  [attr.aria-expanded]="expanded()"
+  [attr.aria-controls]="'offer-' + offer().id"
+  (click)="expanded.set(!expanded())">
+  <span class="offer-name">{{ offer().name }}</span>
+  <span class="chevron" aria-hidden="true"></span>
+</button>
+@if (expanded()) {
+  <div class="offer-body" [id]="'offer-' + offer().id">
+    @if (forAll() || categories().length || offer().audience) {
+      <span class="offer-tags">
+        <span class="visually-hidden">Hilft bei:</span>
+        @if (forAll()) {
+          <span class="offer-tag">Bei allen Formen digitaler Gewalt</span>
+        } @else {
+          @for (c of categories(); track c) {
+            <span class="offer-tag" [style.--tag-color]="color(c)">{{ c }}</span>
+          }
+        }
+        @if (offer().audience) {
+          <span class="offer-tag">Für {{ offer().audience }}</span>
+        }
+      </span>
+    }
+    <p class="offer-text">{{ offer().description }}</p>
+    <a class="offer-link" [href]="offer().url" target="_blank" rel="noopener noreferrer">{{ domain() }} ↗</a>
+  </div>
+}

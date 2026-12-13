@@ -999,6 +999,12 @@ describe('App', () => {
     await step();
     expect(el.querySelector('.step-title')?.textContent).toBe('Hilfsangebote');
     expect(el.querySelector('.offers')?.textContent).toContain('HateAid');
+    // dieselben Karten wie auf der Hilfe-Seite, zugeklappt
+    const card = el.querySelector('.offers .offer-toggle') as HTMLButtonElement;
+    expect(card.getAttribute('aria-expanded')).toBe('false');
+    card.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.offers .offer-link')?.getAttribute('href')).toBe('https://hateaid.org');
     expect(el.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe('Hilfsangebote');
     Array.from(el.querySelectorAll<HTMLButtonElement>('.dialog-actions button'))
       .find((b) => b.textContent?.includes('Zurück zum Lösch-Code'))!

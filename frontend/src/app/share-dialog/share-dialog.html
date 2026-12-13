@@ -23,7 +23,7 @@
         @case (8) { <app-step-category [light]="light()" /> }
         @case (9) { <app-step-review /> }
         @case (10) { <app-step-thanks /> }
-        @case (11) { <app-step-help-offers /> }
+        @case (11) { <app-step-help-offers [light]="light()" /> }
       }
       @if (form.error(); as e) {
         <p class="error dialog-error" role="alert">{{ e }}</p>

@@ -1,0 +1,132 @@
+// Karte im Stil der Glossar-Karte neben der Wolke: feine Rahmenlinie, runde Ecken,
+// Seitenhintergrund, Unterpunkte als Pills in Kategoriefarbe, Text in --text-muted
+// Host-Element ist das <li> der Liste
+:host {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-background) 85%, transparent);
+  color: var(--text);
+}
+
+// Kopf: ganze Breite klickbar, Name links, Pfeil rechts
+.offer-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  // alle zugeklappten Karten gleich hoch: Platz fuer einen zweizeiligen Namen
+  height: 68px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 16px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover .offer-name {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+}
+
+.chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: 45deg;
+  transition: rotate 0.2s ease;
+
+  :host(.open) & {
+    margin-top: 4px;
+    rotate: 225deg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+// aufgeklappt immer gleich hoch (wie die Glossar-Karte); sehr langer Text scrollt in der Karte
+.offer-body {
+  display: flex;
+  flex-direction: column;
+  height: 300px;
+  padding: 0 20px 8px;
+}
+
+// hoechstens 2 Zeilen, damit alle Koepfe gleich hoch sind
+.offer-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.offer-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+// wie die Unterkategorie-Pills im Glossar: in der Kategoriefarbe umrandet, hier nur Anzeige
+.offer-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--tag-color, var(--text-muted));
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.offer-text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.offer-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

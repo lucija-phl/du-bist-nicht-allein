@@ -40,39 +40,14 @@
     }
     <ul class="offer-grid">
       @for (o of visible(); track o.id) {
-        <li class="offer-card" [class.open]="expanded().has(o.id)">
-          <!-- Kopf zum Auf- und Zuklappen; aufgeklappt: Beschreibung, Kategorien, Link -->
-          <button
-            type="button"
-            class="offer-toggle"
-            [attr.aria-expanded]="expanded().has(o.id)"
-            [attr.aria-controls]="'offer-' + o.id"
-            (click)="toggle(o.id)">
-            <span class="offer-name">{{ o.name }}</span>
-            <span class="chevron" aria-hidden="true"></span>
-          </button>
-          @if (expanded().has(o.id)) {
-            <div class="offer-body" [id]="'offer-' + o.id">
-              @if (o.categories.length || o.audience) {
-                <span class="offer-tags">
-                  <span class="visually-hidden">Hilft bei:</span>
-                  @if (o.forAll) {
-                    <span class="offer-tag">Bei allen Formen digitaler Gewalt</span>
-                  } @else {
-                    @for (c of o.categories; track c) {
-                      <span class="offer-tag" [style.--tag-color]="color(c)">{{ c }}</span>
-                    }
-                  }
-                  @if (o.audience) {
-                    <span class="offer-tag">Für {{ o.audience }}</span>
-                  }
-                </span>
-              }
-              <p class="offer-text">{{ o.description }}</p>
-              <a class="offer-link" [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.domain }} ↗</a>
-            </div>
-          }
-        </li>
+        <li
+          app-offer-card
+          [offer]="o"
+          [categories]="o.categories"
+          [forAll]="o.forAll"
+          [light]="light()"
+          [expanded]="expanded().has(o.id)"
+          (expandedChange)="toggle(o.id)"></li>
       }
     </ul>
   </div>

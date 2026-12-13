@@ -4,14 +4,10 @@
     Diese Stellen unterstützen bei dem, was du erlebt hast. Du kannst sie jederzeit kontaktieren, auch
     anonym.
   </p>
-  <ul class="list offers">
+  <!-- dieselben Karten wie auf der Hilfe-Seite, zugeklappt; die Liste scrollt in sich -->
+  <ul class="offers">
     @for (o of form.result()?.help_offers ?? []; track o.id) {
-      <li>
-        <a [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.name }} ↗</a>
-        @if (o.description) {
-          <span class="small muted">{{ o.description }}</span>
-        }
-      </li>
+      <li app-offer-card [offer]="o" [light]="light()"></li>
     } @empty {
       <li class="muted">Gerade können keine Hilfsangebote angezeigt werden.</li>
     }
