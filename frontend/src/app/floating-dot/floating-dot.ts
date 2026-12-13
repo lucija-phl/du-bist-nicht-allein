@@ -30,37 +30,34 @@ const FLARE_GLOW = 0.75;
 const SEED = 2.7;
 
 /**
- * Staub um den Punkt: ungleichmaessig verteilt (ein paar Haeufchen, manche Partikel nah,
- * einzelne weiter weg), jedes Partikel treibt frei und unregelmaessig umher, es gibt keine
- * gemeinsame Drehung. Der Staub folgt dem Punkt nur locker und haengt bei Kurven nach.
+ * Staub um den Punkt wie in der Geschichten-Wolke: eine kleine Wolke aus ein paar Klumpen
+ * (Gauss-Verteilung, dadurch dicht in der Mitte und ausfransend), feine Quadrate, vorne
+ * kraeftiger. Kein Kreisen: jedes Korn zittert nur leicht und treibt sehr langsam.
+ * Der Staub folgt dem Punkt locker und haengt bei Kurven nach.
  */
-/** Anzahl der Staubpartikel */
-const DUST_COUNT = 16;
-/** Abstand vom Punkt (px): die meisten nah, einzelne bis DUST_MAX */
-const DUST_MIN = 8;
-const DUST_MAX = 46;
-/** Anzahl der Haeufchen, um die sich der Staub sammelt */
-const DUST_CLUMPS = 3;
+/** Anzahl der Staubkoerner */
+const DUST_COUNT = 34;
+/** Groesse der Staubwolke (px): entspricht dem Radius einer Wolke */
+const DUST_RADIUS = 30;
+/** Anzahl der Klumpen, wie "lumps" in der Wolke */
+const DUST_LUMPS = 3;
 /** Staerke der Feder, mit der der Staub dem Punkt folgt (kleiner = haengt mehr nach) */
-const DUST_FOLLOW = 0.03;
-/** wie weit jedes Partikel frei umhertreibt (px) */
-const DUST_WANDER = 14;
+const DUST_FOLLOW = 0.018;
+/** leichtes Zittern wie in der Wolke (px) und sehr langsames Treiben (px) */
+const DUST_JITTER = 1.4;
+const DUST_FLOAT = 5;
 
-/** Ein Staubpartikel: lockerer Platz beim Punkt, eigene unregelmaessige Bewegung */
+/** Ein Staubkorn: fester Platz in der kleinen Wolke, eigenes langsames Treiben */
 interface Dust {
   /** Platz relativ zum Punkt (px) und Tiefe (-1 hinten .. 1 vorne) */
   hx: number;
   hy: number;
   depth: number;
-  /** zwei eigene Tempi und Phasen: ueberlagert ergibt das keine Kreisbahn */
-  speed1: number;
-  speed2: number;
+  /** Tempo des langsamen Treibens und Zufallswert fuer Zittern und Phase */
+  speed: number;
   seed: number;
   /** eigene Federstaerke, damit nicht alle gleich reagieren */
   follow: number;
-  /** Groesse und Funkeln (Tempo des Auf- und Abblendens) */
-  size: number;
-  twinkle: number;
   x: number;
   y: number;
   vx: number;
@@ -68,25 +65,29 @@ interface Dust {
   placed: boolean;
 }
 
-/** Staub einmal anlegen: in ein paar zufaelligen Haeufchen, ungleich weit vom Punkt */
+/** Normalverteilter Zufallswert (wie gauss() in der Wolke) */
+function gauss(): number {
+  return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+}
+
+/** Staub einmal anlegen: um ein paar Klumpen gestreut, einzelne Koerner weiter aussen */
 function createDust(): Dust[] {
-  const clumps = Array.from({ length: DUST_CLUMPS }, () => Math.random() * Math.PI * 2);
+  const lumps = Array.from({ length: DUST_LUMPS }, () => ({
+    x: gauss() * 0.25,
+    y: gauss() * 0.25,
+    z: gauss() * 0.25,
+    spread: 0.28 + Math.random() * 0.15,
+  }));
   return Array.from({ length: DUST_COUNT }, () => {
-    // Richtung: um ein Haeufchen gestreut; ein Teil ganz zufaellig
-    const base = clumps[Math.floor(Math.random() * clumps.length)];
-    const angle = Math.random() < 0.3 ? Math.random() * Math.PI * 2 : base + (Math.random() - 0.5) * 1.6;
-    // Abstand: meist nah, selten weit (quadratisch verteilt)
-    const dist = DUST_MIN + Math.random() ** 2 * (DUST_MAX - DUST_MIN);
+    const l = lumps[Math.floor(Math.random() * lumps.length)];
+    const s = l.spread * (Math.random() < 0.15 ? 2.2 : 1.15);
     return {
-      hx: Math.cos(angle) * dist,
-      hy: Math.sin(angle) * dist,
-      depth: Math.random() * 2 - 1,
-      speed1: 0.2 + Math.random() * 0.6,
-      speed2: 0.5 + Math.random() * 1.1,
-      seed: Math.random() * 100,
-      follow: DUST_FOLLOW * (0.4 + Math.random() * 1.2),
-      size: 0.8 + Math.random() * 1.4,
-      twinkle: 0.4 + Math.random() * 1.2,
+      hx: (l.x + gauss() * s) * DUST_RADIUS,
+      hy: (l.y + gauss() * s) * DUST_RADIUS,
+      depth: Math.max(-1, Math.min(1, (l.z + gauss() * s) * 2)),
+      speed: 0.08 + Math.random() * 0.14,
+      seed: Math.random() * Math.PI * 2,
+      follow: DUST_FOLLOW * (0.5 + Math.random()),
       x: 0,
       y: 0,
       vx: 0,
@@ -112,7 +113,7 @@ function ease(x: number): number {
  * Ein einzelner schwebender Punkt neben "Deine Geschichte zaehlt".
  * Verhaelt sich wie ein Punkt in der Geschichten-Wolke: wandert durch den Raum (vorne
  * groesser, hinten blasser), hat immer einen kleinen Schein und leuchtet ab und zu auf.
- * Lockerer, ungleichmaessig verteilter Staub treibt frei um ihn herum.
+ * Um ihn eine kleine Staubwolke wie in der Geschichten-Wolke.
  * Reagiert nicht auf die Maus und wechselt langsam durch die Farben der Kategorien.
  */
 @Component({
@@ -226,8 +227,8 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const pz = Math.cos(a * 0.9 + 0.6);
 
     // Rand frei lassen, damit auch der Staub nicht abgeschnitten wird
-    const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 16 - DUST_MAX));
-    const rangeY = Math.max(0, Math.min(RANGE_Y, this.height / 2 - 40 - DUST_MAX));
+    const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 16 - DUST_RADIUS));
+    const rangeY = Math.max(0, Math.min(RANGE_Y, this.height / 2 - 40 - DUST_RADIUS));
     const x = this.width / 2 + px * rangeX + Math.sin(t * 0.7 + SEED) * drift;
     const y = this.height / 2 + py * rangeY + Math.cos(t * 0.55 + SEED * 1.7) * drift;
 
@@ -254,19 +255,15 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Staub bewegen: Zielplatz = Punkt + eigener Platz + freies Treiben (zwei ueberlagerte
-   * Wellen mit eigenem Tempo je Achse, dadurch unregelmaessig). Eine weiche Feder zieht jedes
-   * Partikel dorthin, deshalb haengt es bei Richtungswechseln unterschiedlich stark nach.
+   * Staub bewegen: Zielplatz = Punkt + Platz in der kleinen Wolke + sehr langsames Treiben.
+   * Eine weiche Feder zieht jedes Korn dorthin, deshalb haengt es bei Kurven nach.
    */
   private moveDust(x: number, y: number, time: number, dt: number): { d: Dust; depth: number }[] {
     return this.dust.map((d) => {
-      const wx =
-        (0.6 * Math.sin(time * d.speed1 + d.seed) + 0.4 * Math.sin(time * d.speed2 * 1.3 + d.seed * 2.1)) * DUST_WANDER;
-      const wy =
-        (0.6 * Math.cos(time * d.speed1 * 0.7 + d.seed * 1.7) + 0.4 * Math.sin(time * d.speed2 + d.seed * 0.6)) *
-        DUST_WANDER;
-      const tx = x + d.hx + wx;
-      const ty = y + d.hy + wy;
+      const fx = Math.sin(time * d.speed + d.seed) * DUST_FLOAT;
+      const fy = Math.cos(time * d.speed * 0.8 + d.seed * 1.7) * DUST_FLOAT;
+      const tx = x + d.hx + fx;
+      const ty = y + d.hy + fy;
 
       if (!d.placed || this.reducedMotion) {
         // erstes Bild bzw. "reduzierte Bewegung": direkt an den Platz
@@ -275,8 +272,8 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
         d.vx = d.vy = 0;
         d.placed = true;
       } else {
-        d.vx = (d.vx + (tx - d.x) * d.follow * dt) * Math.pow(0.9, dt);
-        d.vy = (d.vy + (ty - d.y) * d.follow * dt) * Math.pow(0.9, dt);
+        d.vx = (d.vx + (tx - d.x) * d.follow * dt) * Math.pow(0.88, dt);
+        d.vy = (d.vy + (ty - d.y) * d.follow * dt) * Math.pow(0.88, dt);
         d.x += d.vx * dt;
         d.y += d.vy * dt;
       }
@@ -284,7 +281,7 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     });
   }
 
-  /** Staub zeichnen: feine runde Partikel, vorne kraeftiger, jedes funkelt in eigenem Takt */
+  /** Staub zeichnen wie in der Wolke: feine Quadrate, vorne groesser und kraeftiger, leichtes Zittern */
   private drawDust(
     ctx: CanvasRenderingContext2D,
     dust: { d: Dust; depth: number }[],
@@ -292,15 +289,16 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     front: number,
     inFront: boolean,
   ): void {
-    const time = this.reducedMotion ? 0 : this.lastT;
+    const t = this.reducedMotion ? 0 : this.lastT;
+    const jitter = this.reducedMotion ? 0 : DUST_JITTER;
     for (const { d, depth } of dust) {
       if (depth >= 0 !== inFront) continue;
       const f = Math.max(0, Math.min(1, front + depth * 0.35));
-      const twinkle = 0.55 + 0.45 * Math.sin(time * d.twinkle + d.seed * 3);
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, (d.size * (0.7 + f * 0.5)) / 2 + 0.3, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${color},${(0.2 + f * 0.55) * twinkle})`;
-      ctx.fill();
+      const size = 0.9 + f * 0.9;
+      const sx = d.x + Math.sin(t * 0.6 + d.seed) * jitter;
+      const sy = d.y + Math.cos(t * 0.45 + d.seed * 1.7) * jitter;
+      ctx.fillStyle = `rgba(${color},${0.18 + f * 0.42})`;
+      ctx.fillRect(sx - size / 2, sy - size / 2, size, size);
     }
   }
 
