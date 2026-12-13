@@ -16,7 +16,7 @@
   position: absolute;
   top: -120px;
   bottom: -120px;
-  left: 50%;
+  left: 45%; // etwas mehr Platz nach links fuer den Punkt
   right: 0;
 
   @media (max-width: $mobile) {

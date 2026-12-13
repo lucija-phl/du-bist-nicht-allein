@@ -21,7 +21,7 @@ const DRIFT = 2;
 /** Grundtempo der Bahn (rad/s): eine grosse Runde dauert etwa 2*PI/0.48 = 13 s */
 const SPEED = 0.48;
 /** wie weit der Punkt wandert (px), hoechstens; auf kleinen Flaechen entsprechend weniger */
-const RANGE_X = 300;
+const RANGE_X = 340;
 const RANGE_Y = 220;
 /** Staerke des staendigen Scheins (0..1) und des Aufleuchtens obendrauf */
 const BASE_GLOW = 0.55;
@@ -213,7 +213,7 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const pz = Math.cos(a * 0.9 + 0.6);
 
     // Rand frei lassen, damit auch der Staub nicht abgeschnitten wird
-    const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 40 - DUST_MAX));
+    const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 16 - DUST_MAX));
     const rangeY = Math.max(0, Math.min(RANGE_Y, this.height / 2 - 40 - DUST_MAX));
     const x = this.width / 2 + px * rangeX + Math.sin(t * 0.7 + SEED) * drift;
     const y = this.height / 2 + py * rangeY + Math.cos(t * 0.55 + SEED * 1.7) * drift;
