@@ -21,7 +21,7 @@ def _fetch_options(cur: cursor, table: str) -> list[Option]:
 
 
 @router.get("/options", response_model=OptionsResponse)
-def get_options(conn: connection = Depends(get_conn)):
+def get_options(conn: connection = Depends(get_conn, scope="function")):
     """Alle Auswahlwerte fuer das Formular in EINER Antwort."""
     with conn.cursor() as cur:
         # Kategorien mit Glossartext; selbst angelegte erst nach Freigabe anzeigen
@@ -78,7 +78,7 @@ def _query_help_offers(cur: cursor, category_ids: list[int] | None) -> list[Help
 def get_help_offers(
     # mehrere IDs moeglich: /help-offers?category_id=1&category_id=3
     category_id: list[int] | None = Query(default=None),
-    conn: connection = Depends(get_conn),
+    conn: connection = Depends(get_conn, scope="function"),
 ):
     """Hilfsangebote zu den gewaehlten Kategorien (Seite nach "Weiter").
 

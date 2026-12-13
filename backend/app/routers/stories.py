@@ -61,7 +61,7 @@ def _findings_out(field: str, findings: list[anonymize.Finding]) -> list[Finding
 
 
 @router.post("/check", response_model=CheckResponse)
-def check_story(req: CheckRequest, conn: connection = Depends(get_conn)):
+def check_story(req: CheckRequest, conn: connection = Depends(get_conn, scope="function")):
     """Prueft eine Geschichte VOR dem Veroeffentlichen. Speichert nichts.
 
     Liefert Fundstellen (zum Markieren), Hinweise und Kategorie-Vorschlaege.
@@ -112,7 +112,7 @@ def check_story(req: CheckRequest, conn: connection = Depends(get_conn)):
 
 
 @router.post("/anonymize", response_model=AnonymizeResponse)
-def anonymize_story(req: AnonymizeRequest, conn: connection = Depends(get_conn)):
+def anonymize_story(req: AnonymizeRequest, conn: connection = Depends(get_conn, scope="function")):
     """Automatisch anonymisieren, wenn die Person ihren Text nicht selbst aendern will.
 
     Die Funde werden hier NEU gesucht (nicht vom Frontend uebernommen). Ersetzt werden alle
@@ -156,7 +156,7 @@ def _link(cur: cursor, table: str, column: str, story_id: int, ids: list[int]) -
 
 
 @router.post("", response_model=StoryCreated, status_code=201)
-def create_story(story: StoryCreate, conn: connection = Depends(get_conn)):
+def create_story(story: StoryCreate, conn: connection = Depends(get_conn, scope="function")):
     """Speichert eine Geschichte (alles in EINER Transaktion, siehe get_conn).
 
     Sicherheitsnetz: Mailadressen und Telefonnummern werden automatisch ersetzt.
@@ -233,17 +233,38 @@ def create_story(story: StoryCreate, conn: connection = Depends(get_conn)):
 
 
 @router.post("/delete", response_model=DeleteResponse)
-def delete_story(req: DeleteRequest, conn: connection = Depends(get_conn)):
+def delete_story(req: DeleteRequest, conn: connection = Depends(get_conn, scope="function")):
     """Loescht eine Geschichte endgueltig mit dem Loesch-Code (inkl. aller Verknuepfungen).
 
     Gesucht wird ueber den Hash; der Code selbst wird nie gespeichert oder geloggt.
     """
     with conn.cursor() as cur:
+        # Eigene (nicht freigegebene) Kategorien der Geschichte merken, BEVOR die
+        # Verknuepfungen per CASCADE verschwinden
+        cur.execute(
+            "SELECT sc.category_id FROM story s "
+            "JOIN story_category sc ON sc.story_id = s.id "
+            "JOIN category c ON c.id = sc.category_id "
+            "WHERE s.delete_code_hash = %s AND NOT c.approved",
+            (delete_code.hash_code(req.delete_code),),
+        )
+        own_category_ids = [r[0] for r in cur.fetchall()]
+
         # ON DELETE CASCADE entfernt Kategorien-, Plattform- und Hilfe-Verknuepfungen mit
         cur.execute("DELETE FROM story WHERE delete_code_hash = %s RETURNING id",
                     (delete_code.hash_code(req.delete_code),))
         if cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="Zu diesem Loesch-Code gibt es keine Geschichte.")
+
+        # Eigene Kategorien mitloeschen, wenn keine andere Geschichte sie nutzt.
+        # Grund: darin kann z. B. ein Name stehen, der sonst nach dem Loeschen bliebe.
+        # Freigegebene Kategorien bleiben immer.
+        if own_category_ids:
+            cur.execute(
+                "DELETE FROM category c WHERE c.id = ANY(%s) AND NOT c.approved "
+                "AND NOT EXISTS (SELECT 1 FROM story_category sc WHERE sc.category_id = c.id)",
+                (own_category_ids,),
+            )
     return DeleteResponse(deleted=True)
 
 
@@ -282,7 +303,7 @@ def list_stories(
     filters: StoryFilters = Depends(),
     limit: int = Query(default=20, ge=1, le=100),  # max. 100 pro Seite
     offset: int = Query(default=0, ge=0),
-    conn: connection = Depends(get_conn),
+    conn: connection = Depends(get_conn, scope="function"),
 ):
     """Liste veroeffentlichter Geschichten mit Filtern und Seiten, neueste zuerst."""
     where, params = filters.where()
@@ -310,7 +331,7 @@ def list_stories(
 
 
 @router.get("/{story_id}", response_model=StoryDetail)
-def get_story(story_id: int, conn: connection = Depends(get_conn)):
+def get_story(story_id: int, conn: connection = Depends(get_conn, scope="function")):
     """Eine vollstaendige Geschichte mit allen Angaben (404, wenn es sie nicht gibt)."""
     with conn.cursor() as cur:
         # LEFT JOIN: Geschichten ohne z. B. Altersangabe trotzdem finden

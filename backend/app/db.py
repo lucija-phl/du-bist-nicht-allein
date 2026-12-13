@@ -38,7 +38,12 @@ def close_pool() -> None:
 
 
 def get_conn() -> Iterator[connection]:
-    """FastAPI-Dependency: leiht eine Verbindung aus dem Pool und gibt sie danach zurueck."""
+    """FastAPI-Dependency: leiht eine Verbindung aus dem Pool und gibt sie danach zurueck.
+
+    WICHTIG: immer mit Depends(get_conn, scope="function") einbinden. Sonst laeuft der
+    Commit erst, NACHDEM die Antwort verschickt ist: scheitert er, haette die Person
+    schon "gespeichert" (und einen Loesch-Code) gesehen, obwohl nichts gespeichert ist.
+    """
     if _pool is None:
         init_pool()  # zweiter Versuch, falls die DB beim Start nicht erreichbar war
     if _pool is None:

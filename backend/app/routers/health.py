@@ -9,7 +9,7 @@ router = APIRouter(tags=["health"])
 
 
 @router.get("/health")
-def health(conn: connection = Depends(get_conn)):
+def health(conn: connection = Depends(get_conn, scope="function")):
     """Prueft, ob die Datenbank erreichbar ist (503, falls nicht)."""
     # Depends(get_conn) holt automatisch eine Verbindung aus dem Pool.
     # So sehen spaeter alle Endpunkte mit Datenbankzugriff aus.

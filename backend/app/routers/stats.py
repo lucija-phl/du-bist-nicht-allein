@@ -35,7 +35,7 @@ def _rows(cur: cursor) -> list[StatsGroup]:
 def get_stats(
     group_by: StatsDimension = Query(description="Nach welchem Merkmal gruppiert wird"),
     filters: StoryFilters = Depends(),
-    conn: connection = Depends(get_conn),
+    conn: connection = Depends(get_conn, scope="function"),
 ):
     """Anzahl Geschichten pro Gruppe, z. B. pro Plattform. Alle Gruppen, auch mit 0."""
     where, params = filters.where()
