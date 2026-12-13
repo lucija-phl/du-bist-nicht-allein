@@ -27,7 +27,7 @@
     }
     @if (categories().length) {
       <div class="chips" role="group" aria-label="Nach Kategorie filtern">
-        <button type="button" class="chip" [attr.aria-pressed]="!filter()" (click)="filter.set(null)">Alle</button>
+        <button type="button" class="chip" [attr.aria-pressed]="!filter()" (click)="selectCategory(null)">Alle</button>
         @for (c of categories(); track c) {
           <button type="button" class="chip" [attr.aria-pressed]="filter() === c" (click)="selectCategory(c)">
             <span class="dot" [style.background]="color(c)"></span>{{ c }}
@@ -40,28 +40,38 @@
     }
     <ul class="offer-grid">
       @for (o of visible(); track o.id) {
-        <li>
-          <!-- ganze Karte ist der Link (grosse Klickflaeche) -->
-          <a class="offer-card" [href]="o.url" target="_blank" rel="noopener noreferrer">
+        <li class="offer-card" [class.open]="expanded().has(o.id)">
+          <!-- Kopf zum Auf- und Zuklappen; aufgeklappt: Beschreibung, Kategorien, Link -->
+          <button
+            type="button"
+            class="offer-toggle"
+            [attr.aria-expanded]="expanded().has(o.id)"
+            [attr.aria-controls]="'offer-' + o.id"
+            (click)="toggle(o.id)">
             <span class="offer-name">{{ o.name }}</span>
-            <span class="offer-text">{{ o.description }}</span>
-            @if (o.categories.length || o.audience) {
-              <span class="offer-tags">
-                <span class="visually-hidden">Hilft bei:</span>
-                @if (o.forAll) {
-                  <span class="offer-tag">Bei allen Formen digitaler Gewalt</span>
-                } @else {
-                  @for (c of o.categories; track c) {
-                    <span class="offer-tag"><span class="dot" [style.background]="color(c)"></span>{{ c }}</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          @if (expanded().has(o.id)) {
+            <div class="offer-body" [id]="'offer-' + o.id">
+              <span class="offer-text">{{ o.description }}</span>
+              @if (o.categories.length || o.audience) {
+                <span class="offer-tags">
+                  <span class="visually-hidden">Hilft bei:</span>
+                  @if (o.forAll) {
+                    <span class="offer-tag">Bei allen Formen digitaler Gewalt</span>
+                  } @else {
+                    @for (c of o.categories; track c) {
+                      <span class="offer-tag"><span class="dot" [style.background]="color(c)"></span>{{ c }}</span>
+                    }
                   }
-                }
-                @if (o.audience) {
-                  <span class="offer-tag audience">Für {{ o.audience }}</span>
-                }
-              </span>
-            }
-            <span class="offer-link">{{ o.domain }} ↗</span>
-          </a>
+                  @if (o.audience) {
+                    <span class="offer-tag audience">Für {{ o.audience }}</span>
+                  }
+                </span>
+              }
+              <a class="offer-link" [href]="o.url" target="_blank" rel="noopener noreferrer">{{ o.domain }} ↗</a>
+            </div>
+          }
         </li>
       }
     </ul>

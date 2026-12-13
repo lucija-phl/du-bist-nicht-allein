@@ -132,28 +132,44 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should show the help offers as cards with their categories and filter them', async () => {
+  it('should show the help offers as collapsed cards under "Alle" and open them for a category', async () => {
     const { fixture, el } = await render();
     const cards = () => el.querySelectorAll('.offer-card');
+    const toggle = () => el.querySelector<HTMLButtonElement>('.offer-toggle')!;
     expect(cards().length).toBe(1);
-    const card = cards()[0] as HTMLAnchorElement;
-    expect(card.getAttribute('href')).toBe('https://hateaid.org');
-    expect(card.textContent).toContain('Beratung');
-    expect(card.textContent).toContain('hateaid.org ↗');
-    // hilft bei allen Kategorien (der Test-Server liefert HateAid fuer jede): ein Hinweis statt 6 Punkten
-    expect(card.querySelectorAll('.offer-tag').length).toBe(1);
-    expect(card.querySelector('.offer-tag')?.textContent).toBe('Bei allen Formen digitaler Gewalt');
-    expect(card.textContent).not.toContain('Sonstige');
+    // unter "Alle" zugeklappt: nur der Name
+    expect(toggle().textContent).toContain('HateAid');
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('.offer-body')).toBeNull();
 
+    // aktiv aufklappen
+    toggle().click();
+    await fixture.whenStable();
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    const body = () => el.querySelector('.offer-body')!;
+    expect(body().textContent).toContain('Beratung');
+    expect(body().querySelector('a')?.getAttribute('href')).toBe('https://hateaid.org');
+    expect(body().textContent).toContain('hateaid.org ↗');
+    // hilft bei allen Kategorien (der Test-Server liefert HateAid fuer jede): ein Hinweis statt 6 Punkten
+    expect(body().querySelectorAll('.offer-tag').length).toBe(1);
+    expect(body().querySelector('.offer-tag')?.textContent).toBe('Bei allen Formen digitaler Gewalt');
+
+    // zurueck zu "Alle": wieder zu; bei einer Kategorie: gleich aufgeklappt
     const chip = (name: string) =>
       Array.from(el.querySelectorAll<HTMLButtonElement>('.help .chip')).find((b) => b.textContent?.trim() === name)!;
+    chip('Alle').click();
+    await fixture.whenStable();
+    expect(el.querySelector('.offer-body')).toBeNull();
     chip('Bildmissbrauch').click();
     await fixture.whenStable();
     expect(chip('Bildmissbrauch').getAttribute('aria-pressed')).toBe('true');
     expect(cards().length).toBe(1);
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(el.querySelector('.offer-body')).not.toBeNull();
     chip('Alle').click();
     await fixture.whenStable();
     expect(chip('Alle').getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('.offer-body')).toBeNull();
   });
 
   it('should show the domain of a help offer', () => {

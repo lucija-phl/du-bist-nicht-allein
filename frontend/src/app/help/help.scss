@@ -83,47 +83,72 @@
 .offer-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  // zugeklappte Karten bleiben niedrig, auch neben aufgeklappten
+  align-items: start;
   gap: 12px;
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
+}
 
-  li {
-    display: flex;
+// Karte ohne Rahmenlinie, nur leicht abgesetzt: ein anderer Ton des Seitenhintergrunds
+// (leicht Richtung Schriftfarbe gemischt), gleiche Farbfamilie wie die Seite
+.offer-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-background) 93%, var(--text));
+  color: var(--text);
+}
+
+// Kopf: ganze Breite klickbar, Name links, Pfeil rechts
+.offer-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 18px 22px;
+  border: none;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover .offer-name {
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 }
 
-// ganze Karte ist ein Link; ohne Rahmenlinie, nur leicht abgesetzt
-.offer-card {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 14px;
-  padding: 22px;
-  border-radius: 14px;
-  // ein anderer Ton des Seitenhintergrunds (leicht Richtung Schriftfarbe gemischt):
-  // dunkel etwas heller, hell etwas dunkler, gleiche Farbfamilie wie die Seite
-  background: color-mix(in srgb, var(--surface-background) 93%, var(--text));
-  color: var(--text);
-  text-decoration: none;
-  transition: translate 0.2s ease;
+.chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: 45deg;
+  transition: rotate 0.2s ease;
 
-  &:hover {
-    translate: 0 -2px;
-
-    .offer-link {
-      text-decoration: underline;
-      text-underline-offset: 4px;
-    }
+  .open & {
+    margin-top: 4px;
+    rotate: 225deg;
   }
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
-
-    &:hover {
-      translate: none;
-    }
   }
+}
+
+.offer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 22px 22px;
 }
 
 .offer-name {
@@ -162,8 +187,18 @@
 }
 
 .offer-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-size: 14px;
   font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }
 
 .visually-hidden {

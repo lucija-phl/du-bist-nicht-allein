@@ -41,6 +41,8 @@ export class Help {
   /** gewaehlter Filter: eine Kategorie oder eine Zielgruppe */
   protected readonly filter = signal<string | null>(null);
   protected readonly loadFailed = signal(false);
+  /** aufgeklappte Karten: unter "Alle" keine, bei einem Filter alle passenden */
+  protected readonly expanded = signal<ReadonlySet<number>>(new Set());
 
   /** "Alle" zeigt wirklich alle; ein Filter die passenden (Kategorie oder Zielgruppe) */
   protected readonly visible = computed(() => {
@@ -81,8 +83,17 @@ export class Help {
       });
   }
 
-  protected selectCategory(name: string): void {
-    this.filter.set(this.filter() === name ? null : name);
+  /** Filter setzen (nochmal klicken = "Alle"); bei einem Filter sind die Karten gleich aufgeklappt */
+  protected selectCategory(name: string | null): void {
+    this.filter.set(name === null || this.filter() === name ? null : name);
+    this.expanded.set(new Set(this.filter() ? this.visible().map((o) => o.id) : []));
+  }
+
+  /** eine Karte auf- oder zuklappen */
+  protected toggle(id: number): void {
+    const next = new Set(this.expanded());
+    if (!next.delete(id)) next.add(id);
+    this.expanded.set(next);
   }
 
   /** Farbe einer Kategorie laut Farbcode */
