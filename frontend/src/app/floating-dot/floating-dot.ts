@@ -36,9 +36,9 @@ const SEED = 2.7;
  * Der Staub folgt dem Punkt locker und haengt bei Kurven nach.
  */
 /** Anzahl der Staubkoerner */
-const DUST_COUNT = 34;
+const DUST_COUNT = 48;
 /** Groesse der Staubwolke (px): entspricht dem Radius einer Wolke */
-const DUST_RADIUS = 30;
+const DUST_RADIUS = 75;
 /** Anzahl der Klumpen, wie "lumps" in der Wolke */
 const DUST_LUMPS = 3;
 /** Staerke der Feder, mit der der Staub dem Punkt folgt (kleiner = haengt mehr nach) */
@@ -72,15 +72,17 @@ function gauss(): number {
 
 /** Staub einmal anlegen: um ein paar Klumpen gestreut, einzelne Koerner weiter aussen */
 function createDust(): Dust[] {
+  // Klumpen weit auseinander und locker, damit der Staub sich ueber die Flaeche verteilt
   const lumps = Array.from({ length: DUST_LUMPS }, () => ({
-    x: gauss() * 0.25,
-    y: gauss() * 0.25,
+    x: gauss() * 0.45,
+    y: gauss() * 0.45,
     z: gauss() * 0.25,
-    spread: 0.28 + Math.random() * 0.15,
+    spread: 0.35 + Math.random() * 0.2,
   }));
   return Array.from({ length: DUST_COUNT }, () => {
     const l = lumps[Math.floor(Math.random() * lumps.length)];
-    const s = l.spread * (Math.random() < 0.15 ? 2.2 : 1.15);
+    // ein Drittel ganz locker verstreut, der Rest um die Klumpen
+    const s = l.spread * (Math.random() < 0.35 ? 2.2 : 1.15);
     return {
       hx: (l.x + gauss() * s) * DUST_RADIUS,
       hy: (l.y + gauss() * s) * DUST_RADIUS,
@@ -227,8 +229,9 @@ export class FloatingDot implements AfterViewInit, OnDestroy {
     const pz = Math.cos(a * 0.9 + 0.6);
 
     // Rand frei lassen, damit auch der Staub nicht abgeschnitten wird
-    const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 16 - DUST_RADIUS));
-    const rangeY = Math.max(0, Math.min(RANGE_Y, this.height / 2 - 40 - DUST_RADIUS));
+    // (der weite Staub darf am Rand abgeschnitten werden)
+    const rangeX = Math.max(0, Math.min(RANGE_X, this.width / 2 - 56));
+    const rangeY = Math.max(0, Math.min(RANGE_Y, this.height / 2 - 80));
     const x = this.width / 2 + px * rangeX + Math.sin(t * 0.7 + SEED) * drift;
     const y = this.height / 2 + py * rangeY + Math.cos(t * 0.55 + SEED * 1.7) * drift;
 
