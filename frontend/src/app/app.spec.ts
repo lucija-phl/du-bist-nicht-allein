@@ -4,6 +4,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { App } from './app';
 import { CLOUD_CATEGORIES } from './story-data';
 import { CloudPoint, Options } from './api';
+import { quickExit } from './page';
 
 // ---------- Testdaten (so wie das Backend antwortet) ----------
 
@@ -40,6 +41,8 @@ function serveDefaults(http: HttpTestingController): void {
       if (url.endsWith('/options')) req.flush(OPTIONS);
       else if (url.endsWith('/help-offers')) req.flush(HELP_OFFERS);
       else if (url.endsWith('/stories/cloud')) req.flush(CLOUD);
+      // Zaehler oben: nur die Gesamtzahl wird gebraucht
+      else if (url.endsWith('/stories') && req.request.method === 'GET') req.flush({ items: [], total: 26, limit: 1, offset: 0 });
       else throw new Error(`unerwartete Anfrage: ${req.request.method} ${url}`);
     }
   }
@@ -84,6 +87,48 @@ describe('App', () => {
   it('should create the app', async () => {
     const { fixture } = await render();
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  it('should show the real number of stories and the introduction', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.count')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('26 Geschichten');
+    expect(el.querySelector('.hero-intro')?.textContent).toContain('Wir freuen uns, dass du den Weg');
+  });
+
+  it('should hide the counter when the server is not reachable', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/stories')).error(new ProgressEvent('error'));
+    serveDefaults(http);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.count')).toBeNull();
+  });
+
+  it('should hide the header when scrolling down and show it again when scrolling up', async () => {
+    const { fixture, el } = await render();
+    const scrollTo = async (y: number) => {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+      window.dispatchEvent(new Event('scroll'));
+      await fixture.whenStable();
+    };
+    await scrollTo(600);
+    expect(el.querySelector('.header')!.classList).toContain('hidden');
+    expect(el.querySelector('.quick-exit')!.classList).toContain('visible');
+
+    await scrollTo(500);
+    expect(el.querySelector('.header')!.classList).not.toContain('hidden');
+    expect(el.querySelector('.quick-exit')!.classList).not.toContain('visible');
+    await scrollTo(0);
+  });
+
+  it('should leave the page after pressing Escape twice quickly', async () => {
+    await render();
+    const leave = vi.spyOn(quickExit, 'leave').mockImplementation(() => {});
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(leave).not.toHaveBeenCalled();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(leave).toHaveBeenCalledTimes(1);
+    leave.mockRestore();
   });
 
   it('should render headline', async () => {

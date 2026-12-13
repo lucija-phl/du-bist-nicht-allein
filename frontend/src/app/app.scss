@@ -6,11 +6,9 @@ $mobile: 900px;
   display: block;
   position: relative;
   overflow-x: clip;
-  --content-edge: max(var(--edge), calc((100% - 1240px) / 2));
-
-  @media (max-width: $mobile) {
-    --edge: 20px;
-  }
+  // Abstand zum Bildschirmrand: waechst mit der Breite, mobil 16 px, Desktop hoechstens 64 px.
+  // Keine feste Inhaltsbreite mehr, damit die Seite den Bildschirm ausfuellt.
+  --content-edge: clamp(16px, 4vw, 64px);
 }
 
 .skip-link {

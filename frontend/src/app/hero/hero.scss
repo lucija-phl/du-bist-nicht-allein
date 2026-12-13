@@ -4,10 +4,33 @@
 
 .hero {
   position: relative;
+  overflow: clip; // Kugeln ragen rechts ueber den Rand
+  padding: 0 var(--content-edge) 140px;
+
+  @media (max-width: $mobile) {
+    padding-bottom: 96px;
+  }
+
+  // Wolke nach unten weich ausblenden statt hart abzuschneiden (feste px-Werte, damit
+  // der Uebergang unabhaengig von der Laenge des Einleitungstextes immer gleich aussieht)
+  app-particle-bubbles {
+    --fade-start: 700px;
+    --fade-end: 1150px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 var(--fade-start), transparent var(--fade-end));
+    mask-image: linear-gradient(to bottom, #000 var(--fade-start), transparent var(--fade-end));
+
+    @media (max-width: $mobile) {
+      --fade-start: 640px;
+      --fade-end: 1050px;
+    }
+  }
+}
+
+// erster Bildschirm: bisherige Hoehe, damit "Runter scrollen" und Zaehler an ihrem Platz bleiben
+.hero-top {
+  position: relative;
   height: 890px;
-  overflow: clip;
-  padding: 198px var(--content-edge) 0;
-  border-bottom: 1px solid var(--line);
+  padding-top: 198px;
 
   @media (max-width: $mobile) {
     height: 837px;
@@ -45,7 +68,7 @@ h1 {
 .count {
   position: absolute;
   z-index: 1;
-  right: var(--content-edge);
+  right: 0;
   bottom: 44px;
   display: flex;
   align-items: baseline;
@@ -73,10 +96,34 @@ h1 {
 .scroll-down {
   position: absolute;
   z-index: 1;
-  left: var(--content-edge);
+  left: 0;
   bottom: 50px;
 
   @media (max-width: $mobile) {
     bottom: 139px;
+  }
+}
+
+// Einleitungstext; die Wolke laeuft dahinter aus
+.hero-intro {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 720px;
+  padding-top: 40px;
+  font-size: 20px;
+  line-height: 1.6;
+  // leichter Schatten in Hintergrundfarbe, damit der Text vor den Punkten lesbar bleibt
+  text-shadow: 0 0 12px var(--surface-background), 0 0 4px var(--surface-background);
+
+  p {
+    margin: 0;
+  }
+
+  @media (max-width: $mobile) {
+    font-size: 17px;
+    padding-top: 24px;
   }
 }

@@ -1,16 +1,43 @@
 <section class="hero" id="hero">
+  <!-- Wolke liegt hinter dem ganzen Bereich und blendet nach unten weich aus -->
   <app-particle-bubbles [light]="light()" />
 
-  <div class="hero-content">
-    <h1>Digitale Gewalt<br />ist unsichtbar.<br />Bis du sie erzählst.</h1>
-    <p class="lead">
-      Hier teilen Menschen anonym, was sie online erlebt haben. Zusammen machen ihre Geschichten sichtbar, wie
-      unterschiedlich digitale Gewalt aussieht.
-    </p>
-    <p class="notice">Hinweis: Erfahrungsberichte können belasten.</p>
+  <!-- erster Bildschirm -->
+  <div class="hero-top">
+    <div class="hero-content">
+      <h1>Digitale Gewalt<br />ist unsichtbar.<br />Bis du sie erzählst.</h1>
+      <p class="lead">
+        Hier teilen Menschen anonym, was sie online erlebt haben. Zusammen machen ihre Geschichten sichtbar, wie
+        unterschiedlich digitale Gewalt aussieht.
+      </p>
+      <p class="notice">Hinweis: Erfahrungsberichte können belasten.</p>
+    </div>
+    <button type="button" class="text-link scroll-down" (click)="scrollToSection('stories')">Runter scrollen&nbsp; ↓</button>
+    @if (total() !== null) {
+      <a class="count" href="#stories" (click)="$event.preventDefault(); scrollToSection('stories')">
+        <strong>{{ total() }}</strong> {{ total() === 1 ? 'Geschichte' : 'Geschichten' }}
+      </a>
+    }
   </div>
-  <button type="button" class="text-link scroll-down" (click)="scrollToSection('stories')">Runter scrollen&nbsp; ↓</button>
-  <a class="count" href="#stories" (click)="$event.preventDefault(); scrollToSection('stories')">
-    <strong>{{ total }}</strong> Geschichten
-  </a>
+
+  <!-- Einleitung vor "02 Geschichten" -->
+  <div class="hero-intro">
+    <p>
+      Digitale Gewalt kann viele verschiedene Formen annehmen und auch dein analoges Leben stark beeinflussen und sich
+      darauf auswirken. Belästigungen auf Social Media, Mobbing in Chat Gruppen, das Erstellen von Fotos/Videos gegen
+      deinen Willen – wenn dir so etwas oder ähnliches passiert ist, hast du vielleicht Formen von digitaler Gewalt
+      erfahren. Wichtig ist, dass du weißt, dass du nicht alleine bist mit deinen Erfahrungen und dass ein Unrecht
+      besteht, wenn du dich selber unwohl fühlst oder das Gefühl hast, deine Grenzen wurden überschritten.
+    </p>
+    <p>
+      Wir freuen uns, dass du den Weg zu unserer Website gefunden hast. Wir möchten dir auf dieser Seite eine Plattform
+      bieten, um deine Erfahrungen hinsichtlich digitaler Gewalt zu teilen und die Geschichten von anderen Menschen zu
+      lesen.
+    </p>
+    <p>
+      Der Prozess funktioniert so, dass du über unser Formular anonym deine Geschichte und deine Erfahrungen teilen bzw.
+      schreiben kannst. Die Geschichten werden dann in Kategorien geclustert und dir werden passende Hilfsangebote
+      angezeigt, die auf deine Erfahrungen abgestimmt sind.
+    </p>
+  </div>
 </section>
