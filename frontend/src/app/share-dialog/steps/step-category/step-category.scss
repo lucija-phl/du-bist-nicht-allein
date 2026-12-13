@@ -69,38 +69,68 @@
   }
 }
 
-// Glossar-Zeile unter den Kacheln: Kreis in der Farbe, Name, Erklaerung
-.preview {
+// Kopf: links Titel und Vorschlag, rechts das Glossar (Handy: untereinander)
+.category-head {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 24px;
   width: 100%;
-  min-height: 56px;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: var(--surface-background);
-}
 
-.preview-circle {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-}
-
-.preview-name {
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.4;
-
-  .muted {
-    margin-left: 6px;
-    font-weight: 400;
+  @media (max-width: $mobile) {
+    flex-direction: column;
+    gap: 16px;
   }
 }
 
+.head-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+// Glossar-Karte zur zuletzt angewaehlten Kategorie, in ihrer Farbe
+.preview {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  width: 260px;
+  min-height: 150px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+
+  @media (max-width: $mobile) {
+    width: 100%;
+    min-height: 0;
+  }
+}
+
+.preview-circle {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+}
+
+.preview img {
+  margin-bottom: 8px;
+}
+
+.preview-name {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.preview-parent {
+  font-size: 13px;
+}
+
 .preview-text {
-  margin-top: 3px;
+  margin-top: 4px;
   font-size: 13px;
   line-height: 1.45;
 }

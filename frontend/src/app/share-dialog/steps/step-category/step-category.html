@@ -1,26 +1,45 @@
 <div class="step">
-  <h3 class="step-title">Kategorie</h3>
-  @if (form.suggestions().length) {
-    <div class="group">
-      <p class="label">Unser Vorschlag</p>
-      <div class="pills">
-        @for (s of form.suggestions(); track s.id) {
-          <button
-            type="button"
-            class="pill suggestion"
-            [class.selected]="form.selectedCategories().has(s.id)"
-            [style.--pill-color]="color(s.parent ?? s.name)"
-            [attr.aria-pressed]="form.selectedCategories().has(s.id)"
-            [attr.title]="s.parent"
-            (click)="form.toggleCategory(s.id)">
-            <span class="dot" [style.background]="color(s.parent ?? s.name)"></span>{{ s.name }}
-          </button>
-        }
-      </div>
-      <p class="small muted">Passt vermutlich, weil du {{ form.suggestionReason() }} erwähnst.</p>
+  <!-- oben: links Titel und Vorschlag, rechts das Glossar zur zuletzt angewaehlten Kategorie -->
+  <div class="category-head">
+    <div class="head-main">
+      <h3 class="step-title">Kategorie</h3>
+      @if (form.suggestions().length) {
+        <div class="group">
+          <p class="label">Unser Vorschlag</p>
+          <div class="pills">
+            @for (s of form.suggestions(); track s.id) {
+              <button
+                type="button"
+                class="pill suggestion"
+                [class.selected]="form.selectedCategories().has(s.id)"
+                [style.--pill-color]="color(s.parent ?? s.name)"
+                [attr.aria-pressed]="form.selectedCategories().has(s.id)"
+                [attr.title]="s.parent"
+                (click)="form.toggleCategory(s.id)">
+                <span class="dot" [style.background]="color(s.parent ?? s.name)"></span>{{ s.name }}
+              </button>
+            }
+          </div>
+          <p class="small muted">Passt vermutlich, weil du {{ form.suggestionReason() }} erwähnst.</p>
+        </div>
+      }
     </div>
-    <div class="divider"></div>
-  }
+    <div class="preview" aria-live="polite">
+      @if (form.previewCategory(); as c) {
+        <span class="preview-circle" [style.background]="color(c.parent ?? 'Sonstige')"></span>
+        <p class="preview-name">{{ c.name }}</p>
+        @if (c.parent && c.parent !== c.name) {
+          <p class="preview-parent muted">Gehört zu: {{ c.parent }}</p>
+        }
+        <p class="preview-text muted">{{ c.description }}</p>
+      } @else {
+        <img src="figma/preview-bubble.svg" width="40" height="40" alt="" />
+        <p class="preview-name">Glossar</p>
+        <p class="preview-text muted">Wähle eine Kategorie, dann steht hier, was sie bedeutet.</p>
+      }
+    </div>
+  </div>
+  <div class="divider"></div>
   <div class="group">
     <p class="label">{{ form.suggestions().length ? 'Oder wähle selbst' : 'Wähle passende Kategorien' }}</p>
     <p class="small muted">So viele, wie passen. Haupt- und Unterkategorien gehen beide.</p>
@@ -55,23 +74,6 @@
             </div>
           }
         </div>
-      }
-    </div>
-    <!-- Glossar zur zuletzt angewaehlten Kategorie, in ihrer Farbe -->
-    <div class="preview" aria-live="polite">
-      @if (form.previewCategory(); as c) {
-        <span class="preview-circle" [style.background]="color(c.parent ?? 'Sonstige')"></span>
-        <div>
-          <p class="preview-name">
-            {{ c.name }}
-            @if (c.parent && c.parent !== c.name) {
-              <span class="muted">Gehört zu: {{ c.parent }}</span>
-            }
-          </p>
-          <p class="preview-text muted">{{ c.description }}</p>
-        </div>
-      } @else {
-        <p class="preview-text muted">Wähle eine Kategorie, dann steht hier, was sie bedeutet.</p>
       }
     </div>
     <label class="custom-category">
