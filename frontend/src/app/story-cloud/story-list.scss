@@ -3,6 +3,13 @@ $mobile: 900px;
 :host {
   display: block;
   min-width: 0;
+  // eigener Scrollbereich (Hoehe gibt die Wolke vor); innen etwas Luft fuer Rahmen und Fokus
+  overflow-y: auto;
+  overscroll-behavior: contain; // am Ende der Liste nicht die Seite weiterscrollen
+  padding: 2px 10px 24px 2px;
+  scrollbar-gutter: stable;
+  // unten weich ausblenden: zeigt, dass es weitergeht
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
 }
 
 .list-notice {

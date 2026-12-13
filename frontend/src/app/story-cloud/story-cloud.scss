@@ -72,7 +72,8 @@ $mobile: 900px;
   grid-template-columns: minmax(0, 1fr);
   gap: 24px 40px;
   align-items: start;
-  margin-top: 32px;
+  // gleiche Hoehe wie die Wolke: Liste und Karte beginnen 40px unter der Leiste, zusammen 620px
+  padding-top: 40px;
 
   &:has(.info) {
     grid-template-columns: 340px minmax(0, 1fr);
@@ -83,20 +84,29 @@ $mobile: 900px;
   }
 
   .info {
-    position: sticky;
-    top: 24px;
+    position: static;
+  }
+
+  // die Liste scrollt in sich, nicht die ganze Seite
+  app-story-list {
+    height: 580px;
   }
 
   @media (max-width: $mobile) {
+    padding-top: 12px;
+
     &:has(.info) {
       grid-template-columns: minmax(0, 1fr);
     }
 
     .info {
-      position: static;
       height: auto;
       max-height: 420px;
       margin-top: 0;
+    }
+
+    app-story-list {
+      height: 548px;
     }
   }
 }

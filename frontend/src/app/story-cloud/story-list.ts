@@ -1,5 +1,6 @@
 import {
-  ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, input, output, signal,
+  ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output,
+  signal, untracked,
 } from '@angular/core';
 import { Api, Options, StoryDetail } from '../api';
 import { Story, formatDate, storyFacts } from '../story-data';
@@ -48,10 +49,12 @@ const MORE_STEP = 20;
   templateUrl: './story-list.html',
   styleUrl: './story-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { role: 'region', 'aria-label': 'Geschichten-Liste' },
 })
 export class StoryListView implements OnInit, OnDestroy {
   private readonly api = inject(Api);
   private readonly summaries = inject(StorySummaries);
+  private readonly host = inject(ElementRef<HTMLElement>);
 
   readonly sections = input.required<ListSection[]>();
   /** Beispiele, wenn das Backend nicht erreichbar ist (sonst null) */
@@ -124,6 +127,18 @@ export class StoryListView implements OnInit, OnDestroy {
   private readonly typer = new Typewriter(prefersReducedMotion);
   protected readonly typed = this.typer.typed;
   protected readonly facts = storyFacts;
+
+  constructor() {
+    // neue Gruppe oder Unterkategorie: Liste beginnt wieder oben
+    let lastKeys = '';
+    effect(() => {
+      const keys = this.sections().map((s) => s.key).join('|');
+      untracked(() => {
+        if (lastKeys && keys !== lastKeys) this.host.nativeElement.scrollTop = 0;
+        lastKeys = keys;
+      });
+    });
+  }
 
   ngOnInit(): void {
     if (!this.examples()) this.summaries.load();
