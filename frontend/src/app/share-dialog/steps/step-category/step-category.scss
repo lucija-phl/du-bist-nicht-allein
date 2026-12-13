@@ -20,8 +20,9 @@
   gap: 10px;
   min-width: 0;
   padding: 10px 8px;
-  border: 1px solid var(--line);
   border-radius: 10px;
+  // ohne Rahmenlinie: Kachel nur leicht abgesetzt
+  background: var(--surface-background);
 
   .pill {
     max-width: 100%;
@@ -96,9 +97,8 @@
   gap: 4px;
   width: 200px;
   padding: 16px;
-  border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface-overlay);
+  background: var(--surface-background);
 
   // Handy: unten angeheftet, kurz (Text hoechstens 3 Zeilen)
   @media (max-width: $mobile) {
