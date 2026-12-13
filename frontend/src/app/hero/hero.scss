@@ -26,7 +26,14 @@
   }
 }
 
-// erster Bildschirm: bisherige Hoehe, damit "Runter scrollen" und Zaehler an ihrem Platz bleiben
+// Spalte so breit wie die Ueberschrift (fit-content). Alle anderen Texte darin melden mit
+// width: 0 keine eigene Breite an und fuellen die Spalte dann ueber min-width aus.
+.hero-column {
+  width: fit-content;
+  max-width: 100%;
+}
+
+// erster Bildschirm: bisherige Hoehe, Zaehler unten links
 .hero-top {
   position: relative;
   height: 890px;
@@ -58,8 +65,14 @@ h1 {
   }
 }
 
+.lead {
+  width: 0;
+  min-width: min(100%, 720px);
+}
+
 .notice {
-  max-width: 490px;
+  width: 0;
+  min-width: min(100%, 490px);
   font-size: 14px;
   line-height: 1.25;
   color: var(--text-muted);
@@ -68,8 +81,8 @@ h1 {
 .count {
   position: absolute;
   z-index: 1;
-  right: 0;
-  bottom: 44px;
+  left: 0;
+  bottom: 50px;
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -89,18 +102,7 @@ h1 {
   }
 
   @media (max-width: $mobile) {
-    bottom: 24px;
-  }
-}
-
-.scroll-down {
-  position: absolute;
-  z-index: 1;
-  left: 0;
-  bottom: 50px;
-
-  @media (max-width: $mobile) {
-    bottom: 139px;
+    bottom: 40px;
   }
 }
 
@@ -111,7 +113,8 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: 720px;
+  width: 0;
+  min-width: 100%; // endet auf derselben Hoehe wie die Ueberschrift
   padding-top: 40px;
   font-size: 20px;
   line-height: 1.6;

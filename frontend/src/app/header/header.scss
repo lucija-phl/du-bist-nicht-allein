@@ -83,8 +83,15 @@
   }
 }
 
-// Sprunglinks nur, wenn genug Platz ist; mobil bleiben Marke, "Verlassen" und Schalter
-@media (max-width: $mobile) {
+// mittlere Breiten: enger zusammenruecken, damit alles in eine Zeile passt
+@media (max-width: 1100px) {
+  .header-nav {
+    gap: 0 16px;
+  }
+}
+
+// Sprunglinks nur, wenn genug Platz ist; sonst bleiben Marke, "Verlassen" und Schalter
+@media (max-width: 960px) {
   .jump {
     display: none;
   }

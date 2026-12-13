@@ -1,11 +1,30 @@
 <header class="header" [class.hidden]="hidden()">
-  <button type="button" class="brand" (click)="scrollToSection('hero')">Du bist nicht allein!</button>
+  <button type="button" class="brand" (click)="scrollToSection('hero')">
+    Du bist nicht allein!
+  </button>
   <nav class="header-nav" aria-label="Hauptnavigation">
-    <button type="button" class="header-link jump" (click)="scrollToSection('stories')">Geschichten lesen</button>
-    <button type="button" class="header-link jump" (click)="scrollToSection('help')">Hilfe finden</button>
-    <button type="button" class="header-link jump emphasized" (click)="scrollToSection('share')">Geschichte teilen</button>
-    <a class="header-link exit" [href]="exitUrl" target="_self" title="Schnell weg: 2× Esc drücken">Verlassen</a>
-    <button type="button" class="mode-toggle" [attr.aria-pressed]="light()" (click)="toggleMode.emit()">
+    <!-- gleiche Reihenfolge wie die Abschnitte auf der Seite -->
+    <button type="button" class="header-link jump" (click)="scrollToSection('stories')">
+      Geschichten lesen
+    </button>
+    <button type="button" class="header-link jump emphasized" (click)="scrollToSection('share')">
+      Geschichte teilen
+    </button>
+    <button type="button" class="header-link jump" (click)="scrollToSection('help')">
+      Hilfe finden
+    </button>
+    <button type="button" class="header-link jump" (click)="scrollToSection('about')">
+      Über uns
+    </button>
+    <a class="header-link exit" [href]="exitUrl" target="_self" title="Schnell weg: 2× Esc drücken"
+      >Verlassen</a
+    >
+    <button
+      type="button"
+      class="mode-toggle"
+      [attr.aria-pressed]="light()"
+      (click)="toggleMode.emit()"
+    >
       {{ light() ? 'Dunkel' : 'Hell' }}
     </button>
   </nav>
@@ -19,6 +38,7 @@
   target="_self"
   [attr.aria-hidden]="!hidden()"
   [attr.tabindex]="hidden() ? null : -1"
-  title="Schnell weg: 2× Esc drücken">
+  title="Schnell weg: 2× Esc drücken"
+>
   Verlassen
 </a>
