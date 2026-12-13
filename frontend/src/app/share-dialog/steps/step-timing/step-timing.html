@@ -1,0 +1,33 @@
+<div class="step">
+  <h3 class="step-title">Wann und wie oft</h3>
+  <p class="lead muted">Alle Fragen sind freiwillig. Lass leer, was du nicht beantworten möchtest.</p>
+  @if (form.options(); as o) {
+    <div class="group">
+      <p class="label">Liegt deine Erfahrung in der Vergangenheit oder dauert sie noch an?</p>
+      <div class="pills">
+        <button type="button" class="pill context" [class.selected]="form.ongoing() === false" [attr.aria-pressed]="form.ongoing() === false" (click)="form.chooseOngoing(false)">Liegt in der Vergangenheit</button>
+        <button type="button" class="pill context" [class.selected]="form.ongoing() === true" [attr.aria-pressed]="form.ongoing() === true" (click)="form.chooseOngoing(true)">Dauert noch an</button>
+      </div>
+    </div>
+    @if (form.ongoing() === false) {
+      <div class="group">
+        <p class="label">Wie lang liegt deine Erfahrung zurück?</p>
+        <div class="pills">
+          @for (x of o.time_since; track x.id) {
+            <button type="button" class="pill context" [class.selected]="form.timeSinceId() === x.id" [attr.aria-pressed]="form.timeSinceId() === x.id" (click)="form.choose(form.timeSinceId, x.id)">{{ x.name }}</button>
+          }
+        </div>
+      </div>
+    }
+    <div class="group">
+      <p class="label">Mit welcher Frequenz traten/treten die Übergriffe auf?</p>
+      <div class="pills">
+        @for (x of o.frequencies; track x.id) {
+          <button type="button" class="pill context" [class.selected]="form.frequencyId() === x.id" [attr.aria-pressed]="form.frequencyId() === x.id" (click)="form.choose(form.frequencyId, x.id)">{{ x.name }}</button>
+        }
+      </div>
+    </div>
+  } @else {
+    <app-options-missing />
+  }
+</div>

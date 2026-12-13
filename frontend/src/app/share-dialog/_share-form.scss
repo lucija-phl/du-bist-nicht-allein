@@ -1,0 +1,211 @@
+@use '../base' as *;
+
+// Gemeinsame Styles aller Schritte von "Geschichte teilen"
+
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 28px 32px 36px;
+
+  .lead {
+    line-height: 1.52;
+  }
+
+  .narrow {
+    max-width: 510px;
+  }
+
+  @media (max-width: $mobile) {
+    gap: 16px;
+    padding: 24px 20px 32px;
+  }
+}
+
+.step-title {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+
+  @media (max-width: $mobile) {
+    font-size: 30px;
+  }
+}
+
+.checkbox {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--text);
+  border-radius: 4px;
+}
+
+input:checked + .checkbox {
+  background: var(--text);
+
+  &::after {
+    content: '✓';
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--surface-background);
+    font-size: 14px;
+    font-weight: 700;
+  }
+}
+
+input:focus-visible + .checkbox {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.text-field {
+  width: 100%;
+  height: 240px;
+  padding: 16px;
+  border: 1px solid var(--text-muted);
+  border-radius: 8px;
+  background: var(--surface-background);
+  font-size: 16px;
+  line-height: 1.55;
+  resize: vertical;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--text);
+  }
+}
+
+.counter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+
+  p:first-child {
+    font-size: 14px;
+    line-height: 1.52;
+  }
+
+  .right {
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: right;
+  }
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+
+  .small {
+    line-height: 1.52;
+  }
+}
+
+.label {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.divider {
+  width: 100%;
+  height: 1px;
+  background: var(--line);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--text-muted);
+  border-radius: 22px;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+
+  &.context {
+    padding: 0 12px;
+    line-height: 1.35;
+  }
+
+  &.suggestion {
+    border-color: transparent;
+    background: var(--pill-color);
+    color: var(--surface-background);
+
+    &[aria-pressed='true'] {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+  }
+
+  &.selected {
+    border-color: transparent;
+    background: var(--pill-color, var(--text));
+    color: var(--surface-background);
+
+    .dot {
+      display: none;
+    }
+  }
+}
+
+.pill:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.checked-text {
+  width: 100%;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--surface-background);
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-line;
+
+  mark {
+    padding: 0 2px;
+    border-radius: 2px;
+    background: var(--text);
+    color: var(--surface-background);
+
+    // abgewaehlt: bleibt stehen
+    &.kept {
+      background: none;
+      color: inherit;
+      outline: 1px dashed var(--text-muted);
+    }
+  }
+}
+
+.error {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--text);
+  border-left: 3px solid var(--text);
+  padding-left: 10px;
+}

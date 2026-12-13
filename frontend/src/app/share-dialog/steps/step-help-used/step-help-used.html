@@ -1,0 +1,24 @@
+<div class="step">
+  <h3 class="step-title">Hilfe, die du genutzt hast</h3>
+  <p class="lead muted">Alle Fragen sind freiwillig. Deine Erfahrungen zeigen anderen, was helfen kann.</p>
+  @if (form.options(); as o) {
+    <div class="group">
+      <p class="label">Welche Hilfe hast du in Anspruch genommen und was hat dir geholfen?</p>
+      <p class="small muted">Pro Zeile eine Antwort. Zeilen, die nicht passen, kannst du leer lassen.</p>
+      <div class="help-table">
+        @for (src of o.help_sources; track src.id) {
+          <div class="help-row" role="group" [attr.aria-label]="src.name">
+            <span class="help-source">{{ src.name }}</span>
+            <div class="pills">
+              @for (r of o.help_ratings; track r.id) {
+                <button type="button" class="pill context" [class.selected]="form.help()[src.id] === r.id" [attr.aria-pressed]="form.help()[src.id] === r.id" (click)="form.chooseHelp(src.id, r.id)">{{ r.name }}</button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  } @else {
+    <app-options-missing />
+  }
+</div>

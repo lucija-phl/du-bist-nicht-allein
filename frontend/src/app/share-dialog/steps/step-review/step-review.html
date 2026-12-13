@@ -1,0 +1,31 @@
+<div class="step">
+  <h3 class="step-title">Nochmal lesen und absenden</h3>
+  <p class="lead muted">Lies in Ruhe nochmal durch. Mit „Ändern“ kommst du zur passenden Stelle und über „Zur Übersicht“ wieder hierher.</p>
+  <section class="summary-block" aria-labelledby="summary-story">
+    <div class="summary-head">
+      <h4 id="summary-story">Deine Geschichte</h4>
+      <button type="button" class="underlined" aria-label="Geschichte ändern" (click)="form.editFromSummary(3)">Ändern</button>
+    </div>
+    <p class="checked-text">{{ form.story() }}</p>
+  </section>
+  @for (b of form.summary(); track b.step) {
+    <section class="summary-block" [attr.aria-labelledby]="'summary-' + b.step">
+      <div class="summary-head">
+        <h4 [id]="'summary-' + b.step">{{ b.title }}</h4>
+        <button type="button" class="underlined" [attr.aria-label]="b.title + ' ändern'" (click)="form.editFromSummary(b.step)">Ändern</button>
+      </div>
+      <dl class="summary-rows">
+        @for (r of b.rows; track r.label) {
+          <div>
+            <dt class="muted">{{ r.label }}</dt>
+            <dd [class.muted]="r.value === 'keine Angabe'">{{ r.value }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
+  <p class="small muted">
+    Mit „Absenden“ wird deine Geschichte sofort anonym veröffentlicht. Danach bekommst du einen Lösch-Code
+    und passende Hilfsangebote.
+  </p>
+</div>

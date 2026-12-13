@@ -1,0 +1,18 @@
+<nav class="stepper" aria-label="Abschnitte">
+  <ol>
+    @for (s of sections; track s.name) {
+      @let current = form.step() >= s.first && form.step() <= s.last;
+      <li [class.current]="current">
+        <span class="bar" aria-hidden="true"><span [style.width.%]="form.sectionProgress(s) * 100"></span></span>
+        <button
+          type="button"
+          [disabled]="form.busy() || !form.reachable(s.first)"
+          [attr.aria-current]="current ? 'step' : null"
+          [attr.title]="form.reachable(s.first) || form.result() ? null : 'Noch nicht möglich'"
+          (click)="form.goTo(s.first)">
+          {{ s.name }}
+        </button>
+      </li>
+    }
+  </ol>
+</nav>

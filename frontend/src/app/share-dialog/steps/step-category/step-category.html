@@ -1,0 +1,75 @@
+<div class="step">
+  <h3 class="step-title">Kategorie</h3>
+  @if (form.suggestions().length) {
+    <div class="group">
+      <p class="label">Unser Vorschlag</p>
+      <div class="pills">
+        @for (s of form.suggestions(); track s.id) {
+          <button
+            type="button"
+            class="pill suggestion"
+            [style.--pill-color]="color(s.name)"
+            [attr.aria-pressed]="form.selectedCategories().has(s.id)"
+            (click)="form.toggleCategory(s.id)">
+            {{ s.name }}
+          </button>
+        }
+      </div>
+      <p class="small muted">Passt vermutlich, weil du {{ form.suggestionReason() }} erwähnst.</p>
+    </div>
+    <div class="divider"></div>
+  }
+  <div class="category-picker">
+    <div class="group wide">
+      <p class="label">{{ form.suggestions().length ? 'Oder wähle selbst' : 'Wähle passende Kategorien' }}</p>
+      <p class="small muted">Bis zu {{ maxCategories }}, eine eigene Kategorie zählt mit.</p>
+      <div class="pills">
+        @for (c of form.options()?.categories ?? []; track c.id) {
+          <button
+            type="button"
+            class="pill"
+            [class.selected]="form.selectedCategories().has(c.id)"
+            [style.--pill-color]="color(c.name)"
+            [attr.aria-pressed]="form.selectedCategories().has(c.id)"
+            [attr.title]="c.description"
+            [disabled]="!form.selectedCategories().has(c.id) && form.categoryCount() >= maxCategories"
+            (click)="form.toggleCategory(c.id)">
+            <span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}
+          </button>
+        }
+      </div>
+      <label class="custom-category">
+        <span class="small">Eigene Kategorie (optional, erscheint öffentlich unter „Sonstige“)</span>
+        <input
+          type="text"
+          maxlength="50"
+          [value]="form.customCategory()"
+          [disabled]="!form.customCategory() && form.categoryCount() >= maxCategories"
+          (input)="form.setCustomCategory($any($event.target).value)" />
+      </label>
+      @if (form.customWarning(); as w) {
+        <p class="error" role="alert">{{ w }}</p>
+      }
+    </div>
+    <div class="preview">
+      @if (form.firstCategory(); as c) {
+        <span class="preview-circle" [style.background]="color(c.name)"></span>
+      } @else {
+        <img src="figma/preview-bubble.svg" width="68" height="68" alt="" />
+      }
+      <div>
+        <p class="preview-name">{{ form.firstCategory()?.name ?? 'Noch keine Kategorie' }}</p>
+        <p class="preview-text muted">{{ form.firstCategory()?.description ?? 'Deine Geschichte wird Teil dieser Bubble.' }}</p>
+      </div>
+    </div>
+  </div>
+  <details class="glossary">
+    <summary>Was bedeuten die Kategorien?</summary>
+    <dl>
+      @for (c of form.options()?.categories ?? []; track c.id) {
+        <dt><span class="dot" [style.background]="color(c.name)"></span>{{ c.name }}</dt>
+        <dd class="muted">{{ c.description }}</dd>
+      }
+    </dl>
+  </details>
+</div>

@@ -1,0 +1,24 @@
+<div class="step">
+  <h3 class="step-title">Über dich</h3>
+  <p class="lead muted">Alle Fragen sind freiwillig. Sie helfen uns, Muster digitaler Gewalt sichtbar zu machen.</p>
+  @if (form.options(); as o) {
+    <div class="group">
+      <p class="label">Wie identifizierst du dich?</p>
+      <div class="pills">
+        @for (x of o.genders; track x.id) {
+          <button type="button" class="pill context" [class.selected]="form.genderId() === x.id" [attr.aria-pressed]="form.genderId() === x.id" (click)="form.choose(form.genderId, x.id)">{{ x.name }}</button>
+        }
+      </div>
+    </div>
+    <div class="group">
+      <p class="label">Wie alt bist du?</p>
+      <div class="pills">
+        @for (x of o.age_groups; track x.id) {
+          <button type="button" class="pill context" [class.selected]="form.ageGroupId() === x.id" [attr.aria-pressed]="form.ageGroupId() === x.id" (click)="form.choose(form.ageGroupId, x.id)">{{ x.name }}</button>
+        }
+      </div>
+    </div>
+  } @else {
+    <app-options-missing />
+  }
+</div>

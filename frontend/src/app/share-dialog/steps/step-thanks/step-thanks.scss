@@ -1,0 +1,21 @@
+@use '../../../base' as *;
+@use '../../share-form';
+
+.code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--text);
+  border-radius: 8px;
+}
+
+.code {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  user-select: all;
+}

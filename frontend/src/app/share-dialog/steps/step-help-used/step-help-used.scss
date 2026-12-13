@@ -1,0 +1,26 @@
+@use '../../../base' as *;
+@use '../../share-form';
+
+.help-table {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.help-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+
+  &:first-child {
+    border-top: 1px solid var(--line);
+  }
+}
+
+.help-source {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}

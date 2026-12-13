@@ -1,0 +1,38 @@
+<div class="step">
+  <h3 class="step-title">Was passiert ist</h3>
+  <p class="lead muted">Alle Fragen sind freiwillig. Lass leer, was du nicht beantworten möchtest.</p>
+  @if (form.options(); as o) {
+    <div class="group">
+      <p class="label">Hat sich dein Erlebnis auf den digitalen Raum begrenzt?</p>
+      <div class="pills">
+        <button type="button" class="pill context" [class.selected]="form.onlyDigital() === true" [attr.aria-pressed]="form.onlyDigital() === true" (click)="form.choose(form.onlyDigital, true)">Ja</button>
+        <button type="button" class="pill context" [class.selected]="form.onlyDigital() === false" [attr.aria-pressed]="form.onlyDigital() === false" (click)="form.choose(form.onlyDigital, false)">Nein, ich habe auch analoge Gewalt erfahren</button>
+      </div>
+    </div>
+    <div class="group">
+      <p class="label">Auf welchen Plattformen ist dir das widerfahren?</p>
+      <p class="small muted">Bis zu {{ maxPlatforms }}.</p>
+      <div class="pills">
+        @for (x of o.platforms; track x.id) {
+          <button
+            type="button"
+            class="pill context"
+            [class.selected]="form.platformIds().has(x.id)"
+            [attr.aria-pressed]="form.platformIds().has(x.id)"
+            [disabled]="!form.platformIds().has(x.id) && form.platformIds().size >= maxPlatforms"
+            (click)="form.togglePlatform(x.id)">{{ x.name }}</button>
+        }
+      </div>
+    </div>
+    <div class="group">
+      <p class="label">Kennst du die Täter*innen persönlich?</p>
+      <div class="pills">
+        @for (x of o.perpetrator_relations; track x.id) {
+          <button type="button" class="pill context" [class.selected]="form.relationId() === x.id" [attr.aria-pressed]="form.relationId() === x.id" (click)="form.choose(form.relationId, x.id)">{{ x.name }}</button>
+        }
+      </div>
+    </div>
+  } @else {
+    <app-options-missing />
+  }
+</div>

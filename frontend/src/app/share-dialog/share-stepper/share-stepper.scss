@@ -1,0 +1,67 @@
+@use '../../base' as *;
+
+// Leiste: drei Abschnitte, erreichbare anklickbar; der Strich fuellt sich mit dem Fortschritt
+.stepper {
+  margin-top: 14px;
+
+  ol {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bar {
+    display: block;
+    height: 3px;
+    background: var(--line);
+
+    span {
+      display: block;
+      height: 100%;
+      background: var(--text);
+      transition: width 250ms ease;
+    }
+  }
+
+  button {
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 2px 4px;
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.25;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+
+  li.current button {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  @media (max-width: $mobile) {
+    button {
+      font-size: 12px;
+    }
+  }
+}

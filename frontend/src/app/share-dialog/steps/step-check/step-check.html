@@ -1,0 +1,73 @@
+<div class="step">
+  <h3 class="step-title">Prüfen und Anonymisieren</h3>
+  @if (form.checkResult(); as c) {
+    @if (form.textFindings().length) {
+      <p class="lead muted">
+        Wir haben Stellen markiert, die dich oder andere verraten könnten. Du kannst deinen Text selbst ändern
+        oder die markierten Stellen automatisch ersetzen lassen.
+      </p>
+    } @else {
+      <p class="lead muted">Wir haben nichts gefunden, das dich oder andere verraten könnte.</p>
+    }
+    @if (form.replacedCount(); as n) {
+      <p class="small notice-ok" role="status">{{ n }} Stelle(n) ersetzt.</p>
+    }
+    @if (form.editing()) {
+      <textarea
+        class="text-field"
+        aria-label="Deine Geschichte bearbeiten"
+        [maxLength]="maxChars"
+        [value]="form.story()"
+        (input)="form.story.set($any($event.target).value)"></textarea>
+      <div class="counter muted">
+        <p>Ändere die markierten Stellen und lass deinen Text dann erneut prüfen.</p>
+        <p class="right">
+          @if (!form.textReady()) {
+            noch mindestens {{ minChars - form.story().trim().length }} Zeichen ·
+          }
+          {{ form.story().length.toLocaleString('de-DE') }} / {{ maxChars.toLocaleString('de-DE') }}
+        </p>
+      </div>
+    } @else {
+      <p class="checked-text">
+        @for (seg of form.segments(); track $index) {
+          @if (seg.finding; as f) {
+            <mark [class.kept]="form.keep().has(f.text)" [attr.title]="f.type">{{ seg.text }}</mark>
+          } @else {
+            {{ seg.text }}
+          }
+        }
+      </p>
+      @if (form.textFindings().length) {
+        <div class="group">
+          <p class="label">Gefundene Stellen</p>
+          <p class="small muted">Nimm das Häkchen weg, wenn etwas fälschlich markiert ist (z. B. „Hoffnung“ als Ort).</p>
+          <ul class="findings">
+            @for (f of form.textFindings(); track f.start) {
+              <li>
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="!form.keep().has(f.text) || f.auto_masked"
+                    [disabled]="f.auto_masked"
+                    (change)="form.toggleKeep(f.text)" />
+                  <span class="checkbox" aria-hidden="true"></span>
+                  <span><strong>{{ f.text }}</strong> → {{ f.suggestion }}</span>
+                </label>
+                @if (f.auto_masked) {
+                  <span class="small muted">wird immer ersetzt</span>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+      <button type="button" class="underlined" (click)="form.editText()">Text selbst ändern</button>
+    }
+    @for (w of c.warnings; track w.code) {
+      @if (w.code === 'ner_unavailable' || w.code === 'too_short') {
+        <p class="small muted">{{ w.message }}</p>
+      }
+    }
+  }
+</div>

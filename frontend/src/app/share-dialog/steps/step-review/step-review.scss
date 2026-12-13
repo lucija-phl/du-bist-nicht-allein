@@ -1,0 +1,55 @@
+@use '../../../base' as *;
+@use '../../share-form';
+
+// Uebersicht vor dem Absenden
+.summary-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+
+  .checked-text {
+    max-height: 240px;
+    overflow-y: auto;
+  }
+}
+
+.summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h4 {
+    font-size: 16px;
+    font-weight: 700;
+  }
+}
+
+.summary-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+
+  div {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 12px;
+  }
+
+  dt,
+  dd {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  @media (max-width: $mobile) {
+    div {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+  }
+}

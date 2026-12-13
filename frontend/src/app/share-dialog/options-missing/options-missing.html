@@ -1,0 +1,8 @@
+@if (form.optionsFailed()) {
+  <p class="error" role="alert">
+    Die Fragen konnten nicht geladen werden.
+    <button type="button" class="underlined" (click)="form.loadOptions()">Nochmal versuchen</button>
+  </p>
+} @else {
+  <p class="muted">Fragen werden geladen …</p>
+}

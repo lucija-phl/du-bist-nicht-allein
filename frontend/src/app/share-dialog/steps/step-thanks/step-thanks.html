@@ -1,0 +1,17 @@
+<!-- Danke-Seite mit Loesch-Code -->
+<div class="step">
+  <h3 class="step-title">Danke.</h3>
+  <p class="lead muted">Deine Geschichte ist jetzt anonym veröffentlicht.</p>
+  <div class="code-box">
+    <p class="label">Dein Lösch-Code</p>
+    <p class="code" id="delete-code">{{ form.result()!.delete_code }}</p>
+    <button type="button" class="underlined" (click)="form.copyCode(form.result()!.delete_code)">
+      {{ form.copied() ? 'Kopiert ✓' : 'Code kopieren' }}
+    </button>
+    <p class="small muted">
+      Bewahre den Code gut auf. Er wird nur dieses eine Mal angezeigt. Mit ihm kannst du deine Geschichte
+      jederzeit selbst löschen (unter „Teilen“ → „Geschichte löschen“).
+    </p>
+  </div>
+  <p class="small muted">Auf der nächsten Seite findest du Stellen, die dich unterstützen können.</p>
+</div>

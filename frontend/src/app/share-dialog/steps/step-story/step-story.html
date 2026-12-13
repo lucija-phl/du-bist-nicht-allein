@@ -1,0 +1,19 @@
+<div class="step">
+  <h3 class="step-title">Erzählen</h3>
+  <textarea
+    class="text-field"
+    aria-label="Deine Geschichte"
+    placeholder="Was ist passiert? Schreib so viel oder so wenig du möchtest."
+    [maxLength]="maxChars"
+    [value]="form.story()"
+    (input)="form.story.set($any($event.target).value)"></textarea>
+  <div class="counter muted">
+    <p>Bitte lass Namen, Adressen, Schulen oder Benutzernamen weg. Im nächsten Schritt prüfen wir deinen Text und markieren, was dich oder andere verraten könnte.</p>
+    <p class="right">
+      @if (form.story().trim().length < minChars) {
+        noch mindestens {{ minChars - form.story().trim().length }} Zeichen ·
+      }
+      {{ form.story().length.toLocaleString('de-DE') }} / {{ maxChars.toLocaleString('de-DE') }}
+    </p>
+  </div>
+</div>

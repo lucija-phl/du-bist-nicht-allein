@@ -1,0 +1,17 @@
+@use '../../../base' as *;
+@use '../../share-form';
+
+.offers {
+  width: 100%;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 0;
+  }
+
+  a {
+    font-weight: 500;
+  }
+}

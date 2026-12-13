@@ -1,0 +1,23 @@
+<div class="step">
+  <h3 class="step-title">Bevor du anfängst</h3>
+  <p class="lead muted narrow">
+    Du entscheidest, was du erzählen möchtest. Deine Geschichte bleibt anonym, wird nach dem Absenden sofort
+    veröffentlicht und kann jederzeit von dir gelöscht werden.
+  </p>
+  <ul class="list checklist">
+    <li><span aria-hidden="true">✓</span><div><strong>Anonym</strong><span>Du brauchst kein Konto und kein öffentliches Profil.</span></div></li>
+    <li><span aria-hidden="true">✓</span><div><strong>Automatisch geprüft, dann sofort sichtbar</strong><span>Vor dem Absenden markieren wir Angaben, die dich oder andere verraten könnten. Du entscheidest, was ersetzt wird. Danach ist deine Geschichte direkt sichtbar.</span></div></li>
+    <li><span aria-hidden="true">✓</span><div><strong>Löschbar</strong><span>Nach dem Absenden bekommst du einen Lösch-Code. Damit kannst du deine Geschichte jederzeit selbst sofort löschen.</span></div></li>
+  </ul>
+  <div class="consent">
+    <label>
+      <input type="checkbox" [checked]="form.consent()" (change)="form.consent.set($any($event.target).checked)" />
+      <span class="checkbox" aria-hidden="true"></span>
+      Ich habe den
+    </label>
+    <button type="button" class="underlined" (click)="showCodeOfConduct.emit()">
+      Code of Conduct
+    </button>
+    <span>gelesen</span>
+  </div>
+</div>
