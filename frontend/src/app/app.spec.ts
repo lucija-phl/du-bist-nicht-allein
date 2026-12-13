@@ -140,8 +140,9 @@ describe('App', () => {
     expect(card.getAttribute('href')).toBe('https://hateaid.org');
     expect(card.textContent).toContain('Beratung');
     expect(card.textContent).toContain('hateaid.org ↗');
-    // hilft bei allen Kategorien (der Test-Server liefert HateAid fuer jede), "Sonstige" nicht
-    expect(card.querySelectorAll('.offer-tag').length).toBe(6);
+    // hilft bei allen Kategorien (der Test-Server liefert HateAid fuer jede): ein Hinweis statt 6 Punkten
+    expect(card.querySelectorAll('.offer-tag').length).toBe(1);
+    expect(card.querySelector('.offer-tag')?.textContent).toBe('Bei allen Formen digitaler Gewalt');
     expect(card.textContent).not.toContain('Sonstige');
 
     const chip = (name: string) =>

@@ -48,6 +48,8 @@ export interface HelpOffer {
   name: string;
   url: string;
   description: string | null;
+  /** Zielgruppe, z. B. "Kinder und Jugendliche" oder "Eltern"; null = fuer alle */
+  audience?: string | null;
 }
 
 // ---------- Pruefen / Anonymisieren ----------

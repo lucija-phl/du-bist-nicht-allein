@@ -43,6 +43,7 @@ class HelpOffer(BaseModel):
     name: str
     url: str
     description: str | None = None  # Beschreibung ist optional
+    audience: str | None = None     # Zielgruppe, z. B. "Kinder und Jugendliche"; None = fuer alle
 
 
 # ---------------------------------------------------------------------------

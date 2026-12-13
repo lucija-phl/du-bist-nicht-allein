@@ -155,6 +155,16 @@
   color: color-mix(in srgb, var(--text) 72%, var(--surface-background));
 }
 
+// Zielgruppe hervorgehoben
+.offer-tag.audience {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.more {
+  margin-top: 20px;
+}
+
 .offer-link {
   font-size: 14px;
   font-weight: 500;

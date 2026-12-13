@@ -123,8 +123,12 @@ CREATE TABLE IF NOT EXISTS help_offer (
     id           SERIAL PRIMARY KEY,
     name         VARCHAR(200) NOT NULL UNIQUE,
     url          TEXT NOT NULL,
-    description  TEXT
+    description  TEXT,
+    -- Zielgruppe, z. B. 'Kinder und Jugendliche' oder 'Eltern'; NULL = fuer alle
+    audience     VARCHAR(50)
 );
+-- fuer Datenbanken von vor der Spalte audience (CREATE TABLE IF NOT EXISTS aendert nichts)
+ALTER TABLE help_offer ADD COLUMN IF NOT EXISTS audience VARCHAR(50);
 
 CREATE TABLE IF NOT EXISTS category_help_offer (
     category_id    INT NOT NULL REFERENCES category(id) ON DELETE CASCADE,

@@ -339,55 +339,159 @@ JOIN category c ON c.name = k.category_name
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- Hilfsangebote (Links vor dem Livegang bitte pruefen!)
+-- Hilfsangebote: Sammlung des Teams. Reihenfolge = Reihenfolge auf der Seite (ORDER BY id).
+-- audience = Zielgruppe ('Kinder und Jugendliche', 'Eltern'), NULL = fuer alle
 -- ---------------------------------------------------------------------------
-INSERT INTO help_offer (name, url, description) VALUES
-    ('HateAid', 'https://hateaid.org/betroffenenberatung/',
-     'Berät Betroffene von digitaler Gewalt kostenlos, hilft beim Sichern von Beweisen und beim Melden. Kann in manchen Fällen die Kosten für ein Gerichtsverfahren übernehmen.'),
-    ('Hilfetelefon Gewalt gegen Frauen', 'https://www.hilfetelefon.de',
-     'Rund um die Uhr erreichbar unter 116 016, kostenlos und anonym, auch per Chat und in vielen Sprachen. Für Frauen und ihr Umfeld, auch bei Stalking und Gewalt im Netz.'),
-    ('aktiv gegen digitale Gewalt (bff)', 'https://www.aktiv-gegen-digitale-gewalt.de',
-     'Erklärt, wie digitale Gewalt funktioniert und wie du dich schützen kannst, z.B. wenn dein Handy überwacht wird. Vermittelt Frauenberatungsstellen in deiner Nähe.'),
-    ('JUUUPORT', 'https://www.juuuport.de/beratung',
-     'Junge Ehrenamtliche beraten junge Menschen online bei Cybermobbing, Hass und Stress im Netz. Kostenlos und anonym.'),
-    ('Nummer gegen Kummer', 'https://www.nummergegenkummer.de',
-     'Kinder und Jugendliche erreichen unter 116 111 kostenlos und anonym jemanden zum Reden, auch online. Es gibt außerdem ein Elterntelefon.'),
-    ('WEISSER RING', 'https://weisser-ring.de',
-     'Unterstützt Menschen, die Opfer von Kriminalität und Gewalt geworden sind: unter 116 006, online oder persönlich, auch auf dem Weg zu Polizei und Gericht.'),
-    ('StopNCII', 'https://stopncii.org/',
-     'Hilft Erwachsenen, intime Bilder, die ohne Einverständnis geteilt werden oder werden könnten, auf teilnehmenden Plattformen sperren zu lassen. Die Bilder selbst verlassen dabei nicht dein Gerät.'),
-    ('jugendschutz.net', 'https://www.jugendschutz.net/',
-     'Hier kannst du Inhalte melden, die Kinder und Jugendliche gefährden, z.B. Cybergrooming oder sexualisierte Darstellungen. jugendschutz.net sorgt dafür, dass sie entfernt werden.'),
-    ('Internet-Beschwerdestelle', 'https://www.internet-beschwerdestelle.de/',
-     'Hier kannst du rechtswidrige Inhalte im Netz melden, auch anonym, z.B. Hetze, Gewaltdarstellungen oder Darstellungen sexuellen Missbrauchs.')
+INSERT INTO help_offer (name, url, description, audience) VALUES
+    ('HateAid: Betroffenenberatung', 'https://hateaid.org/betroffenenberatung/#linksammlung',
+     'Hier kannst du schildern, was dir passiert ist, und wirst beraten. HateAid unterstützt '
+     'Betroffene von Hass im Netz im Umgang mit digitaler Gewalt und sammelt Links zu weiteren '
+     'Hilfsangeboten.',
+     NULL),
+    ('Solinet RLP', 'https://www.solinet-rlp.de',
+     'Beratung für Menschen, die online aus sexistischen, rassistischen, antisemitischen oder '
+     'anderen menschenfeindlichen Motiven beleidigt, bedroht oder angegriffen werden. Per Mail '
+     'oder Telefon, mit Sitz in Rheinland-Pfalz.',
+     NULL),
+    ('HateAid: Hilfe in akuten Krisen', 'https://hateaid.org/sozialpsychiatrischer-dienst/',
+     'Du bist in einer akuten psychischen Krise? Hier findest du Hilfseinrichtungen in deiner '
+     'Nähe, z.B. den Sozialpsychiatrischen Dienst.',
+     NULL),
+    ('TelefonSeelsorge', 'https://www.telefonseelsorge.de',
+     'Sorgen kann man teilen: Unter 0800 111 0 111 oder 0800 111 0 222 erreichst du jemanden zum '
+     'Reden. Der Anruf ist kostenfrei.',
+     NULL),
+    ('Hilfetelefon Gewalt gegen Frauen', 'https://www.hilfetelefon.de/gewalt-gegen-frauen/digitale-gewalt-was-tun-anonyme-beratung-24/7/',
+     'Fachkundige Beratung zu allen Formen digitaler Gewalt, rund um die Uhr unter 116 016. '
+     'Kostenfrei, vertraulich und in 18 Fremdsprachen.',
+     NULL),
+    ('aktiv gegen digitale Gewalt (bff)', 'https://www.aktiv-gegen-digitale-gewalt.de/de/digitale-gewalt.html',
+     'Informiert über Cyberstalking und Spy-Apps, bildbasierte sexualisierte Gewalt, Cybermobbing, '
+     'Identitätsdiebstahl, Doxing und Hatespeech, und darüber, was du dagegen tun kannst.',
+     NULL),
+    ('Cybermobbing-Hilfe e.V.', 'https://www.cybermobbing-hilfe.de',
+     'Online-Beratung bei Cybermobbing: Du kannst rund um die Uhr schreiben, eine Antwort kommt '
+     'meist innerhalb von 24 Stunden.',
+     NULL),
+    ('WEISSER RING: Cybermobbing', 'https://weisser-ring.de/mobbing',
+     'Opfer-Telefon 116 006 (täglich 7 bis 22 Uhr), Beratung per Mail und persönlich vor Ort. '
+     'Anonym, bundesweit und kostenfrei.',
+     NULL),
+    ('Bündnis gegen Cybermobbing e.V.', 'https://buendnis-gegen-cybermobbing.de/',
+     'Klärt Kinder, Jugendliche und Erwachsene über Risiken im Netz auf und zeigt, wie man sich '
+     'vor Cybermobbing schützt und was man dagegen tun kann.',
+     NULL),
+    ('JUUUPORT', 'https://www.juuuport.de/hilfe/beratung',
+     'Online-Beratung von Jugendlichen für Jugendliche: Die JUUUPORT-Scouts helfen Gleichaltrigen '
+     'vertraulich bei Online-Problemen wie Cybermobbing.',
+     'Kinder und Jugendliche'),
+    ('HateAid: Doxxing', 'https://hateaid.org/doxxing/',
+     'Was du tun kannst, wenn Daten über dich gesammelt und veröffentlicht wurden, und wie du dich '
+     'und deine Daten schützt.',
+     NULL),
+    ('Kein Mensch ist Fake', 'https://kein-mensch-ist-fake.de/',
+     'Aufklärung, Schutz und Hilfe rund um Deepfakes und KI-Fakes, für Kinder, Jugendliche und '
+     'Erwachsene.',
+     NULL),
+    ('QueerSafe Berlin (LSVD)', 'https://lsvd.berlin/queersafe/',
+     'Berät LGBTINAQ+ in Berlin, wie sie sich gegen queerfeindliche digitale Gewalt wehren, davon '
+     'erholen und davor schützen können.',
+     NULL),
+    ('Scroll nicht weg: SOS', 'https://scrollnichtweg.de/sos',
+     'Du bist von Hatespeech betroffen? Hier erfährst du, was du tun kannst und wo du Hilfe '
+     'bekommst.',
+     NULL),
+    ('HateAid: Cybergrooming', 'https://hateaid.org/cybergrooming/',
+     'Wie Kinder und Jugendliche Cybergrooming erkennen und sich dagegen wehren können.',
+     NULL),
+    ('i-KiZ: Cybergrooming', 'https://www.i-kiz.de/gefahren/cybergrooming/',
+     'Woran du erkennst, dass Erwachsene Kinder über Spiele und Chats ansprechen, was strafbar ist '
+     'und was du sofort tun solltest, ohne Beweise zu gefährden.',
+     'Eltern'),
+    ('Anti-Stalking-Projekt', 'https://www.anti-stalking-projekt.de/',
+     'Kostenlose Beratung in Berlin für Frauen*, die von Stalking oder Cyberstalking betroffen '
+     'sind.',
+     NULL),
+    ('Stop-Stalking Berlin', 'https://www.stop-stalking-berlin.de/de/home/',
+     'Beratung, Handlungsempfehlungen und Informationen zum Thema Stalking, für Betroffene und für '
+     'Stalkende, die aufhören wollen.',
+     NULL),
+    ('klicksafe: Sexualisierte Gewalt durch Bilder', 'https://www.klicksafe.de/sexualisierte-gewalt-durch-bilder',
+     'Erklärt, was bildbasierte sexualisierte Gewalt ist, auch mit KI erzeugte Bilder, und was '
+     'Betroffene tun können.',
+     NULL),
+    ('bff Frauen gegen Gewalt: Was tun?', 'https://www.frauen-gegen-gewalt.de/de/infothek/digitale-gewalt/was-tun-wie-helfen.html',
+     'Was du bei digitaler Gewalt tun kannst und wie du anderen helfen kannst, mit '
+     'Beratungsstellen für Frauen in deiner Nähe.',
+     NULL),
+    ('JugendNotmail', 'https://jugendnotmail.de/',
+     'Online-Beratung für Kinder und Jugendliche, die Sorgen haben oder nicht mehr weiterwissen.',
+     'Kinder und Jugendliche'),
+    ('krisenchat', 'https://www.krisenchat.de/',
+     'In einer Krise? Beratung per Chat, rund um die Uhr, kostenlos und vertraulich, für alle '
+     'unter 25.',
+     'Kinder und Jugendliche'),
+    ('Nummer gegen Kummer: Kinder- und Jugendtelefon', 'https://www.nummergegenkummer.de/kinder-und-jugendberatung/faq-kinder-und-jugendtelefon/',
+     'Hilfe bei Fragen, Sorgen und Ängsten, per Telefon unter 116 111 oder online. Anonym und '
+     'kostenfrei.',
+     'Kinder und Jugendliche'),
+    ('Nummer gegen Kummer: Elternberatung', 'https://www.nummergegenkummer.de/elternberatung/',
+     'Telefonische Beratung für Eltern und andere Bezugspersonen, z.B. bei Familienkrisen oder '
+     'Gefahren im Internet.',
+     'Eltern'),
+    ('Safe im Recht', 'https://safe-im-recht.de/',
+     'Beratung per Chat zu digitaler Gewalt und Jugendrecht, wenn es Stress auf Social Media gibt.',
+     'Eltern'),
+    ('Onlinewachen der Polizei', 'https://www.polizei.de/Polizei/DE/Einrichtungen/Onlinewache/onlinewache_node.html',
+     'Hier kannst du online Anzeige erstatten oder Hinweise geben, auch anonym, z.B. bei '
+     'Darstellungen sexuellen Missbrauchs von Minderjährigen.',
+     NULL),
+    ('Take It Down', 'https://takeitdown.ncmec.org/de/',
+     'Hilft beim Melden und Löschen von Nackt- oder sexuell freizügigen Fotos und Videos, die vor '
+     'deinem 18. Geburtstag aufgenommen wurden.',
+     'Kinder und Jugendliche')
 ON CONFLICT DO NOTHING;
 
 -- Welches Hilfsangebot passt zu welcher Hauptkategorie (Zuordnung ueber Namen).
+-- '*' = alle Hauptkategorien ausser "Sonstige" (allgemeine Angebote).
 -- Unterkategorien bekommen die Angebote ihrer Hauptkategorie (siehe app/routers/options.py).
 -- "Sonstige" bekommt bewusst keins: dann zeigt das Backend alle Angebote.
 INSERT INTO category_help_offer (category_id, help_offer_id)
 SELECT c.id, h.id
 FROM (VALUES
-    ('Cybermobbing', 'JUUUPORT'),
-    ('Cybermobbing', 'Nummer gegen Kummer'),
-    ('Cybermobbing', 'HateAid'),
-    ('Hatespeech', 'HateAid'),
-    ('Hatespeech', 'Internet-Beschwerdestelle'),
-    ('Hatespeech', 'WEISSER RING'),
-    ('Cyberstalking', 'aktiv gegen digitale Gewalt (bff)'),
-    ('Cyberstalking', 'Hilfetelefon Gewalt gegen Frauen'),
-    ('Cyberstalking', 'WEISSER RING'),
-    ('Datenmissbrauch', 'HateAid'),
-    ('Datenmissbrauch', 'Internet-Beschwerdestelle'),
-    ('Datenmissbrauch', 'aktiv gegen digitale Gewalt (bff)'),
-    ('Bildmissbrauch', 'StopNCII'),
-    ('Bildmissbrauch', 'HateAid'),
-    ('Bildmissbrauch', 'Hilfetelefon Gewalt gegen Frauen'),
-    ('Sexualisierte Gewalt', 'StopNCII'),
-    ('Sexualisierte Gewalt', 'jugendschutz.net'),
-    ('Sexualisierte Gewalt', 'Nummer gegen Kummer'),
-    ('Sexualisierte Gewalt', 'Hilfetelefon Gewalt gegen Frauen')
-) AS m(category_name, help_offer_name)
-JOIN category c   ON c.name = m.category_name AND c.parent_id IS NULL
+    ('HateAid: Betroffenenberatung', '*'),
+    ('Solinet RLP', '*'),
+    ('HateAid: Hilfe in akuten Krisen', '*'),
+    ('TelefonSeelsorge', '*'),
+    ('Hilfetelefon Gewalt gegen Frauen', '*'),
+    ('aktiv gegen digitale Gewalt (bff)', '*'),
+    ('Cybermobbing-Hilfe e.V.', 'Cybermobbing'),
+    ('WEISSER RING: Cybermobbing', 'Cybermobbing'),
+    ('Bündnis gegen Cybermobbing e.V.', 'Cybermobbing'),
+    ('JUUUPORT', 'Cybermobbing'),
+    ('HateAid: Doxxing', 'Datenmissbrauch'),
+    ('Kein Mensch ist Fake', 'Bildmissbrauch'),
+    ('QueerSafe Berlin (LSVD)', 'Hatespeech'),
+    ('Scroll nicht weg: SOS', 'Hatespeech'),
+    ('HateAid: Cybergrooming', 'Sexualisierte Gewalt'),
+    ('i-KiZ: Cybergrooming', 'Sexualisierte Gewalt'),
+    ('Anti-Stalking-Projekt', 'Cyberstalking'),
+    ('Stop-Stalking Berlin', 'Cyberstalking'),
+    ('klicksafe: Sexualisierte Gewalt durch Bilder', 'Bildmissbrauch'),
+    ('klicksafe: Sexualisierte Gewalt durch Bilder', 'Sexualisierte Gewalt'),
+    ('bff Frauen gegen Gewalt: Was tun?', 'Bildmissbrauch'),
+    ('bff Frauen gegen Gewalt: Was tun?', 'Sexualisierte Gewalt'),
+    ('JugendNotmail', '*'),
+    ('krisenchat', '*'),
+    ('Nummer gegen Kummer: Kinder- und Jugendtelefon', '*'),
+    ('Nummer gegen Kummer: Elternberatung', '*'),
+    ('Safe im Recht', '*'),
+    ('Onlinewachen der Polizei', 'Sexualisierte Gewalt'),
+    ('Onlinewachen der Polizei', 'Bildmissbrauch'),
+    ('Take It Down', 'Bildmissbrauch'),
+    ('Take It Down', 'Sexualisierte Gewalt')
+) AS m(help_offer_name, category_name)
+JOIN category c   ON c.parent_id IS NULL AND c.name <> 'Sonstige'
+                 AND (m.category_name = '*' OR c.name = m.category_name)
 JOIN help_offer h ON h.name = m.help_offer_name
 ON CONFLICT DO NOTHING;

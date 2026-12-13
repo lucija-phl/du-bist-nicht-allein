@@ -6,6 +6,8 @@ import { Api, HelpOffer } from '../api';
 /** Ein Hilfsangebot mit den Hauptkategorien, bei denen es hilft */
 interface OfferCard extends HelpOffer {
   categories: string[];
+  /** hilft bei allen Formen digitaler Gewalt (allgemeines Angebot) */
+  forAll: boolean;
   /** Adresse ohne https:// und www., z. B. "hateaid.org" */
   domain: string;
 }
@@ -32,13 +34,25 @@ export class Help {
   protected readonly offers = signal<OfferCard[]>([]);
   /** Kategorien, nach denen man filtern kann (Hauptkategorien ohne "Sonstige") */
   protected readonly categories = signal<string[]>([]);
+  /** Zielgruppen, nach denen man filtern kann, z. B. "Kinder und Jugendliche" */
+  protected readonly audiences = computed(() => [
+    ...new Set(this.offers().flatMap((o) => (o.audience ? [o.audience] : []))),
+  ]);
+  /** gewaehlter Filter: eine Kategorie oder eine Zielgruppe */
   protected readonly filter = signal<string | null>(null);
   protected readonly loadFailed = signal(false);
+  /** ohne Filter erst ein paar Karten zeigen, der Rest mit "Alle anzeigen" */
+  protected readonly showAll = signal(false);
+  protected readonly firstCount = 9;
 
-  protected readonly visible = computed(() => {
+  protected readonly filtered = computed(() => {
     const f = this.filter();
-    return f ? this.offers().filter((o) => o.categories.includes(f)) : this.offers();
+    return f ? this.offers().filter((o) => o.categories.includes(f) || o.audience === f) : this.offers();
   });
+
+  protected readonly visible = computed(() =>
+    this.filter() || this.showAll() ? this.filtered() : this.filtered().slice(0, this.firstCount),
+  );
 
   constructor() {
     this.api
@@ -64,6 +78,7 @@ export class Help {
             all.map((o) => ({
               ...o,
               categories: perCategory.filter((p) => p.offers.some((x) => x.id === o.id)).map((p) => p.category),
+              forAll: perCategory.every((p) => p.offers.some((x) => x.id === o.id)),
               domain: domain(o.url),
             })),
           );

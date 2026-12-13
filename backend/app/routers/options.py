@@ -70,22 +70,26 @@ def help_offers_for(
 def _query_help_offers(cur: cursor, category_ids: list[int] | None) -> list[HelpOffer]:
     """Die eigentliche Abfrage: Angebote zu den Kategorien, ohne Kategorien alle."""
     if category_ids:
-        # DISTINCT: ein Angebot, das zu mehreren Kategorien passt, nur einmal liefern.
+        # EXISTS: ein Angebot, das zu mehreren Kategorien passt, nur einmal liefern.
+        # Spezifische Angebote (wenige Kategorien) zuerst, allgemeine (alle Kategorien) danach.
         # Die IDs gehen als Parameter (%s) an die DB, nie direkt in den SQL-Text.
         cur.execute(
             """
-            SELECT DISTINCT h.id, h.name, h.url, h.description
+            SELECT h.id, h.name, h.url, h.description, h.audience
             FROM help_offer h
-            JOIN category_help_offer ch ON ch.help_offer_id = h.id
-            JOIN category c ON ch.category_id IN (c.id, c.parent_id)
-            WHERE c.id = ANY(%s)
-            ORDER BY h.name
+            WHERE EXISTS (
+                SELECT 1 FROM category_help_offer ch
+                JOIN category c ON ch.category_id IN (c.id, c.parent_id)
+                WHERE ch.help_offer_id = h.id AND c.id = ANY(%s))
+            ORDER BY (SELECT count(*) FROM category_help_offer x WHERE x.help_offer_id = h.id), h.id
             """,
             (category_ids,),
         )
     else:
-        cur.execute("SELECT id, name, url, description FROM help_offer ORDER BY name")
-    return [HelpOffer(id=r[0], name=r[1], url=r[2], description=r[3]) for r in cur.fetchall()]
+        # Reihenfolge wie in seed.sql (allgemeine Angebote zuerst)
+        cur.execute("SELECT id, name, url, description, audience FROM help_offer ORDER BY id")
+    return [HelpOffer(id=r[0], name=r[1], url=r[2], description=r[3], audience=r[4])
+            for r in cur.fetchall()]
 
 
 @router.get("/help-offers", response_model=list[HelpOffer])

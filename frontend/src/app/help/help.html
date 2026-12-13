@@ -33,6 +33,9 @@
             <span class="dot" [style.background]="color(c)"></span>{{ c }}
           </button>
         }
+        @for (a of audiences(); track a) {
+          <button type="button" class="chip" [attr.aria-pressed]="filter() === a" (click)="selectCategory(a)">Für {{ a }}</button>
+        }
       </div>
     }
     <ul class="offer-grid">
@@ -42,11 +45,18 @@
           <a class="offer-card" [href]="o.url" target="_blank" rel="noopener noreferrer">
             <span class="offer-name">{{ o.name }}</span>
             <span class="offer-text">{{ o.description }}</span>
-            @if (o.categories.length) {
+            @if (o.categories.length || o.audience) {
               <span class="offer-tags">
                 <span class="visually-hidden">Hilft bei:</span>
-                @for (c of o.categories; track c) {
-                  <span class="offer-tag"><span class="dot" [style.background]="color(c)"></span>{{ c }}</span>
+                @if (o.forAll) {
+                  <span class="offer-tag">Bei allen Formen digitaler Gewalt</span>
+                } @else {
+                  @for (c of o.categories; track c) {
+                    <span class="offer-tag"><span class="dot" [style.background]="color(c)"></span>{{ c }}</span>
+                  }
+                }
+                @if (o.audience) {
+                  <span class="offer-tag audience">Für {{ o.audience }}</span>
                 }
               </span>
             }
@@ -55,5 +65,10 @@
         </li>
       }
     </ul>
+    @if (!filter() && !showAll() && filtered().length > firstCount) {
+      <button type="button" class="text-link more" (click)="showAll.set(true)">
+        Alle {{ filtered().length }} Angebote anzeigen
+      </button>
+    }
   </div>
 </section>
