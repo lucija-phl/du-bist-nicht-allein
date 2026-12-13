@@ -101,7 +101,10 @@
   gap: 14px;
   padding: 22px;
   border-radius: 14px;
-  background: var(--surface-overlay);
+  // ein anderer Ton des Seitenhintergrunds (leicht Richtung Schriftfarbe gemischt):
+  // dunkel etwas heller, hell etwas dunkler, gleiche Farbfamilie wie die Seite
+  background: color-mix(in srgb, var(--surface-background) 93%, var(--text));
+  color: var(--text);
   text-decoration: none;
   transition: translate 0.2s ease;
 
@@ -130,8 +133,10 @@
   letter-spacing: -0.02em;
 }
 
+// Beschreibung kraeftiger als --text-muted, damit der Kontrast auf der Karte hoch genug ist
 .offer-text {
   flex: 1;
+  color: color-mix(in srgb, var(--text) 82%, var(--surface-background));
   font-size: 15px;
   line-height: 1.5;
 }
@@ -147,7 +152,7 @@
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: var(--text-muted);
+  color: color-mix(in srgb, var(--text) 72%, var(--surface-background));
 }
 
 .offer-link {
