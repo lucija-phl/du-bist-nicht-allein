@@ -1,7 +1,7 @@
 <div class="step">
   <h3 class="step-title">Hilfsangebote</h3>
   <p class="lead">{{ intro() }} Du bist nicht allein!</p>
-  <p class="muted">Hier findest du Stellen, die dir helfen können, kostenlos und auf Wunsch anonym.</p>
+  <p class="muted">Hier findest du Stellen, die dir helfen können, kostenlos und anonym.</p>
   <!-- dieselben Karten wie auf der Hilfe-Seite, zugeklappt; die Liste scrollt in sich -->
   <ul class="offers">
     @for (o of form.result()?.help_offers ?? []; track o.id) {
